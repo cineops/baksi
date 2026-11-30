@@ -1,6 +1,19 @@
 # CINEOPS · BAKSI v1 — Açık Kaynak DCP, KDM ve Sertifika Analiz Aracı
 
+> **English Summary:** **CINEOPS BAKSI** is a free, 100% offline, open-source Windows desktop tool (`MIT License`) for cinema projectionists, post-production labs, and distributors to inspect and cross-validate Digital Cinema Packages (**DCP**), Composition Playlists (**CPL**), Key Delivery Messages (**KDM**), and X.509 DCI MediaBlock certificates (**`.pem`**), including full SMPTE/Interop structure, MXF KLV header, and PKL SHA-1 integrity verification.
+
 **BAKSI**, sinema makinistleri, teknik operasyon ekipleri, post-prodüksiyon stüdyoları ve dağıtımcılar için **CINEOPS** ([www.cineops.com.tr](https://www.cineops.com.tr)) tarafından geliştirilmiş **%100 açık kaynaklı, çevrimdışı (offline)** bir Dijital Sinema Paketi (DCP), KDM ve DCI Cihaz Sertifikası (`.pem`) analiz ve doğrulama uygulamasıdır.
+
+---
+
+## Download (İndir)
+
+En güncel Windows x64 sürümlerini doğrudan [GitHub Releases](https://github.com/cineops/baksi/releases) sayfasından indirebilirsiniz:
+
+- **[CINEOPS BAKSI v1.0.0 — Portable Windows x64 (.zip)](https://github.com/cineops/baksi/releases/latest)** *(Ek `.NET` kurulumu gerektirmez)*
+- **[CINEOPS BAKSI v1.0.0 — Standard Windows x64 (.zip)](https://github.com/cineops/baksi/releases/latest)** *(`.NET 8 Desktop Runtime` kullanan hafif paket)*
+
+*Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).*
 
 ---
 
@@ -43,7 +56,10 @@ Derlenen uygulama `publish\BAKSI-win-x64\BAKSI.exe` (veya tek parça taşınabil
 
 ---
 
-## Kod İmzalama ve Açık Kaynak Lisansı
+## Code Signing Policy & Privacy
 
-- Bu proje **MIT Lisansı** altında açık kaynak olarak sunulmaktadır — ayrıntılar için [`LICENSE`](LICENSE) ve kullanılan açık kaynak bileşen bildirimleri için [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) dosyalarına bakabilirsiniz.
-- *Free code signing on Windows provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).*
+- **Code Signing Attribution:** Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+- **Project Roles (GitHub Organization [`@cineops`](https://github.com/cineops)):**
+  - *Committers, Reviewers & Approvers:* [Tuğushan Özdener (`@tugushan-DC`)](https://github.com/tugushan-DC)
+- **Privacy & Network Policy:** This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See [`PRIVACY.md`](PRIVACY.md) for the full privacy policy.
+- **License & Third-Party Notices:** Released under the **MIT License** ([`LICENSE`](LICENSE)). Third-party open-source component attributions are documented in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
