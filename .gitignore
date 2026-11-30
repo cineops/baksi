@@ -1,0 +1,22 @@
+# .NET build artifacts
+bin/
+obj/
+publish/
+out/
+artifacts/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# IDE
+.vs/
+.vscode/
+.idea/
+
+# OS & Temp
+Thumbs.db
+.DS_Store
+*.log
+WebView2Data/
+*.WebView2/

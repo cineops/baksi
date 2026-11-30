@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CINEOPS · BAKSI v1</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell no-print">
+    <!-- TOP APPLICATION BAR (48px) -->
+    <header class="topbar" id="titlebarDrag">
+      <div class="brand-box">
+        <img src="cineops-logo.svg" alt="CINEOPS" class="brand-logo" draggable="false" />
+      </div>
+      <div class="topbar-main">
+        <span class="app-title">BAKSI v1</span>
+        <div class="win-controls" id="winControls">
+          <button class="win-btn" id="btnMin" title="Küçült">—</button>
+          <button class="win-btn" id="btnMax" title="Ekranı Kapla">□</button>
+          <button class="win-btn win-close" id="btnClose" title="Kapat">×</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- BODY: SIDEBAR (224px) + WORKSPACE -->
+    <div class="app-body">
+      <aside class="sidebar">
+        <div class="sidebar-subtitle">DCP Analiz Aracı</div>
+
+        <div class="sidebar-group-label">ÇALIŞMA ADIMLARI</div>
+        <nav class="sidebar-nav">
+          <button class="nav-pill active" data-tab="simple">Basit inceleme</button>
+          <button class="nav-pill" data-tab="deep">Ayrıntılı İnceleme</button>
+          <button class="nav-pill" data-tab="report">Rapor</button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <button class="nav-help" data-tab="help">Yardım / Hakkında</button>
+        </div>
+      </aside>
+
+      <!-- ==================== TAB 1: BASİT İNCELEME ==================== -->
+      <main class="workspace active" id="tab-simple">
+        <div class="ws-content">
+          <div class="eyebrow">DOSYALAR</div>
+          <h1 class="ws-h1"><strong>Basit inceleme :</strong> CPL, KDM ve .PEM dosyalarını inceler</h1>
+          <p class="ws-lead">
+            <strong>CPL</strong> dosyasını inceler. 24 / 25 kare, KDM bilgisi, Interop / SMPTE, süre gibi bilgileri verir.<br />
+            <strong>KDM</strong> dosyasını inceler, hangi CPL için üretildiğini, başlangıç bitiş tarihi gibi bilgileri verir.<br />
+            <strong>PEM</strong> dosyasını inceler, Marka, model ve MediaBlock bilgisini okur.<br />
+            3 dosyayı birden yüklediğinizde bu 3 dosyanın birbiri ile uyumlu olup olmadığını kontrol eder.
+          </p>
+
+          <div class="simple-grid">
+            <!-- Left Column: Dropzone + File List -->
+            <div class="simple-left">
+              <div class="dropzone" id="simpleDropzone">
+                <div class="dz-title">Dosyalarınızı buraya sürükleyin</div>
+                <div class="dz-sub">CPL (.xml), KDM (.xml) veya .PEM dosyalarını ekleyin.</div>
+                <div class="dz-actions">
+                  <button class="btn-primary" id="btnSimplePickFiles">Dosya seç</button>
+                  <button class="btn-link" id="btnSimplePickFolder">veya klasörden ekleyin</button>
+                </div>
+              </div>
+
+              <div class="card files-card">
+                <div class="card-head">
+                  <span class="card-title">Eklenen dosyalar</span>
+                  <span class="card-meta" id="simpleFileSummary">0 dosya</span>
+                </div>
+                <div class="files-scroll" id="simpleFileList">
+                  <div class="empty-hint">Henüz dosya eklenmedi. Üstteki alana CPL, KDM veya .PEM sürükleyebilirsiniz.</div>
+                </div>
+                <div class="files-tip">
+                  Tek bir dosya (yalnızca PEM, CPL veya KDM) ya da 3’lü set yüklenebilir · Metinler fareyle seçilebilir.
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Column: Live Compatibility + CPL / KDM / PEM Cards -->
+            <div class="simple-right" id="simpleResultsPane">
+              <div class="empty-results-card">
+                <div class="empty-results-title">Anlık Analiz ve 3’lü Uyumluluk Sonucu</div>
+                <div class="empty-results-sub">
+                  Sol tarafa bir <strong>CPL</strong>, <strong>KDM</strong> veya <strong>.PEM</strong> sertifikası eklediğiniz anda teknik ayrıntılar,
+                  <code>dnQualifier</code> parmak izleri ve <strong>CPL ↔ KDM ↔ PEM</strong> uyumluluk sonucu burada gösterilir.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <footer class="ws-footer">
+          <span class="footer-status" id="simpleFooterStatus">Analiz için CPL (.xml), KDM (.xml) veya .PEM dosyası ekleyin</span>
+          <div class="footer-actions">
+            <button class="btn-secondary" id="btnSimpleClear">Listeyi temizle</button>
+            <button class="btn-primary btn-wide" data-goto="report">Rapor oluştur</button>
+          </div>
+        </footer>
+      </main>
+
+      <!-- ==================== TAB 2: AYRINTILI İNCELEME ==================== -->
+      <main class="workspace" id="tab-deep">
+        <div class="ws-content">
+          <div class="eyebrow">AYRINTILI İNCELEME</div>
+          <h1 class="ws-h1"><strong>Ayrıntılı İnceleme :</strong> Tam DCP paket bütünlüğünü ve standartlarını doğrular</h1>
+          <p class="ws-lead ws-lead-compact">
+            SMPTE / Interop XSD şemalarını, ASSETMAP ve PKL SHA-1 dosya bütünlüğünü, MXF görüntü-ses sarmalayıcılarını ve OV / VF paket bağlantılarını denetler.
+          </p>
+
+          <div class="warn-strip">
+            ⚠  Ayrıntılı İnceleme, bilgisayarın ve DCP dosyalarının bulunduğu ortamın bağlantı hızına göre değişebilir. Başlamadan önce “Hız testi” ile süreyi ölçebilirsiniz.
+          </div>
+
+          <!-- Scan Controls Card -->
+          <div class="card scan-card" id="deepDropzone">
+            <div class="scan-row-top">
+              <div class="path-box">
+                <span class="pill pill-blue">DCP KLASÖRÜ</span>
+                <span class="selectable path-text" id="deepDcpPathText">Doğrulanacak DCP klasörünü seçin veya buraya sürükleyin...</span>
+              </div>
+              <button class="btn-soft" id="btnDeepPickDcp">DCP Klasörü Seç</button>
+              <button class="btn-secondary" id="btnDeepSpeedTest">Hız testi</button>
+              <button class="btn-primary" id="btnDeepStart">Doğrulamayı başlat</button>
+            </div>
+
+            <div class="scan-row-opts">
+              <div class="opt-chip">
+                <span class="opt-lbl">Ek OV (VF paket için):</span>
+                <button class="opt-btn selectable" id="btnDeepPickOv">İsteğe bağlı · Seç</button>
+                <button class="opt-clear hidden" id="btnDeepClearOv" title="Kaldır">×</button>
+              </div>
+              <div class="opt-chip">
+                <span class="opt-lbl">KDM Doğrulama:</span>
+                <button class="opt-btn selectable" id="btnDeepPickKdm">İsteğe bağlı · Seç</button>
+                <button class="opt-clear hidden" id="btnDeepClearKdm" title="Kaldır">×</button>
+              </div>
+              <label class="chk-wrap">
+                <input type="checkbox" id="chkVerifySha1" checked />
+                <span>PKL SHA-1 Bütünlük Taraması (MXF byte kontrolü)</span>
+              </label>
+            </div>
+
+            <div class="scan-row-prog">
+              <div class="prog-track">
+                <div class="prog-fill" id="deepProgFill" style="width: 0%"></div>
+              </div>
+              <span class="prog-label" id="deepProgLabel">Hazır — DCP klasörünü seçip doğrulamayı başlatın</span>
+            </div>
+          </div>
+
+          <!-- 5-Column KPI Strip -->
+          <div class="card kpi-strip">
+            <div class="kpi-col">
+              <div class="kpi-val selectable" id="kpiStandard">—</div>
+              <div class="kpi-sub">Standart ve Paket Tipi</div>
+            </div>
+            <div class="kpi-div"></div>
+            <div class="kpi-col">
+              <div class="kpi-val selectable" id="kpiSize">—</div>
+              <div class="kpi-sub">Toplam Boyut ve Varlık</div>
+            </div>
+            <div class="kpi-div"></div>
+            <div class="kpi-col">
+              <div class="kpi-val selectable" id="kpiChecks">0 / 0</div>
+              <div class="kpi-sub">Tamamlanan Kontrol</div>
+            </div>
+            <div class="kpi-div"></div>
+            <div class="kpi-col">
+              <div class="kpi-val selectable" id="kpiIssues">0 Hata · 0 Uyarı</div>
+              <div class="kpi-sub">Kritik Hata ve Uyarılar</div>
+            </div>
+            <div class="kpi-div"></div>
+            <div class="kpi-col">
+              <div class="kpi-val selectable" id="kpiVerdict">Bekleniyor</div>
+              <div class="kpi-sub" id="kpiVerdictSub">Henüz tarama yapılmadı</div>
+            </div>
+          </div>
+
+          <!-- Filter + 2-Column Findings / Inspector -->
+          <div class="deep-grid">
+            <div class="deep-left">
+              <div class="filter-bar" id="deepFilterBar">
+                <button class="filter-tab active" data-filter="all">Tümü  0</button>
+                <button class="filter-tab" data-filter="errors">Hatalar  0</button>
+                <button class="filter-tab" data-filter="warnings">Uyarılar  0</button>
+                <button class="filter-tab" data-filter="passed">Geçen Kontroller  0</button>
+                <button class="filter-tab" data-filter="assets">CPL &amp; MXF Varlıkları  0</button>
+              </div>
+              <div class="card findings-scroll" id="deepFindingsList">
+                <div class="empty-hint">DCP doğrulaması tamamlandığında bulgular, geçen kontroller ve MXF varlıkları burada listelenir.</div>
+              </div>
+            </div>
+
+            <div class="card inspector-card" id="deepInspectorPane">
+              <div class="inspector-title">Seçili Bulgu Ayrıntısı</div>
+              <div class="empty-hint" style="padding: 18px 0;">Soldaki listeden bir bulgu veya varlık seçtiğinizde ayrıntılı karşılaştırma ve oynatma etkisi burada görünür.</div>
+              <div class="hr-line"></div>
+              <div class="inspector-title" style="font-size:13px; margin-top:12px;">Paket CPL ve Varlık Özeti</div>
+              <div class="empty-hint" style="padding: 12px 0;">Henüz paket yüklenmedi.</div>
+            </div>
+          </div>
+        </div>
+
+        <footer class="ws-footer">
+          <span class="footer-status" id="deepFooterStatus">Doğrulama için bir DCP klasörü seçin</span>
+          <div class="footer-actions">
+            <button class="btn-secondary" id="btnDeepClear">Seçimi temizle</button>
+            <button class="btn-primary btn-wide" data-goto="report">Rapor oluştur</button>
+          </div>
+        </footer>
+      </main>
+
+      <!-- ==================== TAB 3: RAPOR ==================== -->
+      <main class="workspace" id="tab-report">
+        <div class="ws-content">
+          <div class="eyebrow">RAPOR</div>
+          <h1 class="ws-h1"><strong>Rapor :</strong> Analiz ve doğrulama sonuçlarını önizleyin ve dışa aktarın</h1>
+          <p class="ws-lead ws-lead-compact">
+            Basit inceleme (CPL / KDM / PEM uyumluluğu) ve ayrıntılı DCP doğrulama bulgularını tek bir teknik raporda birleştirip paylaşabilirsiniz.
+          </p>
+
+          <div class="report-grid">
+            <div class="report-preview-frame">
+              <div class="report-preview-head">
+                <span>RAPOR ÖNİZLEMESİ</span>
+                <span>A4 Dikey  ·  %100</span>
+              </div>
+              <div class="report-scroll" id="reportPreviewContainer"></div>
+            </div>
+
+            <div class="card report-settings-card">
+              <div class="settings-h2">Rapor ayarları</div>
+
+              <label class="field-lbl" for="inpReportTitle">RAPOR BAŞLIĞI</label>
+              <input type="text" class="text-input" id="inpReportTitle" placeholder="Film Adı — MediaBlock_No Teknik Kontrol" />
+
+              <div class="field-lbl" style="margin-top: 18px;">DIŞA AKTARMA BİÇİMİ</div>
+              <div class="format-grid">
+                <button class="format-tile active" data-fmt="PDF">
+                  <div class="fmt-title">●   PDF</div>
+                  <div class="fmt-sub">Yazdırılabilir rapor</div>
+                </button>
+                <button class="format-tile" data-fmt="TXT">
+                  <div class="fmt-title">○   TXT</div>
+                  <div class="fmt-sub">Düz metin özeti</div>
+                </button>
+              </div>
+
+              <div class="field-lbl" style="margin-top: 20px;">RAPORA DAHİL EDİLECEKLER</div>
+              <div class="chk-list">
+                <label class="chk-wrap"><input type="checkbox" id="chkRptCpl" checked /><span>Paket ve CPL teknik özeti</span></label>
+                <label class="chk-wrap"><input type="checkbox" id="chkRptCompat" checked /><span>KDM &amp; PEM uyumluluk ve dnQualifier</span></label>
+                <label class="chk-wrap"><input type="checkbox" id="chkRptIssues" checked /><span>PKL SHA-1 sonucu ve uyarılar</span></label>
+                <label class="chk-wrap"><input type="checkbox" id="chkRptPassed" /><span>Geçen tüm kontrollerin listesi</span></label>
+              </div>
+
+              <div class="hr-line" style="margin: 16px 0;"></div>
+              <div class="lang-row">
+                <span>Rapor dili</span>
+                <select class="lang-select" id="selReportLang">
+                  <option value="tr">Türkçe</option>
+                  <option value="en">English</option>
+                </select>
+              </div>
+
+              <div class="info-note-box">
+                <div class="info-note-title">Otomatik başlıklandırma ve kayıt</div>
+                <div class="info-note-text">
+                  Rapor başlığı Film Adı ve MediaBlock Seri No bilgisinden otomatik oluşturulur; dilerseniz dışa aktarmadan önce düzenleyebilirsiniz.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <footer class="ws-footer">
+          <div class="footer-left-group">
+            <button class="btn-secondary" data-goto="simple">İncelemeye dön</button>
+            <span class="footer-status" id="reportFooterMeta">PDF Raporu · A4 · Türkçe</span>
+          </div>
+          <div class="footer-actions">
+            <button class="btn-soft" id="btnReportCopy">Özeti kopyala</button>
+            <button class="btn-primary btn-wide" id="btnReportExport">Raporu dışa aktar</button>
+          </div>
+        </footer>
+      </main>
+
+      <!-- ==================== TAB 4: YARDIM / HAKKINDA ==================== -->
+      <main class="workspace" id="tab-help">
+        <div class="ws-content">
+          <div class="eyebrow">YARDIM VE HAKKINDA</div>
+          <h1 class="ws-h1"><strong>Yardım / Hakkında :</strong> Hızlı saha rehberi, teknik terimler ve yazılım bilgileri</h1>
+          <p class="ws-lead ws-lead-compact">
+            Sinema makinistleri için pratik kontrol kılavuzu, sık karşılaşılan CPL / KDM / PEM terimleri ve açık kaynak sürüm bilgileri.
+          </p>
+
+          <div class="help-grid">
+            <div class="help-left">
+              <div class="card help-card">
+                <div class="card-title" style="margin-bottom: 12px;">Hangi adımı ne zaman kullanmalıyım?</div>
+                <div class="guide-box guide-blue">
+                  <div class="guide-h">Basit İnceleme  (Saniyeler içinde kontrol)</div>
+                  <div class="guide-p">Elinizdeki CPL, KDM veya sunucudan indirdiğiniz .PEM sertifikasının birbiriyle eşleşip eşleşmediğini, KDM tarih aralığını ve MediaBlock modelini anında görmek için kullanın.</div>
+                </div>
+                <div class="guide-box guide-gray">
+                  <div class="guide-h">Ayrıntılı İnceleme  (Tam DCP paket doğrulama)</div>
+                  <div class="guide-p">Harici disk veya ağdan gelen DCP klasöründe bozuk/eksik MXF parçası (PKL SHA-1), XSD şema hatası veya OV/VF kopukluğu olup olmadığını denetlemek için kullanın.</div>
+                </div>
+              </div>
+
+              <div class="card help-card" style="flex: 1;">
+                <div class="card-title" style="margin-bottom: 12px;">Saha Rehberi ve Teknik Terimler</div>
+                <div class="faq-item">
+                  <div class="faq-q">dnQualifier nedir, neden kontrol edilir?</div>
+                  <div class="faq-a">Her DCI MediaBlock sertifikasının (Dolby, Sony, Barco, GDC) eşsiz kriptografik parmak izidir. KDM içindeki hedef dnQualifier ile .PEM dosyasındaki Cihaz dnQualifier birebir eşleşiyorsa anahtar kesin olarak doğru cihaza üretilmiştir.</div>
+                </div>
+                <div class="faq-item">
+                  <div class="faq-q">KDM neden “Uyumsuz” uyarısı verir?</div>
+                  <div class="faq-a">En sık 3 sebebi vardır: (1) KDM farklı bir CPL kurgusu (örn. 2D yerine 3D veya farklı ses sürümü) için üretilmiştir, (2) farklı bir MediaBlock seri numarasına kesilmiştir, (3) KDM başlangıç saati henüz gelmemiştir veya süresi dolmuştur.</div>
+                </div>
+                <div class="faq-item">
+                  <div class="faq-q">OV (Original Version) ve VF (Version File) nedir?</div>
+                  <div class="faq-a">OV ana görüntü ve ses dosyalarını içeren temel pakettir; VF ise altyazı veya dublaj ekleyen ek pakettir. Ayrıntılı incelemede bir VF paketini doğrularken “Ek OV” alanından ana paketi de seçebilirsiniz.</div>
+                </div>
+                <div class="faq-item" style="border-bottom:none; padding-bottom:0;">
+                  <div class="faq-q">Ayrıntılı İnceleme (SHA-1) süresini nasıl kısaltırım?</div>
+                  <div class="faq-a">150–250 GB büyüklüğündeki MXF dosyalarının byte-byte kontrolü disk hızına bağlıdır. CRU / harici diskin USB 2.0 yerine mavi USB 3.0 portuna takılı olduğundan emin olmak için önce “Hız testi” aracını kullanın.</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="help-right">
+              <div class="card about-brand-card">
+                <div class="about-black-banner">
+                  <img src="cineops-logo.svg" alt="CINEOPS" class="about-logo" />
+                  <span class="ver-badge">BAKSI v1.0.0</span>
+                </div>
+                <div class="about-sub">BAKSI — Dijital Sinema DCP, KDM ve Sertifika Analiz Aracı</div>
+                <div class="about-desc">Sinema makinistleri, teknik ekipler ve dağıtımcılar için geliştirilmiş açık kaynaklı doğrulama yazılımı.</div>
+                <div class="hr-line" style="margin: 10px 0;"></div>
+                <div class="about-arch">Windows 10 / 11 (x64)   ·   SMPTE &amp; Interop   ·   MIT Lisansı</div>
+              </div>
+
+              <div class="offline-card">
+                <div class="offline-h">✓   %100 Çevrimdışı (Offline) Çalışma Garantisi</div>
+                <div class="offline-p">İncelediğiniz DCP paketleri, KDM anahtarları ve .PEM cihaz sertifikaları hiçbir uzak sunucuya gönderilmez; tüm kriptografik ve yapısal analizler yalnızca kendi bilgisayarınızda yapılır.</div>
+              </div>
+
+              <div class="card oss-card">
+                <div class="card-title" style="font-size:14px; margin-bottom:10px;">Açık Kaynak Lisansı ve Bileşen Bildirimleri</div>
+                <div class="oss-meta-row"><span>Proje / Web:</span><a href="#" class="ext-link" data-url="https://www.cineops.com.tr">CINEOPS  ·  www.cineops.com.tr</a></div>
+                <div class="oss-meta-row"><span>Kaynak Kod:</span><a href="#" class="ext-link selectable" data-url="https://github.com/cineops/baksi">github.com/cineops/baksi  (MIT)</a></div>
+
+                <div class="oss-box">
+                  <div class="oss-box-h">KULLANILAN AÇIK KAYNAK BİLEŞENLER VE TEŞEKKÜR</div>
+                  <div class="oss-line"><span>• .NET 8 Runtime &amp; Kriptografi</span><span>MIT Lisansı (Microsoft)</span></div>
+                  <div class="oss-line"><span>• Microsoft Edge WebView2 SDK</span><span>BSD Lisansı (Microsoft)</span></div>
+                  <div class="oss-line"><span>• Inter Yazı Tipi Ailesi</span><span>SIL Open Font License 1.1</span></div>
+                  <div class="oss-line"><span>• SMPTE / Interop XSD &amp; ISDCF</span><span>Standart şemalar</span></div>
+                  <div class="oss-ref">Denetim kurallarında açık kaynak ClairMeta (BSD-3) referans alınmıştır.</div>
+                </div>
+
+                <div class="oss-actions">
+                  <button class="btn-secondary" id="btnShowLicenses">Lisans metinlerini gör</button>
+                  <button class="btn-soft" id="btnCheckUpdates">Güncellemeleri kontrol et</button>
+                </div>
+                <div class="update-status hidden" id="updateStatusBox"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <footer class="ws-footer">
+          <span class="footer-status">CINEOPS · BAKSI v1.0.0  ·  Açık Kaynak Dijital Sinema Analiz Aracı</span>
+          <div class="footer-actions">
+            <button class="btn-primary btn-wide ext-link" data-url="https://www.cineops.com.tr">www.cineops.com.tr</button>
+          </div>
+        </footer>
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: HIZ TESTİ SONUCU ==================== -->
+  <div class="modal-backdrop hidden no-print" id="speedModal">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <span class="pill pill-blue">HIZ TESTİ SONUCU</span>
+          <span class="modal-title">Ortam Bağlantı Hızı ve Tahmini Süre</span>
+        </div>
+        <button class="modal-close" id="btnCloseSpeedModal">×</button>
+      </div>
+      <div class="modal-body" id="speedModalBody"></div>
+      <div class="modal-footer">
+        <button class="btn-soft" id="btnRetestSpeed">Tekrar ölç</button>
+        <div class="modal-footer-right">
+          <button class="btn-secondary" id="btnCloseSpeedModal2">Kapat</button>
+          <button class="btn-primary" id="btnStartFromSpeedModal">Doğrulamayı başlat</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ÜÇÜNCÜ PARTİ LİSANSLAR ==================== -->
+  <div class="modal-backdrop hidden no-print" id="licenseModal">
+    <div class="modal-dialog modal-wide">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <span class="pill pill-blue">AÇIK KAYNAK LİSANSLARI</span>
+          <span class="modal-title">Üçüncü Parti Açık Kaynak Bildirimleri</span>
+        </div>
+        <button class="modal-close" id="btnCloseLicenseModal">×</button>
+      </div>
+      <div class="modal-body">
+        <pre class="license-pre selectable" id="licenseModalText"></pre>
+      </div>
+      <div class="modal-footer">
+        <span>MIT License · CINEOPS</span>
+        <button class="btn-primary" id="btnCloseLicenseModal2">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRINT-ONLY CONTAINER FOR VECTOR A4 PDF EXPORT -->
+  <div class="print-only" id="printContainer"></div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div class="toast hidden no-print" id="toastBox"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
