@@ -1,0 +1,47 @@
+name: Generate Microsoft Store Listing Kit (4 Languages)
+
+on:
+  push:
+    paths:
+      - "packaging/store-kit/**"
+      - ".github/workflows/store-kit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate-kit:
+    name: Render Store Screenshots & Logos (EN/TR/DE/ES)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Render 16 Localized HD Screenshots & 6 Store Logos
+        run: node packaging/store-kit/generate_store_kit.mjs
+
+      - name: Compress Store Listing Kit ZIP
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "artifacts/Store-Listing-Kit/*" -DestinationPath "artifacts/CINEOPS-BAKSI-Store-Listing-Kit.zip" -Force
+          Get-Item "artifacts/CINEOPS-BAKSI-Store-Listing-Kit.zip" | Select-Object Name, Length
+
+      - name: Upload Store Listing Kit Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CINEOPS-BAKSI-Store-Listing-Kit
+          path: artifacts/CINEOPS-BAKSI-Store-Listing-Kit.zip
+          if-no-files-found: error
+
+      - name: Attach Store Listing Kit to v1.1.0 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.1.0
+          files: artifacts/CINEOPS-BAKSI-Store-Listing-Kit.zip
