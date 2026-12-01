@@ -1,6 +1,6 @@
-# CINEOPS · BAKSI v1 — Açık Kaynak DCP, KDM ve Sertifika Analiz Aracı
+# CINEOPS · BAKSI v1.1 — Açık Kaynak DCP, KDM ve Sertifika Analiz Aracı
 
-> **English Summary:** **CINEOPS BAKSI** is a free, 100% offline, open-source Windows desktop tool (`MIT License`) for cinema projectionists, post-production labs, and distributors to inspect and cross-validate Digital Cinema Packages (**DCP**), Composition Playlists (**CPL**), Key Delivery Messages (**KDM**), and X.509 DCI MediaBlock certificates (**`.pem`**), including full SMPTE/Interop structure, MXF KLV header, and PKL SHA-1 integrity verification.
+> **English / Deutsch / Español:** **CINEOPS BAKSI** (`v1.1.0`) is a free, 100% offline, open-source Windows desktop tool (`MIT License`) with native **4-language support (`Türkçe`, `English`, `Deutsch`, `Español`)** for cinema projectionists, post-production labs, and distributors to inspect and cross-validate Digital Cinema Packages (**DCP**), Composition Playlists (**CPL**), Key Delivery Messages (**KDM**), and X.509 DCI MediaBlock certificates (**`.pem`**), including full SMPTE/Interop structure, MXF KLV header, and PKL SHA-1 integrity verification.
 
 **BAKSI**, sinema makinistleri, teknik operasyon ekipleri, post-prodüksiyon stüdyoları ve dağıtımcılar için **CINEOPS** ([www.cineops.com.tr](https://www.cineops.com.tr)) tarafından geliştirilmiş **%100 açık kaynaklı, çevrimdışı (offline)** bir Dijital Sinema Paketi (DCP), KDM ve DCI Cihaz Sertifikası (`.pem`) analiz ve doğrulama uygulamasıdır.
 
@@ -10,10 +10,17 @@
 
 En güncel Windows x64 sürümlerini doğrudan [GitHub Releases](https://github.com/cineops/baksi/releases) sayfasından indirebilirsiniz:
 
-- **[CINEOPS BAKSI v1.0.0 — Portable Windows x64 (.zip)](https://github.com/cineops/baksi/releases/latest)** *(Ek `.NET` kurulumu gerektirmez)*
-- **[CINEOPS BAKSI v1.0.0 — Standard Windows x64 (.zip)](https://github.com/cineops/baksi/releases/latest)** *(`.NET 8 Desktop Runtime` kullanan hafif paket)*
+- **[CINEOPS BAKSI v1.1.0 — Portable Windows x64 (.zip)](https://github.com/cineops/baksi/releases/latest)** *(Ek `.NET` kurulumu gerektirmez)*
+- **[CINEOPS BAKSI v1.1.0 — Standard Windows x64 (.zip)](https://github.com/cineops/baksi/releases/latest)** *(`.NET 8 Desktop Runtime` kullanan hafif paket)*
+- **[CINEOPS BAKSI v1.1.0 — Microsoft Store Package (.msix)](https://github.com/cineops/baksi/releases/latest)** *(Microsoft Store MSIX kurulum paketi)*
 
-*Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).*
+---
+
+## v1.1.0 Yenilikleri
+
+- **4 Dil Desteği (`TR · EN · DE · ES`):** Tüm arayüz, teknik doğrulama bulguları, ortam hız testi uyarıları ve canlı **A4 PDF / TXT** raporları tek tıkla **Türkçe**, **English**, **Deutsch** ve **Español** dillerinde anında görüntülenir ve dışa aktarılır.
+- **Tek Tıkla Ekranı Temizle (`Tam Sıfırlama`):** Hem inceleme ekranlarından hem Rapor alt barından hem de PDF/TXT kaydı sonrasındaki bildirim çubuğundan tüm inceleme oturumunu (*Basit İnceleme*, *Ayrıntılı İnceleme OV/KDM/Denetçi* ve *Rapor*) tek tıkla sıfırlayarak yeni pakete hazırlar.
+- **Microsoft Store `MSIX` Paketleme Altyapısı:** 4 dilli `PRI` kaynak indeksli resmi Windows 10/11 `MSIX` paketleme hattı eklendi.
 
 ---
 
@@ -30,8 +37,8 @@ En güncel Windows x64 sürümlerini doğrudan [GitHub Releases](https://github.
 - **PKL SHA-1 Bütünlük Taraması:** Yüzlerce GB büyüklüğündeki görüntü ve ses `.mxf` dosyalarının `SHA-1` özetlerini gerçek zamanlı `MB/sn` hız göstergesiyle doğrular; acil durumlarda tek tıkla kapatılarak birkaç saniyede hızlı yapısal kontrol yapılabilir.
 - **Ortam Hız Testi Modalı:** Doğrulamaya başlamadan önce paketin bulunduğu diskin (USB 2.0 / USB 3.0 / CRU / SSD / NAS) gerçek okuma + SHA-1 hızını ölçerek ortalama test süresini hesaplar ve USB 2.0 darboğazlarını uyarır.
 
-### 3. Canlı A4 Raporlama (`PDF` & `TXT`)
-- `Film Adı — MediaBlock_No Teknik Kontrol` biçiminde otomatik başlıklandırma, Türkçe / İngilizce dil seçeneği, tek tıkla panoya metin özeti kopyalama ve doğrudan vektörel **A4 PDF** veya **TXT** dışa aktarma.
+### 3. Canlı A4 Raporlama (`PDF` & `TXT`) ve Ekranı Temizle
+- `Film Adı — MediaBlock_No Teknik Kontrol` biçiminde otomatik başlıklandırma, **Türkçe / English / Deutsch / Español** rapor dili seçeneği, tek tıkla panoya metin özeti kopyalama, vektörel **A4 PDF** veya **TXT** dışa aktarma ve rapor sonrası tek tıkla **Ekranı Temizle** akışı.
 
 ---
 
@@ -52,13 +59,12 @@ cd baksi
 .\build_windows.ps1
 ```
 
-Derlenen uygulama `publish\BAKSI-win-x64\BAKSI.exe` (veya tek parça taşınabilir `publish\BAKSI-win-x64-standalone\BAKSI.exe`) konumunda oluşturulur.
+Derlenen uygulama `publish\BAKSI-win-x64\BAKSI.exe` (veya tek parça taşınabilir `publish\BAKSI-win-x64-standalone\BAKSI.exe`) konumunda oluşturulur. Microsoft Store uyumlu `.msix` paketi üretmek için `.\packaging\msix\build_msix.ps1` betiğini çalıştırabilirsiniz.
 
 ---
 
-## Code Signing Policy & Privacy
+## Privacy & Open-Source Governance
 
-- **Code Signing Attribution:** Free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 - **Project Roles (GitHub Organization [`@cineops`](https://github.com/cineops)):**
   - *Committers, Reviewers & Approvers:* [Tuğushan Özdener (`@tugushan-DC`)](https://github.com/tugushan-DC)
 - **Privacy & Network Policy:** This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See [`PRIVACY.md`](PRIVACY.md) for the full privacy policy.

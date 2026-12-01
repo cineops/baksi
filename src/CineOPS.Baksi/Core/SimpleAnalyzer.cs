@@ -11,7 +11,7 @@ namespace CineOPS.Baksi.Core
     {
         private readonly List<string> _loadedPaths = new List<string>();
 
-        public SimpleAnalysisResponse AddPaths(IEnumerable<string> rawPaths)
+        public SimpleAnalysisResponse AddPaths(IEnumerable<string> rawPaths, string lang = "tr")
         {
             if (rawPaths != null)
             {
@@ -40,27 +40,25 @@ namespace CineOPS.Baksi.Core
                     }
                 }
             }
-            return BuildResponse();
+            return BuildResponse(lang);
         }
 
-        public SimpleAnalysisResponse RemoveFile(string filePath)
+        public SimpleAnalysisResponse RemoveFile(string filePath, string lang = "tr")
         {
             if (!string.IsNullOrEmpty(filePath))
-            {
                 _loadedPaths.RemoveAll(p => string.Equals(p, filePath, StringComparison.OrdinalIgnoreCase));
-            }
-            return BuildResponse();
+            return BuildResponse(lang);
         }
 
-        public SimpleAnalysisResponse Clear()
+        public SimpleAnalysisResponse Clear(string lang = "tr")
         {
             _loadedPaths.Clear();
-            return BuildResponse();
+            return BuildResponse(lang);
         }
 
-        public SimpleAnalysisResponse GetCurrent()
+        public SimpleAnalysisResponse GetCurrent(string lang = "tr")
         {
-            return BuildResponse();
+            return BuildResponse(lang);
         }
 
         private void AddUniqueFile(string fullPath)
@@ -69,15 +67,14 @@ namespace CineOPS.Baksi.Core
                 _loadedPaths.Add(fullPath);
         }
 
-        public static CplAnalysisItem TryParseCplXml(XmlDocument doc, string filepath, Dictionary<string, string> optionalAssetMap = null)
+        public static CplAnalysisItem TryParseCplXml(XmlDocument doc, string filepath, Dictionary<string, string> optionalAssetMap = null, string lang = "tr")
         {
             XmlElement root = doc.DocumentElement;
             if (root == null || root.LocalName != "CompositionPlaylist")
                 return null;
 
             string ns = root.NamespaceURI ?? "";
-            string standard = (ns.Contains("digicine") || ns.Contains("PROTO-ASDCP")) ? "Interop" :
-                              (ns.Contains("smpte-ra") ? "SMPTE" : "SMPTE");
+            string standard = (ns.Contains("digicine") || ns.Contains("PROTO-ASDCP")) ? "Interop" : "SMPTE";
 
             string cplId = "", title = "", kind = "", metaSoundCfg = "";
             bool signed = false;
@@ -189,11 +186,13 @@ namespace CineOPS.Baksi.Core
 
             string resText, aspectText;
             BuildPictureDisplay(title, sarValues.FirstOrDefault(), actualW, actualH, is3D, out resText, out aspectText);
-            string soundText = BuildSoundDisplay(title, sndAssets.Count, metaSoundCfg, actualCh, auxAssets.Count > 0);
+            string soundText = BuildSoundDisplay(title, sndAssets.Count, metaSoundCfg, actualCh, auxAssets.Count > 0, lang);
 
             double totalSec = fps > 0 ? (totalFrames / fps) : 0.0;
             TimeSpan ts = TimeSpan.FromSeconds(Math.Round(totalSec));
             string durStr = string.Format("{0:D2}:{1:D2}:{2:D2}", (int)ts.TotalHours, ts.Minutes, ts.Seconds);
+
+            string fpsUnit = Loc.Pick(lang, "kare/sn", "fps", "BpS", "fps");
 
             return new CplAnalysisItem
             {
@@ -206,11 +205,13 @@ namespace CineOPS.Baksi.Core
                 Encrypted = reqKeys.Count > 0,
                 Signed = signed,
                 FrameRate = fps,
-                FrameRateText = string.Format(CultureInfo.InvariantCulture, "{0:0.##} kare/sn", fps),
+                FrameRateText = string.Format(CultureInfo.InvariantCulture, "{0:0.##} {1}", fps, fpsUnit),
                 ResolutionText = resText,
                 AspectText = aspectText,
                 SoundText = soundText,
-                SubtitleText = subAssets.Count > 0 ? string.Format("Altyazı Var ({0} Reel)", subAssets.Count) : "Altyazı Track Yok",
+                SubtitleText = subAssets.Count > 0
+                    ? string.Format(Loc.Pick(lang, "Altyazı Var ({0} Reel)", "Subtitles ({0} Reels)", "Untertitel ({0} Reels)", "Subtítulos ({0} Reels)"), subAssets.Count)
+                    : Loc.Pick(lang, "Altyazı Yok", "No Subtitles", "Keine Untertitel", "Sin subtítulos"),
                 DurationText = durStr,
                 ReelCount = reelCount,
                 TotalFrames = totalFrames,
@@ -269,9 +270,9 @@ namespace CineOPS.Baksi.Core
             aspectText = "-";
         }
 
-        private static string BuildSoundDisplay(string title, int sndReelCount, string metaCfg, int? actualCh, bool hasAtmos)
+        private static string BuildSoundDisplay(string title, int sndReelCount, string metaCfg, int? actualCh, bool hasAtmos, string lang)
         {
-            if (sndReelCount == 0) return "Ses Yok (MOS/VF)";
+            if (sndReelCount == 0) return Loc.Pick(lang, "Ses Yok (MOS/VF)", "No Audio (MOS/VF)", "Kein Ton (MOS/VF)", "Sin audio (MOS/VF)");
             string titleUp = (title ?? "").ToUpperInvariant();
             string label = "";
 
@@ -294,14 +295,14 @@ namespace CineOPS.Baksi.Core
                 if (titleUp.Contains("_71")) label = "7.1";
                 else if (titleUp.Contains("_51")) label = "5.1";
                 else if (titleUp.Contains("_20")) label = "2.0";
-                else label = "PCM Ses";
+                else label = "PCM";
             }
 
             if (hasAtmos) label += " + Atmos";
             return label;
         }
 
-        public static KdmAnalysisItem TryParseKdmXml(XmlDocument doc, string filepath)
+        public static KdmAnalysisItem TryParseKdmXml(XmlDocument doc, string filepath, string lang = "tr")
         {
             XmlElement root = doc.DocumentElement;
             if (root == null || root.LocalName != "DCinemaSecurityMessage")
@@ -372,6 +373,8 @@ namespace CineOPS.Baksi.Core
             }
 
             MediablockInfo mb = MediablockParser.ParseRecipient(subjectName, issuerName);
+            if (mb.Manufacturer == "Bilinmiyor")
+                mb.Manufacturer = Loc.Pick(lang, "Bilinmiyor", "Unknown", "Unbekannt", "Desconocido");
 
             DateTimeOffset dtoStart, dtoEnd;
             bool hasStart = DateTimeOffset.TryParse(notValidBefore, CultureInfo.InvariantCulture, DateTimeStyles.None, out dtoStart);
@@ -381,7 +384,7 @@ namespace CineOPS.Baksi.Core
             string endLocal = hasEnd ? dtoEnd.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) : notValidAfter;
 
             string valState = "unknown";
-            string valBadge = "Tarih Okunamadı";
+            string valBadge = Loc.Pick(lang, "Tarih Okunamadı", "Date Unknown", "Datum unbekannt", "Fecha desconocida");
             DateTimeOffset now = DateTimeOffset.Now;
             if (hasStart && hasEnd)
             {
@@ -389,17 +392,19 @@ namespace CineOPS.Baksi.Core
                 {
                     valState = "future";
                     TimeSpan w = dtoStart - now;
-                    valBadge = string.Format("Henüz Başlamadı ({0}g {1}s var)", (int)w.TotalDays, w.Hours);
+                    valBadge = string.Format(
+                        Loc.Pick(lang, "Henüz Başlamadı ({0}g {1}s)", "Starts in {0}d {1}h", "Beginnt in {0}T {1}Std.", "Inicia en {0}d {1}h"),
+                        (int)w.TotalDays, w.Hours);
                 }
                 else if (now > dtoEnd)
                 {
                     valState = "expired";
-                    valBadge = "Süresi Dolmuş";
+                    valBadge = Loc.Pick(lang, "Süresi Dolmuş", "Expired", "Abgelaufen", "Caducado");
                 }
                 else
                 {
                     valState = "active";
-                    valBadge = "Geçerli · Aktif Pencerede";
+                    valBadge = Loc.Pick(lang, "Geçerli · Aktif Pencerede", "Valid · Active Window", "Gültig · Aktives Fenster", "Válido · Ventana activa");
                 }
             }
 
@@ -465,10 +470,13 @@ namespace CineOPS.Baksi.Core
             return map;
         }
 
-        private SimpleAnalysisResponse BuildResponse()
+        private SimpleAnalysisResponse BuildResponse(string lang)
         {
             SimpleAnalysisResponse res = new SimpleAnalysisResponse();
             long totalBytes = 0;
+
+            string statusOkTxt = Loc.Pick(lang, "Okundu", "Parsed", "Gelesen", "Leído");
+            string statusSkipTxt = Loc.Pick(lang, "Atlandı", "Skipped", "Übersprungen", "Omitido");
 
             foreach (string path in _loadedPaths)
             {
@@ -485,10 +493,13 @@ namespace CineOPS.Baksi.Core
                     {
                         XmlDocument doc = new XmlDocument();
                         doc.Load(path);
-                        CplAnalysisItem cpl = TryParseCplXml(doc, path);
+                        CplAnalysisItem cpl = TryParseCplXml(doc, path, null, lang);
                         if (cpl != null)
                         {
                             res.Cpls.Add(cpl);
+                            string encWord = cpl.Encrypted
+                                ? Loc.Pick(lang, "Şifreli", "Encrypted", "Verschlüsselt", "Cifrado")
+                                : Loc.Pick(lang, "Şifresiz", "Unencrypted", "Unverschlüsselt", "Sin cifrar");
                             res.Files.Add(new LoadedFileItem
                             {
                                 Id = path,
@@ -501,18 +512,19 @@ namespace CineOPS.Baksi.Core
                                     MediablockParser.FormatBytes(fi.Length),
                                     cpl.Standard,
                                     cpl.FrameRateText,
-                                    cpl.Encrypted ? "Şifreli" : "Şifresiz"),
-                                StatusText = "Okundu",
+                                    encWord),
+                                StatusText = statusOkTxt,
                                 Valid = true
                             });
                             parsed = true;
                         }
                         else
                         {
-                            KdmAnalysisItem kdm = TryParseKdmXml(doc, path);
+                            KdmAnalysisItem kdm = TryParseKdmXml(doc, path, lang);
                             if (kdm != null)
                             {
                                 res.Kdms.Add(kdm);
+                                string tgtWord = Loc.Pick(lang, "Hedef", "Target", "Ziel", "Destino");
                                 res.Files.Add(new LoadedFileItem
                                 {
                                     Id = path,
@@ -521,11 +533,12 @@ namespace CineOPS.Baksi.Core
                                     Kind = "KDM",
                                     SizeBytes = fi.Length,
                                     SizeHuman = MediablockParser.FormatBytes(fi.Length),
-                                    MetaSummary = string.Format("{0} · Hedef: {1} ({2})",
+                                    MetaSummary = string.Format("{0} · {1}: {2} ({3})",
                                         MediablockParser.FormatBytes(fi.Length),
+                                        tgtWord,
                                         kdm.Mediablock.ModelLabel,
                                         kdm.Mediablock.SerialDisplay),
-                                    StatusText = "Okundu",
+                                    StatusText = statusOkTxt,
                                     Valid = true
                                 });
                                 parsed = true;
@@ -537,7 +550,7 @@ namespace CineOPS.Baksi.Core
 
                 if (!parsed)
                 {
-                    PemAnalysisItem pem = MediablockParser.TryParseCertificateFile(path);
+                    PemAnalysisItem pem = MediablockParser.TryParseCertificateFile(path, lang);
                     if (pem != null)
                     {
                         res.Pems.Add(pem);
@@ -554,7 +567,7 @@ namespace CineOPS.Baksi.Core
                                 pem.Mediablock.Manufacturer,
                                 pem.Mediablock.ModelLabel,
                                 pem.Mediablock.SerialDisplay),
-                            StatusText = "Okundu",
+                            StatusText = statusOkTxt,
                             Valid = true
                         });
                         parsed = true;
@@ -571,19 +584,24 @@ namespace CineOPS.Baksi.Core
                         Kind = "OTHER",
                         SizeBytes = fi.Length,
                         SizeHuman = MediablockParser.FormatBytes(fi.Length),
-                        MetaSummary = MediablockParser.FormatBytes(fi.Length) + " · Tanınmayan dosya biçimi",
-                        StatusText = "Atlandı",
+                        MetaSummary = MediablockParser.FormatBytes(fi.Length) + " · " + Loc.Pick(lang, "Tanınmayan biçim", "Unrecognized format", "Unbekanntes Format", "Formato desconocido"),
+                        StatusText = statusSkipTxt,
                         Valid = false
                     });
                 }
             }
 
-            EvaluateCompatibility(res);
+            EvaluateCompatibility(res, lang);
 
+            string fileUnit = Loc.Pick(lang, "dosya", "file(s)", "Datei(en)", "archivo(s)");
             if (res.Files.Count == 0)
             {
-                res.TotalSummaryText = "0 dosya";
-                res.BottomStatusText = "Analiz için CPL (.xml), KDM (.xml) veya .PEM dosyası ekleyin";
+                res.TotalSummaryText = "0 " + fileUnit;
+                res.BottomStatusText = Loc.Pick(lang,
+                    "Analiz için CPL (.xml), KDM (.xml) veya .PEM dosyası ekleyin",
+                    "Add CPL (.xml), KDM (.xml), or .PEM files to analyze",
+                    "CPL (.xml), KDM (.xml) oder .PEM-Dateien zur Analyse hinzufügen",
+                    "Añada archivos CPL (.xml), KDM (.xml) o .PEM para analizar");
             }
             else
             {
@@ -591,19 +609,24 @@ namespace CineOPS.Baksi.Core
                 if (res.Cpls.Count > 0) counts.Add(res.Cpls.Count + " CPL");
                 if (res.Kdms.Count > 0) counts.Add(res.Kdms.Count + " KDM");
                 if (res.Pems.Count > 0) counts.Add(res.Pems.Count + " PEM");
-                res.TotalSummaryText = string.Format("{0} dosya · {1}",
+                res.TotalSummaryText = string.Format("{0} {1} · {2}",
                     res.Files.Count,
+                    fileUnit,
                     counts.Count > 0 ? string.Join(", ", counts) : MediablockParser.FormatBytes(totalBytes));
 
+                string inspectedStr = string.Format(
+                    Loc.Pick(lang, "{0} dosya incelendi", "{0} file(s) inspected", "{0} Datei(en) geprüft", "{0} archivo(s) analizados"),
+                    res.Files.Count);
+
                 res.BottomStatusText = res.Compatibility.Visible
-                    ? string.Format("{0} dosya incelendi · {1}", res.Files.Count, res.Compatibility.Headline)
-                    : string.Format("{0} dosya incelendi", res.Files.Count);
+                    ? (inspectedStr + " · " + res.Compatibility.Headline)
+                    : inspectedStr;
             }
 
             return res;
         }
 
-        private static void EvaluateCompatibility(SimpleAnalysisResponse res)
+        private static void EvaluateCompatibility(SimpleAnalysisResponse res, string lang)
         {
             bool hasCpl = res.Cpls.Count > 0;
             bool hasKdm = res.Kdms.Count > 0;
@@ -629,20 +652,22 @@ namespace CineOPS.Baksi.Core
                         if (missing == 0)
                         {
                             kdm.CplMatchState = "matched";
-                            kdm.CplMatchNote = "CPL UUID ve tüm anahtarlar eşleşti";
+                            kdm.CplMatchNote = Loc.Pick(lang, "CPL UUID ve tüm anahtarlar eşleşti", "CPL UUID & all keys matched", "CPL-UUID & alle Schlüssel stimmen überein", "UUID de CPL y claves coinciden");
                             cplMatchedCount++;
                         }
                         else
                         {
                             kdm.CplMatchState = "missing_keys";
-                            kdm.CplMatchNote = string.Format("CPL UUID eşleşti fakat {0} anahtar eksik!", missing);
+                            kdm.CplMatchNote = string.Format(
+                                Loc.Pick(lang, "CPL UUID eşleşti fakat {0} anahtar eksik!", "CPL UUID matched but {0} key(s) missing!", "CPL-UUID stimmt, aber {0} Schlüssel fehlen!", "¡UUID coincide pero faltan {0} claves!"),
+                                missing);
                             cplMissingKeyCount++;
                         }
                     }
                     else
                     {
                         kdm.CplMatchState = "mismatch";
-                        kdm.CplMatchNote = "Farklı bir CPL UUID için üretilmiş";
+                        kdm.CplMatchNote = Loc.Pick(lang, "Farklı bir CPL UUID için üretilmiş", "Issued for a different CPL UUID", "Für eine andere CPL-UUID ausgestellt", "Emitido para otro UUID de CPL");
                     }
                 }
 
@@ -656,19 +681,20 @@ namespace CineOPS.Baksi.Core
                     if (hitPem != null)
                     {
                         kdm.PemMatchState = "matched";
-                        kdm.PemMatchNote = string.Format("Cihaz dnQualifier eşleşti ({0})", hitPem.Mediablock.SerialDisplay);
+                        kdm.PemMatchNote = string.Format(
+                            Loc.Pick(lang, "Cihaz dnQualifier eşleşti ({0})", "Device dnQualifier matched ({0})", "Geräte-dnQualifier stimmt überein ({0})", "dnQualifier del dispositivo coincide ({0})"),
+                            hitPem.Mediablock.SerialDisplay);
                         pemMatchedCount++;
                         if (matchedPemItem == null) matchedPemItem = hitPem;
                     }
                     else
                     {
                         kdm.PemMatchState = "mismatch";
-                        kdm.PemMatchNote = "Yüklü .PEM sertifikasıyla eşleşmiyor (Farklı cihaz)";
+                        kdm.PemMatchNote = Loc.Pick(lang, "Yüklü .PEM sertifikasıyla eşleşmiyor", "Does not match loaded .PEM certificate", "Stimmt nicht mit .PEM-Zertifikat überein", "No coincide con el certificado .PEM");
                     }
                 }
             }
 
-            // Show compatibility banner whenever at least 2 of (CPL, KDM, PEM) are loaded with KDM
             if (!hasKdm || (!hasCpl && !hasPem))
             {
                 res.Compatibility.Visible = false;
@@ -690,23 +716,24 @@ namespace CineOPS.Baksi.Core
                     if (k.CplMatchState == "matched")
                     {
                         res.Compatibility.CplKdmState = "ok";
-                        res.Compatibility.CplKdmPillText = "✓  CPL ↔ KDM :  CPL UUID eşleşti";
+                        res.Compatibility.CplKdmPillText = Loc.Pick(lang, "✓  CPL ↔ KDM :  CPL UUID eşleşti", "✓  CPL ↔ KDM :  CPL UUID matched", "✓  CPL ↔ KDM :  CPL-UUID stimmt", "✓  CPL ↔ KDM :  UUID coincide");
                     }
                     else if (k.CplMatchState == "missing_keys")
                     {
                         res.Compatibility.CplKdmState = "error";
-                        res.Compatibility.CplKdmPillText = "✗  CPL ↔ KDM :  Eksik KeyId var!";
+                        res.Compatibility.CplKdmPillText = Loc.Pick(lang, "✗  CPL ↔ KDM :  Eksik KeyId var!", "✗  CPL ↔ KDM :  Missing KeyId!", "✗  CPL ↔ KDM :  KeyId fehlt!", "✗  CPL ↔ KDM :  ¡Falta KeyId!");
                     }
                     else
                     {
                         res.Compatibility.CplKdmState = "error";
-                        res.Compatibility.CplKdmPillText = "✗  CPL ↔ KDM :  CPL UUID uyuşmuyor!";
+                        res.Compatibility.CplKdmPillText = Loc.Pick(lang, "✗  CPL ↔ KDM :  CPL UUID uyuşmuyor!", "✗  CPL ↔ KDM :  CPL UUID mismatch!", "✗  CPL ↔ KDM :  CPL-UUID abweichend!", "✗  CPL ↔ KDM :  ¡UUID no coincide!");
                     }
                 }
                 else
                 {
                     res.Compatibility.CplKdmState = cplAllOk ? "ok" : (cplAnyOk ? "warn" : "error");
-                    res.Compatibility.CplKdmPillText = string.Format("{0}  CPL ↔ KDM :  {1} / {2} KDM eşleşti",
+                    res.Compatibility.CplKdmPillText = string.Format(
+                        Loc.Pick(lang, "{0}  CPL ↔ KDM :  {1} / {2} KDM eşleşti", "{0}  CPL ↔ KDM :  {1} / {2} KDM matched", "{0}  CPL ↔ KDM :  {1} / {2} KDM passend", "{0}  CPL ↔ KDM :  {1} / {2} KDM coinciden"),
                         cplAllOk ? "✓" : (cplAnyOk ? "⚠" : "✗"), cplMatchedCount, totalKdms);
                 }
             }
@@ -718,13 +745,13 @@ namespace CineOPS.Baksi.Core
                     res.Compatibility.KdmPemState = "ok";
                     string sn = matchedPemItem != null ? matchedPemItem.Mediablock.SerialDisplay : "";
                     res.Compatibility.KdmPemPillText = totalKdms == 1
-                        ? "✓  KDM ↔ PEM :  Cihaz dnQualifier eşleşti"
-                        : string.Format("✓  KDM ↔ PEM :  MediaBlock {0} eşleşti", sn);
+                        ? Loc.Pick(lang, "✓  KDM ↔ PEM :  Cihaz dnQualifier eşleşti", "✓  KDM ↔ PEM :  Device dnQualifier matched", "✓  KDM ↔ PEM :  dnQualifier stimmt", "✓  KDM ↔ PEM :  dnQualifier coincide")
+                        : string.Format(Loc.Pick(lang, "✓  KDM ↔ PEM :  MediaBlock {0} eşleşti", "✓  KDM ↔ PEM :  MediaBlock {0} matched", "✓  KDM ↔ PEM :  MediaBlock {0} stimmt", "✓  KDM ↔ PEM :  MediaBlock {0} coincide"), sn);
                 }
                 else
                 {
                     res.Compatibility.KdmPemState = "error";
-                    res.Compatibility.KdmPemPillText = "✗  KDM ↔ PEM :  Cihaz dnQualifier uyuşmuyor!";
+                    res.Compatibility.KdmPemPillText = Loc.Pick(lang, "✗  KDM ↔ PEM :  Cihaz dnQualifier uyuşmuyor!", "✗  KDM ↔ PEM :  dnQualifier mismatch!", "✗  KDM ↔ PEM :  dnQualifier abweichend!", "✗  KDM ↔ PEM :  ¡dnQualifier no coincide!");
                 }
             }
 
@@ -736,37 +763,42 @@ namespace CineOPS.Baksi.Core
                 if (hasCpl && hasPem)
                 {
                     res.Compatibility.Headline = totalKdms == 1
-                        ? "Uyumluluk Kontrolü: KDM, yüklenen CPL ve PEM ile tam uyumlu"
-                        : string.Format("Çoklu KDM Kontrolü: {0} KDM’in tamamı CPL ile uyumlu · {1} PEM doğrulandı",
-                            totalKdms, matchedPemItem != null ? matchedPemItem.Mediablock.SerialDisplay : "Cihaz");
+                        ? Loc.Pick(lang, "Uyumluluk Kontrolü: KDM, yüklenen CPL ve PEM ile tam uyumlu", "Compatibility Check: KDM is fully compatible with CPL and PEM", "Kompatibilitätsprüfung: KDM ist vollständig mit CPL und PEM kompatibel", "Control de compatibilidad: KDM es totalmente compatible con CPL y PEM")
+                        : string.Format(
+                            Loc.Pick(lang, "Çoklu KDM Kontrolü: {0} KDM CPL ile uyumlu · {1} PEM doğrulandı", "Multi-KDM Check: All {0} KDMs match CPL · {1} PEM verified", "Mehrfach-KDM: Alle {0} KDMs passen zur CPL · {1} PEM bestätigt", "Multi-KDM: {0} KDMs compatibles con CPL · PEM {1} verificado"),
+                            totalKdms, matchedPemItem != null ? matchedPemItem.Mediablock.SerialDisplay : "MediaBlock");
                 }
                 else if (hasCpl)
                 {
                     res.Compatibility.Headline = totalKdms == 1
-                        ? "Uyumluluk Kontrolü: KDM, yüklenen CPL dosyası ile uyumlu"
-                        : string.Format("Çoklu KDM Kontrolü: {0} KDM’in tamamı CPL ile uyumlu", totalKdms);
+                        ? Loc.Pick(lang, "Uyumluluk Kontrolü: KDM, yüklenen CPL dosyası ile uyumlu", "Compatibility Check: KDM matches the loaded CPL", "Kompatibilitätsprüfung: KDM passt zur geladenen CPL", "Control de compatibilidad: KDM coincide con el CPL cargado")
+                        : string.Format(Loc.Pick(lang, "Çoklu KDM Kontrolü: {0} KDM’in tamamı CPL ile uyumlu", "Multi-KDM Check: All {0} KDMs match the CPL", "Mehrfach-KDM: Alle {0} KDMs passen zur CPL", "Multi-KDM: Los {0} KDMs coinciden con el CPL"), totalKdms);
                 }
                 else
                 {
-                    res.Compatibility.Headline = "Uyumluluk Kontrolü: KDM, yüklenen PEM cihaz sertifikası ile uyumlu";
+                    res.Compatibility.Headline = Loc.Pick(lang,
+                        "Uyumluluk Kontrolü: KDM, yüklenen PEM cihaz sertifikası ile uyumlu",
+                        "Compatibility Check: KDM matches the loaded PEM device certificate",
+                        "Kompatibilitätsprüfung: KDM passt zum geladenen PEM-Gerätezertifikat",
+                        "Control de compatibilidad: KDM coincide con el certificado PEM cargado");
                 }
             }
             else if (!cplAnyOk || !pemAnyOk)
             {
                 res.Compatibility.Level = "error";
                 if (hasCpl && !cplAnyOk && hasPem && !pemAnyOk)
-                    res.Compatibility.Headline = "Uyumsuzluk Tespit Edildi: KDM ne yüklenen CPL ne de PEM cihazıyla eşleşiyor!";
+                    res.Compatibility.Headline = Loc.Pick(lang, "Uyumsuzluk: KDM ne yüklenen CPL ne de PEM cihazıyla eşleşiyor!", "Mismatch: KDM matches neither the loaded CPL nor the PEM certificate!", "Inkompatibel: KDM passt weder zur CPL noch zum PEM-Zertifikat!", "¡Incompatibilidad: El KDM no coincide ni con el CPL ni con el PEM!");
                 else if (hasCpl && !cplAnyOk)
-                    res.Compatibility.Headline = "Uyumsuzluk Tespit Edildi: Yüklenen KDM bu CPL kurgusu için üretilmemiş!";
+                    res.Compatibility.Headline = Loc.Pick(lang, "Uyumsuzluk: Yüklenen KDM bu CPL kurgusu için üretilmemiş!", "Mismatch: Loaded KDM was not generated for this CPL!", "Inkompatibel: KDM wurde nicht für diese CPL erstellt!", "¡Incompatibilidad: El KDM cargado no pertenece a este CPL!");
                 else
-                    res.Compatibility.Headline = "Uyumsuzluk Tespit Edildi: Yüklenen KDM bu PEM sertifikasındaki cihaza ait değil!";
+                    res.Compatibility.Headline = Loc.Pick(lang, "Uyumsuzluk: Yüklenen KDM bu PEM sertifikasındaki cihaza ait değil!", "Mismatch: Loaded KDM does not target this PEM MediaBlock!", "Inkompatibel: KDM gehört nicht zu diesem PEM-MediaBlock!", "¡Incompatibilidad: El KDM no pertenece al MediaBlock de este PEM!");
             }
             else
             {
                 res.Compatibility.Level = "warn";
                 res.Compatibility.Headline = hasExpiredKdm
-                    ? "Dikkat: Eşleşme doğrulandı ancak süresi dolmuş KDM anahtarı bulunuyor!"
-                    : "Kısmi Uyumluluk: Bazı KDM dosyaları farklı bir CPL kurgusuna ait";
+                    ? Loc.Pick(lang, "Dikkat: Eşleşme doğrulandı ancak süresi dolmuş KDM bulunuyor!", "Warning: Match verified, but an expired KDM is present!", "Warnung: Übereinstimmung bestätigt, aber KDM ist abgelaufen!", "¡Atención: Coincidencia verificada, pero hay un KDM caducado!")
+                    : Loc.Pick(lang, "Kısmi Uyumluluk: Bazı KDM dosyaları farklı bir CPL kurgusuna ait", "Partial Match: Some KDMs belong to a different CPL", "Teilweise kompatibel: Einige KDMs gehören zu einer anderen CPL", "Compatibilidad parcial: Algunos KDM pertenecen a otro CPL");
             }
         }
     }

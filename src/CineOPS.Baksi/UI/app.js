@@ -1,7 +1,23 @@
 (function () {
   "use strict";
 
+  const SUPPORTED_LANGS = ["tr", "en", "de", "es"];
+  const LANG_NAMES = { tr: "Türkçe", en: "English", de: "Deutsch", es: "Español" };
+
+  function detectInitialLang() {
+    try {
+      const saved = localStorage.getItem("baksi_lang");
+      if (saved && SUPPORTED_LANGS.includes(saved)) return saved;
+    } catch (_) {}
+    const sys = (navigator.language || "tr").toLowerCase();
+    for (const code of SUPPORTED_LANGS) {
+      if (sys.startsWith(code)) return code;
+    }
+    return "en";
+  }
+
   const state = {
+    lang: detectInitialLang(),
     activeTab: "simple",
     simpleData: null,
     deepDcpPath: "",
@@ -15,8 +31,17 @@
     titleManuallyEdited: false
   };
 
+  function T(key, ...args) {
+    const dict = (window.BAKSI_I18N && window.BAKSI_I18N[state.lang]) || window.BAKSI_I18N.tr;
+    let val = dict[key] !== undefined ? dict[key] : (window.BAKSI_I18N.tr[key] || key);
+    args.forEach((a, idx) => {
+      val = val.replace(new RegExp("\\{" + idx + "\\}", "g"), a);
+    });
+    return val;
+  }
+
   function send(action, extra) {
-    const msg = Object.assign({ action }, extra || {});
+    const msg = Object.assign({ action, lang: state.lang }, extra || {});
     if (window.chrome && window.chrome.webview) {
       window.chrome.webview.postMessage(msg);
     }
@@ -28,13 +53,81 @@
     return d.innerHTML;
   }
 
-  function showToast(text) {
+  function showToast(text, canClear) {
     const box = document.getElementById("toastBox");
-    box.textContent = text;
+    if (canClear) {
+      box.innerHTML = `<span>${esc(text)}</span><button class="toast-action-btn" id="btnToastClearNow">${esc(T("btn_reset_all"))}</button>`;
+      document.getElementById("btnToastClearNow").addEventListener("click", () => {
+        box.classList.add("hidden");
+        triggerFullReset();
+      });
+    } else {
+      box.textContent = text;
+    }
     box.classList.remove("hidden");
     clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => box.classList.add("hidden"), 3200);
+    showToast._t = setTimeout(() => box.classList.add("hidden"), canClear ? 7000 : 3400);
   }
+
+  // ---------------- LANGUAGE APPLICATION ----------------
+  function applyLanguage(lang, notifyBackend) {
+    if (!SUPPORTED_LANGS.includes(lang)) lang = "tr";
+    state.lang = lang;
+    try { localStorage.setItem("baksi_lang", lang); } catch (_) {}
+    document.documentElement.lang = lang;
+
+    document.querySelectorAll("#langSwitcher .lang-btn").forEach(b => {
+      b.classList.toggle("active", b.dataset.lang === lang);
+    });
+
+    document.querySelectorAll("[data-i18n]").forEach(el => {
+      el.textContent = T(el.dataset.i18n);
+    });
+    document.querySelectorAll("[data-i18n-html]").forEach(el => {
+      el.innerHTML = T(el.dataset.i18nHtml);
+    });
+
+    // Sync report language selector if user hasn't manually diverged
+    document.getElementById("selReportLang").value = lang;
+    if (!state.titleManuallyEdited) {
+      document.getElementById("inpReportTitle").value = "";
+    }
+
+    // Refresh dynamic texts
+    if (!state.deepDcpPath) {
+      document.getElementById("deepDcpPathText").textContent = T("d_placeholder");
+    }
+    if (!state.deepOvPath) {
+      document.getElementById("btnDeepPickOv").textContent = T("opt_choose");
+    }
+    if (!state.deepKdmPath) {
+      document.getElementById("btnDeepPickKdm").textContent = T("opt_choose");
+    }
+    setDeepRunning(state.deepRunning);
+
+    if (state.deepData) {
+      renderDeepResult(state.deepData);
+    } else {
+      resetDeepVisualsOnly();
+    }
+
+    if (state.simpleData) {
+      renderSimple(state.simpleData);
+    } else {
+      renderSimple({ files: [], cpls: [], kdms: [], pems: [], totalSummaryText: "0", bottomStatusText: "" });
+    }
+
+    if (notifyBackend) {
+      send("set_lang", { lang });
+      if (state.activeTab === "report") {
+        requestReportPreview();
+      }
+    }
+  }
+
+  document.querySelectorAll("#langSwitcher .lang-btn").forEach(btn => {
+    btn.addEventListener("click", () => applyLanguage(btn.dataset.lang, true));
+  });
 
   // ---------------- NAVIGATION & WINDOW CONTROLS ----------------
   function switchTab(tab) {
@@ -70,7 +163,6 @@
   document.getElementById("btnMax").addEventListener("click", () => send("win_maximize"));
   document.getElementById("btnClose").addEventListener("click", () => send("win_close"));
 
-  // External links
   document.addEventListener("click", e => {
     const link = e.target.closest(".ext-link");
     if (link) {
@@ -79,7 +171,7 @@
     }
   });
 
-  // ---------------- DRAG & DROP (WebView2 AdditionalObjects) ----------------
+  // ---------------- DRAG & DROP ----------------
   function wireDropzone(el, mode) {
     el.addEventListener("dragover", e => {
       e.preventDefault();
@@ -92,12 +184,21 @@
       const files = e.dataTransfer && e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
       if (!files.length) return;
       if (window.chrome && window.chrome.webview && window.chrome.webview.postMessageWithAdditionalObjects) {
-        window.chrome.webview.postMessageWithAdditionalObjects({ action: "drop_files", mode }, files);
+        window.chrome.webview.postMessageWithAdditionalObjects({ action: "drop_files", mode, lang: state.lang }, files);
       }
     });
   }
   wireDropzone(document.getElementById("simpleDropzone"), "simple");
   wireDropzone(document.getElementById("deepDropzone"), "deep");
+
+  // ---------------- FULL RESET ("EKRANI TEMİZLE") ----------------
+  function triggerFullReset() {
+    state.titleManuallyEdited = false;
+    document.getElementById("inpReportTitle").value = "";
+    send("reset_all");
+  }
+
+  document.getElementById("btnResetAll").addEventListener("click", triggerFullReset);
 
   // ---------------- TAB 1: BASİT İNCELEME ----------------
   document.getElementById("btnSimplePickFiles").addEventListener("click", () => send("simple_pick_files"));
@@ -109,12 +210,12 @@
 
   function renderSimple(data) {
     state.simpleData = data;
-    document.getElementById("simpleFileSummary").textContent = data.totalSummaryText || "0 dosya";
+    document.getElementById("simpleFileSummary").textContent = data.totalSummaryText || "0";
     document.getElementById("simpleFooterStatus").textContent = data.bottomStatusText || "";
 
     const listEl = document.getElementById("simpleFileList");
     if (!data.files || data.files.length === 0) {
-      listEl.innerHTML = `<div class="empty-hint">Henüz dosya eklenmedi. Üstteki alana CPL, KDM veya .PEM sürükleyebilirsiniz.</div>`;
+      listEl.innerHTML = `<div class="empty-hint">${esc(T("empty_files"))}</div>`;
     } else {
       listEl.innerHTML = data.files.map(f => {
         const cls = f.kind === "CPL" ? "pill-cpl" : (f.kind === "KDM" ? "pill-kdm" : (f.kind === "PEM" ? "pill-pem" : "pill-muted"));
@@ -126,7 +227,7 @@
               <div class="file-meta selectable">${esc(f.metaSummary)}</div>
             </div>
             <span class="file-status">${esc(f.statusText)}</span>
-            <button class="file-remove" data-remove="${esc(f.filePath)}" title="Kaldır">×</button>
+            <button class="file-remove" data-remove="${esc(f.filePath)}" title="×">×</button>
           </div>`;
       }).join("");
 
@@ -140,18 +241,14 @@
     if (!hasAny) {
       rightEl.innerHTML = `
         <div class="empty-results-card">
-          <div class="empty-results-title">Anlık Analiz ve 3’lü Uyumluluk Sonucu</div>
-          <div class="empty-results-sub">
-            Sol tarafa bir <strong>CPL</strong>, <strong>KDM</strong> veya <strong>.PEM</strong> sertifikası eklediğiniz anda teknik ayrıntılar,
-            <code>dnQualifier</code> parmak izleri ve <strong>CPL ↔ KDM ↔ PEM</strong> uyumluluk sonucu burada gösterilir.
-          </div>
+          <div class="empty-results-title">${esc(T("empty_res_title"))}</div>
+          <div class="empty-results-sub">${T("empty_res_sub")}</div>
         </div>`;
       return;
     }
 
     let html = "";
 
-    // 1. 3-Way Compatibility Banner
     if (data.compatibility && data.compatibility.visible) {
       const c = data.compatibility;
       const lvlCls = c.level === "error" ? "error" : (c.level === "warn" ? "warn" : "");
@@ -165,30 +262,28 @@
       </div>`;
     }
 
-    // 2. CPL Cards
     (data.cpls || []).forEach(cpl => {
       const encCls = cpl.encrypted ? "pill-amber" : "pill-green";
-      const encTxt = cpl.encrypted ? "Şifreli · KDM Gerekli" : "Şifresiz · Açık";
+      const encTxt = cpl.encrypted ? T("enc_req") : T("enc_clear");
       html += `
         <div class="detail-card">
           <div class="detail-head">
             <div class="detail-head-left">
               <span class="pill pill-cpl">CPL</span>
-              <span class="detail-title">CPL Ayrıntıları</span>
+              <span class="detail-title">${esc(T("cpl_details"))}</span>
             </div>
-            <span class="pill ${encCls}">${encTxt}</span>
+            <span class="pill ${encCls}">${esc(encTxt)}</span>
           </div>
           <div class="cpl-main-title selectable">${esc(cpl.contentTitle)}</div>
           <div class="kv-grid3">
-            <div><div class="kv-lbl">STANDART / KARE</div><div class="kv-val selectable">${esc(cpl.standard)} · ${esc(cpl.frameRateText)}</div></div>
-            <div><div class="kv-lbl">GÖRÜNTÜ / SES</div><div class="kv-val selectable">${esc(cpl.resolutionText)} · ${esc(cpl.soundText)}</div></div>
-            <div><div class="kv-lbl">SÜRE</div><div class="kv-val selectable">${esc(cpl.durationText)}</div></div>
+            <div><div class="kv-lbl">${esc(T("lbl_std_fps"))}</div><div class="kv-val selectable">${esc(cpl.standard)} · ${esc(cpl.frameRateText)}</div></div>
+            <div><div class="kv-lbl">${esc(T("lbl_pic_snd"))}</div><div class="kv-val selectable">${esc(cpl.resolutionText)} · ${esc(cpl.soundText)}</div></div>
+            <div><div class="kv-lbl">${esc(T("lbl_duration"))}</div><div class="kv-val selectable">${esc(cpl.durationText)}</div></div>
           </div>
           <div class="mono-line selectable">CPL UUID:  ${esc(cpl.cplId)}</div>
         </div>`;
     });
 
-    // 3. KDM Card (Single or Multi-KDM Scrollable Window!)
     if (data.kdms && data.kdms.length === 1) {
       const k = data.kdms[0];
       const vCls = k.validityState === "active" ? "pill-green" : (k.validityState === "expired" ? "pill-red" : "pill-amber");
@@ -197,16 +292,16 @@
           <div class="detail-head">
             <div class="detail-head-left">
               <span class="pill pill-kdm">KDM</span>
-              <span class="detail-title">KDM Ayrıntıları</span>
+              <span class="detail-title">${esc(T("kdm_details"))}</span>
             </div>
             <span class="pill ${vCls}">${esc(k.validityBadgeText)}</span>
           </div>
           <div class="kv-grid2">
-            <div><div class="kv-lbl">HEDEF SUNUCU (KDM)</div><div class="kv-val selectable">${esc(k.mediablock.manufacturer)} · ${esc(k.mediablock.modelLabel)} (${esc(k.mediablock.serialDisplay)})</div></div>
-            <div><div class="kv-lbl">BAŞLANGIÇ – BİTİŞ TARİHİ</div><div class="kv-val selectable">${esc(k.windowCompactText)}</div></div>
+            <div><div class="kv-lbl">${esc(T("lbl_target_srv"))}</div><div class="kv-val selectable">${esc(k.mediablock.manufacturer)} · ${esc(k.mediablock.modelLabel)} (${esc(k.mediablock.serialDisplay)})</div></div>
+            <div><div class="kv-lbl">${esc(T("lbl_start_end"))}</div><div class="kv-val selectable">${esc(k.windowCompactText)}</div></div>
           </div>
-          <div class="mono-line selectable">Hedef CPL UUID:  ${esc(k.targetCplId)} ${k.cplMatchState === "matched" ? " ✓" : (k.cplMatchState === "mismatch" ? " ✗" : "")}</div>
-          <div class="mono-line selectable">Hedef Cihaz dnQualifier:  ${esc(k.mediablock.deviceDnQualifier)} ${k.pemMatchState === "matched" ? " ✓" : (k.pemMatchState === "mismatch" ? " ✗" : "")}</div>
+          <div class="mono-line selectable">${esc(T("lbl_target_cpl"))}  ${esc(k.targetCplId)} ${k.cplMatchState === "matched" ? " ✓" : (k.cplMatchState === "mismatch" ? " ✗" : "")}</div>
+          <div class="mono-line selectable">${esc(T("lbl_target_dnq"))}  ${esc(k.mediablock.deviceDnQualifier)} ${k.pemMatchState === "matched" ? " ✓" : (k.pemMatchState === "mismatch" ? " ✗" : "")}</div>
         </div>`;
     } else if (data.kdms && data.kdms.length > 1) {
       const validCnt = data.kdms.filter(x => x.validityState === "active").length;
@@ -215,10 +310,10 @@
           <div class="detail-head">
             <div class="detail-head-left">
               <span class="pill pill-kdm">KDM</span>
-              <span class="detail-title">KDM Ayrıntıları</span>
-              <span class="pill pill-muted">${data.kdms.length} KDM · Kaydırılabilir</span>
+              <span class="detail-title">${esc(T("kdm_details"))}</span>
+              <span class="pill pill-muted">${data.kdms.length} KDM · ${esc(T("lbl_scrollable"))}</span>
             </div>
-            <span class="pill ${validCnt === data.kdms.length ? "pill-green" : "pill-amber"}">${validCnt} / ${data.kdms.length} Geçerli</span>
+            <span class="pill ${validCnt === data.kdms.length ? "pill-green" : "pill-amber"}">${validCnt} / ${data.kdms.length} ${esc(T("lbl_valid_cnt"))}</span>
           </div>
           <div class="kdm-list-viewport">
             ${data.kdms.map((k, idx) => {
@@ -226,14 +321,14 @@
               let tagCls = k.validityState === "active" ? "pill-green" : "pill-red";
               let rowCls = "";
               if (k.cplMatchState === "matched" && k.pemMatchState === "matched") {
-                tagTxt = "✓ CPL + PEM Eşleşti";
+                tagTxt = T("tag_cpl_pem_ok");
                 tagCls = "pill-green";
                 rowCls = "matched-pem";
               } else if (k.cplMatchState === "matched") {
-                tagTxt = "✓ CPL Eşleşti";
+                tagTxt = T("tag_cpl_ok");
                 tagCls = "pill-blue";
               } else if (k.cplMatchState === "mismatch" || k.cplMatchState === "missing_keys") {
-                tagTxt = "✗ CPL Uyumsuz";
+                tagTxt = T("tag_cpl_err");
                 tagCls = "pill-red";
                 rowCls = "mismatched";
               }
@@ -253,7 +348,6 @@
         </div>`;
     }
 
-    // 4. PEM Certificate Cards
     (data.pems || []).forEach(pem => {
       const pCls = pem.validityState === "valid" ? "pill-blue" : "pill-red";
       html += `
@@ -261,18 +355,18 @@
           <div class="detail-head">
             <div class="detail-head-left">
               <span class="pill pill-pem">PEM</span>
-              <span class="detail-title">PEM Sertifika Ayrıntıları</span>
+              <span class="detail-title">${esc(T("pem_details"))}</span>
             </div>
             <span class="pill ${pCls}">${esc(pem.validityBadgeText)}</span>
           </div>
           <div class="kv-grid3">
-            <div><div class="kv-lbl">MARKA</div><div class="kv-val selectable">${esc(pem.mediablock.manufacturer)}</div></div>
-            <div><div class="kv-lbl">MODEL</div><div class="kv-val selectable">${esc(pem.mediablock.modelLabel)}</div></div>
-            <div><div class="kv-lbl">MEDIABLOCK (SERİ NO)</div><div class="kv-val selectable">${esc(pem.mediablock.serialDisplay)}</div></div>
+            <div><div class="kv-lbl">${esc(T("lbl_brand"))}</div><div class="kv-val selectable">${esc(pem.mediablock.manufacturer)}</div></div>
+            <div><div class="kv-lbl">${esc(T("lbl_model"))}</div><div class="kv-val selectable">${esc(pem.mediablock.modelLabel)}</div></div>
+            <div><div class="kv-lbl">${esc(T("lbl_mediablock"))}</div><div class="kv-val selectable">${esc(pem.mediablock.serialDisplay)}</div></div>
           </div>
           <div class="hr-line" style="margin: 8px 0 6px 0;"></div>
-          <div class="mono-line selectable"><strong>Cihaz dnQualifier:</strong>&nbsp;&nbsp;${esc(pem.mediablock.deviceDnQualifier)}</div>
-          <div class="mono-line selectable"><strong>Üretici dnQualifier:</strong>&nbsp;&nbsp;${esc(pem.mediablock.issuerDnQualifier)}</div>
+          <div class="mono-line selectable"><strong>${esc(T("lbl_dev_dnq"))}</strong>&nbsp;&nbsp;${esc(pem.mediablock.deviceDnQualifier)}</div>
+          <div class="mono-line selectable"><strong>${esc(T("lbl_iss_dnq"))}</strong>&nbsp;&nbsp;${esc(pem.mediablock.issuerDnQualifier)}</div>
         </div>`;
     });
 
@@ -280,18 +374,64 @@
   }
 
   // ---------------- TAB 2: AYRINTILI İNCELEME & HIZ TESTİ ----------------
+  function resetDeepVisualsOnly() {
+    document.getElementById("deepProgFill").style.width = "0%";
+    document.getElementById("deepProgLabel").textContent = T("d_prog_ready");
+    document.getElementById("kpiStandard").textContent = "—";
+    document.getElementById("kpiSize").textContent = "—";
+    document.getElementById("kpiChecks").textContent = "0 / 0";
+    const issEl = document.getElementById("kpiIssues");
+    issEl.textContent = "0 / 0";
+    issEl.style.color = "";
+    const verdEl = document.getElementById("kpiVerdict");
+    verdEl.textContent = T("kpi_waiting");
+    verdEl.style.color = "";
+    document.getElementById("kpiVerdictSub").textContent = T("kpi_not_scanned");
+
+    const tabs = document.querySelectorAll("#deepFilterBar .filter-tab");
+    tabs[0].textContent = `${T("flt_all")}  0`;
+    tabs[1].textContent = `${T("flt_err")}  0`;
+    tabs[2].textContent = `${T("flt_warn")}  0`;
+    tabs[3].textContent = `${T("flt_pass")}  0`;
+    tabs[4].textContent = `${T("flt_assets")}  0`;
+
+    document.getElementById("deepFindingsList").innerHTML = `<div class="empty-hint">${esc(T("d_empty_findings"))}</div>`;
+    document.getElementById("deepInspectorPane").innerHTML = `
+      <div class="inspector-title">${esc(T("ins_title"))}</div>
+      <div class="empty-hint" style="padding: 18px 0;">${esc(T("ins_empty"))}</div>
+      <div class="hr-line"></div>
+      <div class="inspector-title" style="font-size:13px; margin-top:12px;">${esc(T("ins_cpl_title"))}</div>
+      <div class="empty-hint" style="padding: 12px 0;">${esc(T("ins_no_pkg"))}</div>`;
+    document.getElementById("deepFooterStatus").textContent = T("d_footer_idle");
+  }
+
+  function clearDeepComplete() {
+    setDeepRunning(false);
+    state.deepData = null;
+    state.deepDcpPath = "";
+    state.deepOvPath = "";
+    state.deepKdmPath = "";
+    state.selectedIssueIdx = 0;
+    document.getElementById("deepDcpPathText").textContent = T("d_placeholder");
+    document.getElementById("btnDeepPickOv").textContent = T("opt_choose");
+    document.getElementById("btnDeepClearOv").classList.add("hidden");
+    document.getElementById("btnDeepPickKdm").textContent = T("opt_choose");
+    document.getElementById("btnDeepClearKdm").classList.add("hidden");
+    resetDeepVisualsOnly();
+  }
+
   document.getElementById("btnDeepPickDcp").addEventListener("click", () => send("deep_pick_dcp"));
   document.getElementById("btnDeepPickOv").addEventListener("click", () => send("deep_pick_ov"));
   document.getElementById("btnDeepPickKdm").addEventListener("click", () => send("deep_pick_kdm"));
 
   document.getElementById("btnDeepClearOv").addEventListener("click", () => {
     state.deepOvPath = "";
-    document.getElementById("btnDeepPickOv").textContent = "İsteğe bağlı · Seç";
+    document.getElementById("btnDeepPickOv").textContent = T("opt_choose");
     document.getElementById("btnDeepClearOv").classList.add("hidden");
   });
   document.getElementById("btnDeepClearKdm").addEventListener("click", () => {
     state.deepKdmPath = "";
-    document.getElementById("btnDeepPickKdm").textContent = "İsteğe bağlı · Seç";
+    document.getElementById("btnDeepPickKdm").textContent = T("opt_choose");
     document.getElementById("btnDeepClearKdm").classList.add("hidden");
   });
 
@@ -301,7 +441,7 @@
       return;
     }
     if (!state.deepDcpPath) {
-      showToast("Lütfen önce doğrulanacak DCP klasörünü seçin.");
+      showToast(T("toast_pick_dcp"));
       return;
     }
     setDeepRunning(true);
@@ -318,18 +458,17 @@
   function setDeepRunning(running) {
     state.deepRunning = running;
     const btn = document.getElementById("btnDeepStart");
-    btn.textContent = running ? "Durdur" : "Doğrulamayı başlat";
+    btn.textContent = running ? T("btn_stop_val") : T("btn_start_val");
     btn.classList.toggle("btn-danger", running);
   }
 
-  // Speed Test Modal
   function runSpeedTest() {
     if (!state.deepDcpPath) {
-      showToast("Hız testi için önce DCP klasörünü seçin.");
+      showToast(T("toast_pick_dcp"));
       return;
     }
     document.getElementById("speedModal").classList.remove("hidden");
-    document.getElementById("speedModalBody").innerHTML = `<div class="empty-hint">Örnek MXF bloğu üzerinden okuma ve SHA-1 hızı ölçülüyor, lütfen bekleyin...</div>`;
+    document.getElementById("speedModalBody").innerHTML = `<div class="empty-hint">${esc(T("sp_measuring"))}</div>`;
     send("deep_speed_test", { dcpPath: state.deepDcpPath });
   }
 
@@ -353,40 +492,39 @@
     body.innerHTML = `
       <div class="speed-dcp-strip">
         <div>
-          <div class="kv-lbl">TEST EDİLEN DCP PAKETİ</div>
+          <div class="kv-lbl">${esc(T("sp_pkg_lbl"))}</div>
           <div class="kv-val selectable">${esc(st.folderName)}</div>
         </div>
-        <div class="kv-val selectable" style="color:#3768e8;">${esc(st.totalPackageHuman)} · ${st.fileCount} Dosya</div>
+        <div class="kv-val selectable" style="color:#3768e8;">${esc(st.totalPackageHuman)} · ${st.fileCount} ${esc(T("sp_files_word"))}</div>
       </div>
       <div class="speed-hero-grid">
         <div class="speed-metric-blue">
-          <div class="kv-lbl" style="color:#3768e8;">ÖLÇÜLEN OKUMA + SHA-1 HIZI</div>
-          <div class="speed-big selectable">${st.readSpeedMBps} MB/sn</div>
+          <div class="kv-lbl" style="color:#3768e8;">${esc(T("sp_speed_lbl"))}</div>
+          <div class="speed-big selectable">${st.readSpeedMBps} MB/s</div>
           <div style="font-size:11px; color:${st.isSlowBottleneck ? "#b73b2a" : "#53698d"}; font-weight:500;">${esc(st.connectionHint)}</div>
         </div>
         <div class="speed-metric-green">
-          <div class="kv-lbl" style="color:#166548;">ORTALAMA TAHMİNİ TEST SÜRESİ</div>
+          <div class="kv-lbl" style="color:#166548;">${esc(T("sp_time_lbl"))}</div>
           <div class="speed-big selectable" style="color:#166548;">${esc(st.estimatedFullText)}</div>
-          <div style="font-size:11px; color:#287a5c; font-weight:500;">${esc(st.totalPackageHuman)} tam SHA-1 taraması için</div>
+          <div style="font-size:11px; color:#287a5c; font-weight:500;">${esc(T("sp_time_sub", st.totalPackageHuman))}</div>
         </div>
       </div>
       <div class="speed-mode-box">
         <div class="speed-mode-row">
-          <strong>●  Tam Ayrıntılı İnceleme (PKL SHA-1 + MXF + XSD)</strong>
+          <strong>${esc(T("sp_full_mode"))}</strong>
           <strong style="color:#166548;">${esc(st.estimatedRangeText)}</strong>
         </div>
         <div class="hr-line" style="margin:6px 0;"></div>
         <div class="speed-mode-row">
-          <span style="color:#53627a;">○  Hızlı Yapısal Kontrol (SHA-1 kapalı, yalnız XSD + MXF)</span>
+          <span style="color:#53627a;">${esc(T("sp_fast_mode"))}</span>
           <strong style="color:#3768e8;">${esc(st.fastModeRangeText)}</strong>
         </div>
       </div>
       <div style="margin-top:10px; font-size:10px; color:#68768d;">
-        ⓘ  Ölçüm, paketteki en büyük varlık (${esc(st.sampleFileName)}) üzerinden gerçek sıralı okuma ve SHA-1 hesaplanarak yapıldı.
+        ${esc(T("sp_note", st.sampleFileName))}
       </div>`;
   }
 
-  // Filter tabs in Deep Check
   document.querySelectorAll("#deepFilterBar .filter-tab").forEach(tab => {
     tab.addEventListener("click", () => {
       state.deepFilter = tab.dataset.filter;
@@ -398,51 +536,51 @@
   function renderDeepResult(d) {
     setDeepRunning(false);
     if (!d.ok) {
-      document.getElementById("deepProgLabel").textContent = d.error || "İşlem durduruldu.";
+      document.getElementById("deepProgLabel").textContent = d.error || "";
       if (d.error) showToast(d.error);
       return;
     }
 
     state.deepData = d;
-    state.selectedIssueIdx = 0;
+    if (state.selectedIssueIdx >= (d.issues ? d.issues.length : 0)) state.selectedIssueIdx = 0;
 
     document.getElementById("deepProgFill").style.width = "100%";
     document.getElementById("deepProgLabel").textContent = d.hashVerified
-      ? `✓ %100 Tamamlandı · ${d.assets.length} varlık SHA-1 (${d.averageSpeedMBps} MB/sn · ${d.durationSeconds} sn)`
-      : `✓ Yapısal kontrol tamamlandı (${d.durationSeconds} sn · SHA-1 kapalı)`;
+      ? T("d_prog_done_sha1", d.assets.length, d.averageSpeedMBps, d.durationSeconds)
+      : T("d_prog_done_fast", d.durationSeconds);
 
     document.getElementById("kpiStandard").textContent = `${d.standard} · ${d.packageType}`;
-    document.getElementById("kpiSize").textContent = `${d.totalSizeHuman} · ${d.fileCount} Dosya`;
+    document.getElementById("kpiSize").textContent = `${d.totalSizeHuman} · ${d.fileCount}`;
     document.getElementById("kpiChecks").textContent = `${d.totalChecks} / ${d.totalChecks}`;
 
     const issEl = document.getElementById("kpiIssues");
-    issEl.textContent = `${d.errorCount} Hata · ${d.warningCount} Uyarı`;
+    issEl.textContent = `${d.errorCount} ${T("flt_err")} · ${d.warningCount} ${T("flt_warn")}`;
     issEl.style.color = d.errorCount > 0 ? "#b73b2a" : (d.warningCount > 0 ? "#b25e09" : "#166548");
 
     const verdEl = document.getElementById("kpiVerdict");
     const verdSub = document.getElementById("kpiVerdictSub");
     if (d.valid) {
-      verdEl.textContent = "✓ Geçerli DCP";
+      verdEl.textContent = T("kpi_valid_dcp");
       verdEl.style.color = "#166548";
-      verdSub.textContent = d.warningCount > 0 ? "Oynatmaya Hazır (Uyarı Var)" : "Kusursuz · Oynatmaya Hazır";
+      verdSub.textContent = d.warningCount > 0 ? T("kpi_ready_warn") : T("kpi_ready_clean");
     } else {
-      verdEl.textContent = "✗ Hatalı DCP";
+      verdEl.textContent = T("kpi_invalid_dcp");
       verdEl.style.color = "#b73b2a";
-      verdSub.textContent = "Kritik hata tespit edildi";
+      verdSub.textContent = T("kpi_crit_err");
     }
 
     const tabs = document.querySelectorAll("#deepFilterBar .filter-tab");
-    tabs[0].textContent = `Tümü  ${d.totalChecks}`;
-    tabs[1].textContent = `Hatalar  ${d.errorCount}`;
-    tabs[2].textContent = `Uyarılar  ${d.warningCount}`;
-    tabs[3].textContent = `Geçen Kontroller  ${d.passedCount}`;
-    tabs[4].textContent = `CPL & MXF Varlıkları  ${d.assets.length}`;
+    tabs[0].textContent = `${T("flt_all")}  ${d.totalChecks}`;
+    tabs[1].textContent = `${T("flt_err")}  ${d.errorCount}`;
+    tabs[2].textContent = `${T("flt_warn")}  ${d.warningCount}`;
+    tabs[3].textContent = `${T("flt_pass")}  ${d.passedCount}`;
+    tabs[4].textContent = `${T("flt_assets")}  ${d.assets.length}`;
 
     document.getElementById("deepFooterStatus").textContent =
-      `${d.totalSizeHuman} DCP paketi doğrulandı · ${d.totalChecks} kontrolden ${d.passedCount} başarılı, ${d.warningCount} uyarı, ${d.errorCount} kritik hata`;
+      T("d_footer_done", d.totalSizeHuman, d.totalChecks, d.passedCount, d.warningCount, d.errorCount);
 
     renderDeepList();
-    renderDeepInspector(d.issues && d.issues.length ? d.issues[0] : null);
+    renderDeepInspector(d.issues && d.issues.length ? d.issues[state.selectedIssueIdx] : null);
   }
 
   function renderDeepList() {
@@ -476,7 +614,7 @@
     }
 
     if (!items.length) {
-      listEl.innerHTML = `<div class="empty-hint">Bu filtrede kayıt bulunmuyor.</div>`;
+      listEl.innerHTML = `<div class="empty-hint">${esc(T("d_empty_filter"))}</div>`;
       return;
     }
 
@@ -488,18 +626,18 @@
         return `
           <div class="finding-card sev-${it.severity} ${sel}" data-issue-idx="${entry.idx}">
             <div class="finding-top">
-              <div><span class="pill ${isErr ? "pill-red" : "pill-amber"}">${isErr ? "HATA" : "UYARI"}</span><span class="finding-title selectable">${esc(it.title)}</span></div>
+              <div><span class="pill ${isErr ? "pill-red" : "pill-amber"}">${esc(isErr ? T("sev_err") : T("sev_warn"))}</span><span class="finding-title selectable">${esc(it.title)}</span></div>
               <span class="finding-code selectable">${esc(it.code)}</span>
             </div>
             <div class="finding-msg selectable">${esc(it.message)}</div>
-            <div class="finding-asset selectable">Varlık: ${esc(it.asset)}</div>
+            <div class="finding-asset selectable">${esc(T("lbl_asset"))}: ${esc(it.asset)}</div>
           </div>`;
       } else {
         const p = entry.data;
         return `
           <div class="finding-card sev-PASSED">
             <div class="finding-top">
-              <div><span class="pill pill-green">GEÇTİ</span><span class="finding-title selectable">${esc(p.title)}</span></div>
+              <div><span class="pill pill-green">${esc(T("sev_pass"))}</span><span class="finding-title selectable">${esc(p.title)}</span></div>
               <span class="finding-code selectable">${esc(p.code)}</span>
             </div>
             <div class="finding-msg selectable">${esc(p.description)}</div>
@@ -522,48 +660,49 @@
     const pane = document.getElementById("deepInspectorPane");
     if (!d) return;
 
-    let topHtml = `<div class="inspector-title">Seçili Bulgu Ayrıntısı</div>`;
+    let topHtml = `<div class="inspector-title">${esc(T("ins_title"))}</div>`;
     if (issue) {
+      const isErr = issue.severity === "ERROR";
       topHtml += `
-        <div class="inspector-eyebrow" style="color:${issue.severity === "ERROR" ? "#b73b2a" : "#b25e09"};">
-          ${issue.severity === "ERROR" ? "HATA" : "UYARI"} ${esc(issue.id)}  ·  ${esc(issue.code)}
+        <div class="inspector-eyebrow" style="color:${isErr ? "#b73b2a" : "#b25e09"};">
+          ${esc(isErr ? T("sev_err") : T("sev_warn"))} ${esc(issue.id)}  ·  ${esc(issue.code)}
         </div>
         <div class="cmp-box amber">
-          <div class="cmp-lbl">PAKETTEKİ MEVCUT DEĞER / DURUM</div>
+          <div class="cmp-lbl">${esc(T("ins_cur_lbl"))}</div>
           <div class="cmp-val selectable">${esc(issue.currentValue || "-")}</div>
         </div>
         <div class="cmp-box blue">
-          <div class="cmp-lbl">BEKLENEN STANDART BİÇİM</div>
+          <div class="cmp-lbl">${esc(T("ins_exp_lbl"))}</div>
           <div class="cmp-val selectable">${esc(issue.expectedValue || "-")}</div>
         </div>
         <div style="margin-top:8px; font-size:10.5px; font-weight:600; color:${issue.blocksPlayback ? "#b73b2a" : "#287a5c"};">
           ${issue.blocksPlayback ? "✗ " : "✓ "}${esc(issue.playabilityNote)}
         </div>`;
     } else {
-      topHtml += `<div style="margin-top:10px; font-size:11.5px; color:#166548; font-weight:600;">✓ Pakette herhangi bir hata veya uyarı tespit edilmedi.</div>`;
+      topHtml += `<div style="margin-top:10px; font-size:11.5px; color:#166548; font-weight:600;">${esc(T("ins_no_issues"))}</div>`;
     }
 
     const cpl = d.cpls && d.cpls.length ? d.cpls[0] : null;
     const kdmPill = cpl
       ? (cpl.encrypted
-          ? (d.kdmInfo ? `<span class="pill pill-green">Şifreli · KDM Seçili</span>` : `<span class="pill pill-amber">Şifreli · KDM Gerekli</span>`)
-          : `<span class="pill pill-green">Şifresiz · Açık</span>`)
+          ? (d.kdmInfo ? `<span class="pill pill-green">${esc(T("ins_kdm_sel"))}</span>` : `<span class="pill pill-amber">${esc(T("enc_req"))}</span>`)
+          : `<span class="pill pill-green">${esc(T("enc_clear"))}</span>`)
       : "";
 
     let cplHtml = `
       <div class="hr-line" style="margin:14px 0 12px 0;"></div>
       <div class="detail-head">
-        <span class="inspector-title" style="font-size:13px;">Paket CPL ve Varlık Özeti</span>
+        <span class="inspector-title" style="font-size:13px;">${esc(T("ins_cpl_title"))}</span>
         ${kdmPill}
       </div>`;
 
     if (cpl) {
       cplHtml += `
         <div style="margin-top:6px;">
-          <div class="tech-row"><span class="tech-k">Görüntü / Kare:</span><span class="tech-v selectable">${esc(cpl.resolutionText)} · ${esc(cpl.frameRateText)}</span></div>
-          <div class="tech-row"><span class="tech-k">Ses Biçimi:</span><span class="tech-v selectable">${esc(cpl.soundText)}</span></div>
-          <div class="tech-row"><span class="tech-k">Süre / Makara:</span><span class="tech-v selectable">${esc(cpl.durationText)}  ·  ${cpl.reelCount} Makara (Reel)</span></div>
-          <div class="tech-row"><span class="tech-k">Şema / İmza:</span><span class="tech-v selectable">${esc(d.standard)} · ${cpl.signed ? "X.509 İmzalı" : "İmzasız"}</span></div>
+          <div class="tech-row"><span class="tech-k">${esc(T("ins_pic_fps"))}</span><span class="tech-v selectable">${esc(cpl.resolutionText)} · ${esc(cpl.frameRateText)}</span></div>
+          <div class="tech-row"><span class="tech-k">${esc(T("ins_snd"))}</span><span class="tech-v selectable">${esc(cpl.soundText)}</span></div>
+          <div class="tech-row"><span class="tech-k">${esc(T("ins_dur_reel"))}</span><span class="tech-v selectable">${esc(cpl.durationText)}  ·  ${cpl.reelCount} ${esc(T("ins_reels"))}</span></div>
+          <div class="tech-row"><span class="tech-k">${esc(T("ins_schema"))}</span><span class="tech-v selectable">${esc(d.standard)} · ${esc(cpl.signed ? T("ins_signed") : T("ins_unsigned"))}</span></div>
           <div class="tech-row"><span class="tech-k">CPL UUID:</span><span class="tech-v selectable">${esc(cpl.cplId)}</span></div>
         </div>`;
     }
@@ -585,8 +724,8 @@
   }
 
   function requestReportPreview() {
-    const langLabel = document.getElementById("selReportLang").value === "en" ? "English" : "Türkçe";
-    document.getElementById("reportFooterMeta").textContent = `${state.reportFormat} Raporu · A4 · ${langLabel}`;
+    const rLang = document.getElementById("selReportLang").value;
+    document.getElementById("reportFooterMeta").textContent = T("r_footer_fmt", state.reportFormat, LANG_NAMES[rLang] || rLang);
     send("report_preview", { options: getReportOptions() });
   }
 
@@ -627,7 +766,7 @@
 
   document.getElementById("btnCheckUpdates").addEventListener("click", () => {
     const box = document.getElementById("updateStatusBox");
-    box.textContent = "GitHub sürümleri kontrol ediliyor...";
+    box.textContent = T("upd_checking");
     box.classList.remove("hidden");
     send("check_updates");
   });
@@ -642,6 +781,7 @@
       switch (msg.type) {
         case "simple_result":
           renderSimple(p);
+          if (state.activeTab === "report") requestReportPreview();
           break;
 
         case "deep_folder_selected":
@@ -669,18 +809,15 @@
           break;
 
         case "deep_cleared":
-          state.deepData = null;
-          state.deepDcpPath = "";
-          document.getElementById("deepDcpPathText").textContent = "Doğrulanacak DCP klasörünü seçin veya buraya sürükleyin...";
-          document.getElementById("deepProgFill").style.width = "0%";
-          document.getElementById("deepProgLabel").textContent = "Hazır — DCP klasörünü seçip doğrulamayı başlatın";
-          document.getElementById("kpiStandard").textContent = "—";
-          document.getElementById("kpiSize").textContent = "—";
-          document.getElementById("kpiChecks").textContent = "0 / 0";
-          document.getElementById("kpiIssues").textContent = "0 Hata · 0 Uyarı";
-          document.getElementById("kpiVerdict").textContent = "Bekleniyor";
-          document.getElementById("kpiVerdictSub").textContent = "Henüz tarama yapılmadı";
-          document.getElementById("deepFindingsList").innerHTML = `<div class="empty-hint">DCP doğrulaması tamamlandığında bulgular burada listelenir.</div>`;
+          clearDeepComplete();
+          break;
+
+        case "all_cleared":
+          clearDeepComplete();
+          state.titleManuallyEdited = false;
+          document.getElementById("inpReportTitle").value = "";
+          switchTab("simple");
+          if (p.message) showToast(p.message, false);
           break;
 
         case "speed_test_result":
@@ -704,7 +841,7 @@
           const box = document.getElementById("updateStatusBox");
           box.classList.remove("hidden");
           if (p.state === "update_available") {
-            box.innerHTML = `${esc(p.message)} <a href="#" class="ext-link" data-url="${esc(p.releaseUrl)}">İndir</a>`;
+            box.innerHTML = `${esc(p.message)} <a href="#" class="ext-link" data-url="${esc(p.releaseUrl)}">${esc(T("upd_download"))}</a>`;
           } else {
             box.textContent = p.message;
           }
@@ -712,11 +849,12 @@
         }
 
         case "toast":
-          if (p.message) showToast(p.message);
+          if (p.message) showToast(p.message, !!p.canClear);
           break;
       }
     });
   }
 
-  send("ui_ready");
+  applyLanguage(state.lang, false);
+  send("ui_ready", { lang: state.lang });
 })();

@@ -437,7 +437,7 @@ namespace CineOPS.Baksi.Core
             return false;
         }
 
-        public static PemAnalysisItem TryParseCertificateFile(string filepath)
+        public static PemAnalysisItem TryParseCertificateFile(string filepath, string lang = "tr")
         {
             if (string.IsNullOrEmpty(filepath) || !File.Exists(filepath)) return null;
 
@@ -484,6 +484,8 @@ namespace CineOPS.Baksi.Core
             string subjStr = BuildDnFromX500Name(leaf.SubjectName);
             string issStr = BuildDnFromX500Name(leaf.IssuerName);
             MediablockInfo mb = ParseRecipient(subjStr, issStr);
+            if (mb.Manufacturer == "Bilinmiyor")
+                mb.Manufacturer = Loc.Pick(lang, "Bilinmiyor", "Unknown", "Unbekannt", "Desconocido");
 
             DateTime nbUtc = leaf.NotBefore.ToUniversalTime();
             DateTime naUtc = leaf.NotAfter.ToUniversalTime();
@@ -494,17 +496,23 @@ namespace CineOPS.Baksi.Core
             if (nowUtc > naUtc)
             {
                 state = "expired";
-                badge = string.Format("Süresi Dolmuş · {0:yyyy}", naUtc);
+                badge = string.Format(
+                    Loc.Pick(lang, "Süresi Dolmuş · {0:yyyy}", "Expired · {0:yyyy}", "Abgelaufen · {0:yyyy}", "Caducado · {0:yyyy}"),
+                    naUtc);
             }
             else if (nowUtc < nbUtc)
             {
                 state = "future";
-                badge = string.Format("Henüz Başlamadı · {0:yyyy}", nbUtc);
+                badge = string.Format(
+                    Loc.Pick(lang, "Henüz Başlamadı · {0:yyyy}", "Not Yet Valid · {0:yyyy}", "Noch nicht gültig · {0:yyyy}", "Aún no válido · {0:yyyy}"),
+                    nbUtc);
             }
             else
             {
                 state = "valid";
-                badge = string.Format("Sertifika Geçerli · Bitiş: {0:yyyy}", naUtc);
+                badge = string.Format(
+                    Loc.Pick(lang, "Sertifika Geçerli · Bitiş: {0:yyyy}", "Certificate Valid · Exp: {0:yyyy}", "Zertifikat gültig · Bis: {0:yyyy}", "Certificado válido · Exp: {0:yyyy}"),
+                    naUtc);
             }
 
             return new PemAnalysisItem

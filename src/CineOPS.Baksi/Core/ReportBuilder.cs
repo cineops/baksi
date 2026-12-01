@@ -11,8 +11,7 @@ namespace CineOPS.Baksi.Core
     {
         public static string SuggestTitle(SimpleAnalysisResponse simple, DeepCheckResult deep, string lang)
         {
-            bool en = string.Equals(lang, "en", StringComparison.OrdinalIgnoreCase);
-            string suffix = en ? "Technical Check" : "Teknik Kontrol";
+            string suffix = Loc.Pick(lang, "Teknik Kontrol", "Technical Check", "Technische Prüfung", "Control Técnico");
 
             string film = null;
             if (deep != null && deep.Cpls != null && deep.Cpls.Count > 0)
@@ -34,7 +33,6 @@ namespace CineOPS.Baksi.Core
 
             if (!string.IsNullOrWhiteSpace(mbSerial) && mbSerial != "-")
             {
-                // Strip parenthetical hex/extra display if present
                 int paren = mbSerial.IndexOf('(');
                 if (paren > 0) mbSerial = mbSerial.Substring(0, paren).Trim();
             }
@@ -50,7 +48,7 @@ namespace CineOPS.Baksi.Core
             if (!string.IsNullOrWhiteSpace(mbSerial))
                 return string.Format("MediaBlock {0} — {1}", mbSerial, suffix);
 
-            return en ? "DCP & KDM Technical Check" : "DCP ve KDM Teknik Kontrol";
+            return Loc.Pick(lang, "DCP ve KDM Teknik Kontrol", "DCP & KDM Technical Check", "DCP- & KDM-Prüfbericht", "Control Técnico DCP y KDM");
         }
 
         private static string SimplifyFilmTitle(string raw)
@@ -69,23 +67,22 @@ namespace CineOPS.Baksi.Core
             string logoSvgDataUri)
         {
             opts = opts ?? new ReportOptions();
-            bool en = string.Equals(opts.Language, "en", StringComparison.OrdinalIgnoreCase);
+            string lang = Loc.Normalize(opts.Language);
 
             bool hasSimple = simple != null && (simple.Cpls.Count > 0 || simple.Kdms.Count > 0 || simple.Pems.Count > 0);
             bool hasDeep = deep != null && deep.Ok;
 
-            string suggested = SuggestTitle(simple, deep, opts.Language);
+            string suggested = SuggestTitle(simple, deep, lang);
             string effTitle = !string.IsNullOrWhiteSpace(opts.CustomTitle) ? opts.CustomTitle.Trim() : suggested;
             string nowStr = DateTime.Now.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture);
 
-            // Determine overall badge
             bool anyError = false;
             if (hasDeep && (!deep.Valid || deep.ErrorCount > 0)) anyError = true;
             if (hasSimple && simple.Compatibility.Visible && simple.Compatibility.Level == "error") anyError = true;
 
             string badgeText = anyError
-                ? (en ? "✗ ISSUE DETECTED" : "✗ UYUMSUZ / HATALI")
-                : (en ? "✓ VALID & COMPATIBLE" : "✓ GEÇERLİ VE UYUMLU");
+                ? Loc.Pick(lang, "✗ UYUMSUZ / HATALI", "✗ ISSUE DETECTED", "✗ FEHLER ERKANNT", "✗ ERROR / INCOMPATIBLE")
+                : Loc.Pick(lang, "✓ GEÇERLİ VE UYUMLU", "✓ VALID & COMPATIBLE", "✓ GÜLTIG & KOMPATIBEL", "✓ VÁLIDO Y COMPATIBLE");
             string badgeClass = anyError ? "rpt-badge-err" : "rpt-badge-ok";
 
             CplAnalysisItem primaryCpl = (hasDeep && deep.Cpls.Count > 0)
@@ -97,17 +94,23 @@ namespace CineOPS.Baksi.Core
                     primaryCpl.ContentTitle,
                     hasDeep ? ("  ·  " + deep.TotalSizeHuman) : "",
                     hasDeep ? (deep.Standard + " " + deep.PackageType) : primaryCpl.Standard)
-                : (en ? "Digital Cinema Certificate / KDM Inspection" : "Dijital Sinema Sertifika / KDM İncelemesi");
+                : Loc.Pick(lang, "Dijital Sinema Sertifika / KDM İncelemesi", "Digital Cinema Certificate / KDM Inspection", "Digitale Kino-Zertifikats- / KDM-Prüfung", "Inspección de Certificado / KDM de Cine Digital");
+
+            string reportHeaderTitle = Loc.Pick(lang,
+                "DCP TEKNİK DOĞRULAMA RAPORU",
+                "DCP TECHNICAL VALIDATION REPORT",
+                "TECHNISCHER DCP-PRÜFBERICHT",
+                "INFORME DE VALIDACIÓN TÉCNICA DCP");
 
             StringBuilder html = new StringBuilder();
             StringBuilder txt = new StringBuilder();
 
             txt.AppendLine("========================================================================");
-            txt.AppendLine("CINEOPS · BAKSI v1.0.0 — " + (en ? "DCP TECHNICAL VALIDATION REPORT" : "DCP TEKNİK DOĞRULAMA RAPORU"));
+            txt.AppendLine("CINEOPS · BAKSI v1.1.0 — " + reportHeaderTitle);
             txt.AppendLine("========================================================================");
-            txt.AppendLine((en ? "Report Title : " : "Rapor Başlığı: ") + effTitle);
-            txt.AppendLine((en ? "Date / Time  : " : "Tarih / Saat : ") + nowStr);
-            txt.AppendLine((en ? "Status       : " : "Genel Durum  : ") + badgeText);
+            txt.AppendLine(Loc.Pick(lang, "Rapor Başlığı: ", "Report Title : ", "Berichtstitel: ", "Título       : ") + effTitle);
+            txt.AppendLine(Loc.Pick(lang, "Tarih / Saat : ", "Date / Time  : ", "Datum / Zeit : ", "Fecha / Hora : ") + nowStr);
+            txt.AppendLine(Loc.Pick(lang, "Genel Durum  : ", "Status       : ", "Gesamtstatus : ", "Estado       : ") + badgeText);
             txt.AppendLine("------------------------------------------------------------------------");
 
             html.Append("<div class='a4-sheet'>");
@@ -118,9 +121,7 @@ namespace CineOPS.Baksi.Core
             else
                 html.Append("<span class='a4-logo-pill'>CINEOPS</span>");
             html.Append("<span class='a4-ver'>BAKSI v1</span></div>");
-            html.AppendFormat("<div class='a4-meta'>{0}  ·  {1}</div>",
-                en ? "DCP TECHNICAL VALIDATION REPORT" : "DCP TEKNİK DOĞRULAMA RAPORU",
-                H(nowStr));
+            html.AppendFormat("<div class='a4-meta'>{0}  ·  {1}</div>", H(reportHeaderTitle), H(nowStr));
             html.Append("</div><div class='a4-hr'></div>");
 
             html.Append("<div class='a4-title-row'>");
@@ -130,10 +131,10 @@ namespace CineOPS.Baksi.Core
 
             int secNo = 1;
 
-            // Section: CPL & Package Summary
             if (opts.IncludeCplSummary && (primaryCpl != null || hasDeep))
             {
-                string sTitle = string.Format("{0:D2}   {1}", secNo++, en ? "Package & CPL Technical Summary" : "Paket ve CPL Teknik Özeti");
+                string sTitle = string.Format("{0:D2}   {1}", secNo++,
+                    Loc.Pick(lang, "Paket ve CPL Teknik Özeti", "Package & CPL Technical Summary", "Paket- und CPL-Übersicht", "Resumen Técnico del Paquete y CPL"));
                 html.AppendFormat("<div class='a4-sec-title'>{0}</div>", H(sTitle));
                 txt.AppendLine();
                 txt.AppendLine("[" + sTitle + "]");
@@ -142,35 +143,40 @@ namespace CineOPS.Baksi.Core
                 string v2 = primaryCpl != null ? (primaryCpl.SoundText + " · " + primaryCpl.DurationText) : "-";
                 string v3 = hasDeep
                     ? (deep.HashVerified
-                        ? string.Format("{0}/{1} {2}", deep.Assets.Count(a => a.Ok), deep.Assets.Count, en ? "Verified" : "Doğrulandı")
-                        : (en ? "Fast Structural" : "Yapısal Kontrol"))
+                        ? string.Format("{0}/{1} {2}", deep.Assets.Count(a => a.Ok), deep.Assets.Count, Loc.Pick(lang, "Doğrulandı", "Verified", "Geprüft", "Verificado"))
+                        : Loc.Pick(lang, "Yapısal Kontrol", "Fast Structural", "Strukturprüfung", "Control estructural"))
                     : (primaryCpl != null ? primaryCpl.Standard : "-");
                 string v4 = primaryCpl != null
-                    ? (primaryCpl.Encrypted ? (en ? "Encrypted (KDM)" : "Şifreli (KDM Gerekli)") : (en ? "Unencrypted (Clear)" : "Şifresiz (Açık)"))
+                    ? (primaryCpl.Encrypted
+                        ? Loc.Pick(lang, "Şifreli (KDM Gerekli)", "Encrypted (KDM)", "Verschlüsselt (KDM)", "Cifrado (KDM)")
+                        : Loc.Pick(lang, "Şifresiz (Açık)", "Unencrypted (Clear)", "Unverschlüsselt", "Sin cifrar"))
                     : "-";
 
                 html.Append("<div class='a4-grid4'>");
-                AppendCell(html, en ? "PICTURE / RATE" : "GÖRÜNTÜ / KARE", v1);
-                AppendCell(html, en ? "SOUND / DURATION" : "SES / SÜRE", v2);
-                AppendCell(html, hasDeep ? "PKL SHA-1 HASH" : (en ? "STANDARD" : "STANDART"), v3);
-                AppendCell(html, en ? "ENCRYPTION" : "ŞİFRELEME", v4);
+                AppendCell(html, Loc.Pick(lang, "GÖRÜNTÜ / KARE", "PICTURE / RATE", "BILD / RATE", "IMAGEN / FPS"), v1);
+                AppendCell(html, Loc.Pick(lang, "SES / SÜRE", "SOUND / DURATION", "TON / DAUER", "SONIDO / DURACIÓN"), v2);
+                AppendCell(html, hasDeep ? "PKL SHA-1 HASH" : Loc.Pick(lang, "STANDART", "STANDARD", "STANDARD", "ESTÁNDAR"), v3);
+                AppendCell(html, Loc.Pick(lang, "ŞİFRELEME", "ENCRYPTION", "VERSCHLÜSSELUNG", "CIFRADO"), v4);
                 html.Append("</div>");
 
                 if (primaryCpl != null)
                 {
                     txt.AppendLine("  CPL          : " + primaryCpl.ContentTitle);
                     txt.AppendLine("  CPL UUID     : " + primaryCpl.CplId);
-                    txt.AppendLine("  Görüntü/Kare : " + v1);
-                    txt.AppendLine("  Ses / Süre   : " + v2);
-                    txt.AppendLine("  Şifreleme    : " + v4);
+                    txt.AppendLine("  Picture/Rate : " + v1);
+                    txt.AppendLine("  Sound/Dur.   : " + v2);
+                    txt.AppendLine("  Encryption   : " + v4);
                 }
             }
 
-            // Section: KDM & PEM Compatibility
             if (opts.IncludeCompatibility && hasSimple && (simple.Kdms.Count > 0 || simple.Pems.Count > 0))
             {
                 string sTitle = string.Format("{0:D2}   {1}", secNo++,
-                    en ? "CPL ↔ KDM ↔ PEM Compatibility & Certificates" : "CPL ↔ KDM ↔ PEM Uyumluluk ve Sertifika Bilgileri");
+                    Loc.Pick(lang,
+                        "CPL ↔ KDM ↔ PEM Uyumluluk ve Sertifika Bilgileri",
+                        "CPL ↔ KDM ↔ PEM Compatibility & Certificates",
+                        "CPL ↔ KDM ↔ PEM Kompatibilität & Zertifikate",
+                        "Compatibilidad CPL ↔ KDM ↔ PEM y Certificados"));
                 html.AppendFormat("<div class='a4-sec-title'>{0}</div>", H(sTitle));
                 txt.AppendLine();
                 txt.AppendLine("[" + sTitle + "]");
@@ -181,7 +187,7 @@ namespace CineOPS.Baksi.Core
                 foreach (var kdm in simple.Kdms)
                 {
                     string cplLine = kdm.CplMatchState == "matched"
-                        ? string.Format("✓ CPL UUID ({0}) {1}", kdm.TargetCplId, en ? "matched" : "doğrulandı")
+                        ? string.Format("✓ CPL UUID ({0}) {1}", kdm.TargetCplId, Loc.Pick(lang, "doğrulandı", "matched", "bestätigt", "verificado"))
                         : (kdm.CplMatchState == "none"
                             ? ("CPL UUID: " + kdm.TargetCplId)
                             : ("✗ " + kdm.CplMatchNote + " (" + kdm.TargetCplId + ")"));
@@ -193,53 +199,54 @@ namespace CineOPS.Baksi.Core
                         H(kdm.Mediablock.SerialDisplay),
                         H(kdm.Mediablock.DeviceDnQualifier));
                     html.AppendFormat("<div class='a4-kv-row'><span class='a4-k'>{0}:</span><span class='a4-v'>{1}  |  {2}</span></div>",
-                        en ? "Validity & CPL" : "Tarih ve CPL",
+                        Loc.Pick(lang, "Tarih ve CPL", "Validity & CPL", "Zeitfenster & CPL", "Validez y CPL"),
                         H(kdm.WindowCompactText),
                         H(cplLine));
 
-                    txt.AppendLine(string.Format("  KDM Dosyası  : {0}", kdm.FileName));
-                    txt.AppendLine(string.Format("  Hedef Cihaz  : {0} | {1} | Seri No: {2}", kdm.Mediablock.Manufacturer, kdm.Mediablock.ModelLabel, kdm.Mediablock.SerialDisplay));
-                    txt.AppendLine(string.Format("  Cihaz dnQ    : {0}", kdm.Mediablock.DeviceDnQualifier));
-                    txt.AppendLine(string.Format("  Tarih Aralığı: {0} ({1})", kdm.WindowCompactText, kdm.ValidityBadgeText));
-                    txt.AppendLine(string.Format("  CPL Uyumu    : {0}", cplLine));
+                    txt.AppendLine(string.Format("  KDM File     : {0}", kdm.FileName));
+                    txt.AppendLine(string.Format("  Target Device: {0} | {1} | S/N: {2}", kdm.Mediablock.Manufacturer, kdm.Mediablock.ModelLabel, kdm.Mediablock.SerialDisplay));
+                    txt.AppendLine(string.Format("  Device dnQ   : {0}", kdm.Mediablock.DeviceDnQualifier));
+                    txt.AppendLine(string.Format("  Window       : {0} ({1})", kdm.WindowCompactText, kdm.ValidityBadgeText));
+                    txt.AppendLine(string.Format("  CPL Match    : {0}", cplLine));
                 }
 
                 foreach (var pem in simple.Pems)
                 {
-                    html.AppendFormat("<div class='a4-kv-row'><span class='a4-k'>PEM Sertifika:</span><span class='a4-v'>{0} · {1} · MediaBlock: {2} · Cihaz dnQ: {3} · Üretici dnQ: {4}</span></div>",
+                    html.AppendFormat("<div class='a4-kv-row'><span class='a4-k'>PEM:</span><span class='a4-v'>{0} · {1} · MediaBlock: {2} · dnQ: {3} · CA dnQ: {4}</span></div>",
                         H(pem.Mediablock.Manufacturer),
                         H(pem.Mediablock.ModelLabel),
                         H(pem.Mediablock.SerialDisplay),
                         H(pem.Mediablock.DeviceDnQualifier),
                         H(pem.Mediablock.IssuerDnQualifier));
 
-                    txt.AppendLine(string.Format("  PEM Dosyası  : {0} ({1})", pem.FileName, pem.ValidityBadgeText));
-                    txt.AppendLine(string.Format("  PEM Cihaz    : {0} | {1} | MediaBlock: {2}", pem.Mediablock.Manufacturer, pem.Mediablock.ModelLabel, pem.Mediablock.SerialDisplay));
-                    txt.AppendLine(string.Format("  PEM Cihaz dnQ: {0}", pem.Mediablock.DeviceDnQualifier));
-                    txt.AppendLine(string.Format("  Üretici dnQ  : {0}", pem.Mediablock.IssuerDnQualifier));
+                    txt.AppendLine(string.Format("  PEM File     : {0} ({1})", pem.FileName, pem.ValidityBadgeText));
+                    txt.AppendLine(string.Format("  PEM Device   : {0} | {1} | MediaBlock: {2}", pem.Mediablock.Manufacturer, pem.Mediablock.ModelLabel, pem.Mediablock.SerialDisplay));
+                    txt.AppendLine(string.Format("  Device dnQ   : {0}", pem.Mediablock.DeviceDnQualifier));
+                    txt.AppendLine(string.Format("  Issuer dnQ   : {0}", pem.Mediablock.IssuerDnQualifier));
                 }
 
                 html.Append("</div>");
             }
 
-            // Section: Deep DCP Inspection Issues
             if (opts.IncludeDeepIssues && hasDeep)
             {
                 string sTitle = string.Format("{0:D2}   {1}  ({2} {3} · {4} {5} · {6} {7})",
                     secNo++,
-                    en ? "Detailed DCP Inspection Findings" : "Ayrıntılı Denetim Bulguları",
-                    deep.TotalChecks, en ? "Checks" : "Kontrol",
-                    deep.ErrorCount, en ? "Errors" : "Hata",
-                    deep.WarningCount, en ? "Warnings" : "Uyarı");
+                    Loc.Pick(lang, "Ayrıntılı Denetim Bulguları", "Detailed DCP Inspection Findings", "Detaillierte DCP-Prüfergebnisse", "Resultados Detallados de DCP"),
+                    deep.TotalChecks, Loc.Pick(lang, "Kontrol", "Checks", "Prüfungen", "Controles"),
+                    deep.ErrorCount, Loc.Pick(lang, "Hata", "Errors", "Fehler", "Errores"),
+                    deep.WarningCount, Loc.Pick(lang, "Uyarı", "Warnings", "Warnungen", "Avisos"));
                 html.AppendFormat("<div class='a4-sec-title'>{0}</div>", H(sTitle));
                 txt.AppendLine();
                 txt.AppendLine("[" + sTitle + "]");
 
                 if (deep.Issues.Count == 0)
                 {
-                    string okMsg = en
-                        ? "✓ All SMPTE/Interop structural, MXF wrapper, and PKL SHA-1 checks passed with zero issues."
-                        : "✓ Tüm SMPTE/Interop yapısal, MXF başlık ve PKL SHA-1 bütünlük kontrolleri sıfır hata/uyarı ile geçti.";
+                    string okMsg = Loc.Pick(lang,
+                        "✓ Tüm SMPTE/Interop yapısal, MXF başlık ve PKL SHA-1 bütünlük kontrolleri sıfır hata/uyarı ile geçti.",
+                        "✓ All SMPTE/Interop structural, MXF wrapper, and PKL SHA-1 checks passed with zero issues.",
+                        "✓ Alle SMPTE/Interop-Struktur-, MXF-Header- und PKL-SHA-1-Prüfungen ohne Fehler bestanden.",
+                        "✓ Todas las comprobaciones estructurales SMPTE/Interop, MXF y PKL SHA-1 se superaron sin errores.");
                     html.AppendFormat("<div class='a4-box-ok'><div class='a4-ok-line'>{0}</div></div>", H(okMsg));
                     txt.AppendLine("  " + okMsg);
                 }
@@ -251,25 +258,26 @@ namespace CineOPS.Baksi.Core
                     {
                         var it = deep.Issues[i];
                         if (i > 0) html.Append("<div class='a4-inner-hr'></div>");
-                        string sevTr = it.Severity == "ERROR" ? (en ? "ERROR" : "HATA") : (en ? "WARNING" : "UYARI");
+                        string sevTr = it.Severity == "ERROR"
+                            ? Loc.Pick(lang, "HATA", "ERROR", "FEHLER", "ERROR")
+                            : Loc.Pick(lang, "UYARI", "WARNING", "WARNUNG", "AVISO");
                         html.AppendFormat("<div class='a4-issue-h'>{0:D2}  [{1}]  {2}  <span class='a4-code'>({3})</span></div>",
                             i + 1, H(sevTr), H(it.Title), H(it.Code));
                         html.AppendFormat("<div class='a4-issue-p'>{0} · {1}</div>", H(it.Message), H(it.PlayabilityNote));
 
                         txt.AppendLine(string.Format("  {0:D2}. [{1}] {2} ({3})", i + 1, sevTr, it.Title, it.Code));
                         txt.AppendLine("      " + it.Message);
-                        txt.AppendLine("      Varlık: " + it.Asset + " | Not: " + it.PlayabilityNote);
+                        txt.AppendLine("      Asset: " + it.Asset + " | " + it.PlayabilityNote);
                     }
                     html.Append("</div>");
                 }
             }
 
-            // Optional Passed Checks list
             if (opts.IncludePassedChecks && hasDeep && deep.PassedChecks.Count > 0)
             {
                 string sTitle = string.Format("{0:D2}   {1} ({2})",
                     secNo++,
-                    en ? "Passed Validation Checks" : "Başarıyla Geçen Kontroller",
+                    Loc.Pick(lang, "Başarıyla Geçen Kontroller", "Passed Validation Checks", "Bestandene Prüfungen", "Controles Superados"),
                     deep.PassedChecks.Count);
                 html.AppendFormat("<div class='a4-sec-title'>{0}</div><div class='a4-box-neutral'>", H(sTitle));
                 txt.AppendLine();
@@ -284,22 +292,28 @@ namespace CineOPS.Baksi.Core
 
             if (!hasSimple && !hasDeep)
             {
-                string emptyMsg = en
-                    ? "No inspection data yet. Run Simple Inspection or Detailed DCP Inspection first to populate this live report."
-                    : "Henüz incelenmiş bir dosya veya DCP paketi bulunmuyor. Rapor oluşturmak için önce Basit İnceleme veya Ayrıntılı İnceleme ekranından analiz yapın.";
+                string emptyMsg = Loc.Pick(lang,
+                    "Henüz incelenmiş bir dosya veya DCP paketi bulunmuyor. Rapor oluşturmak için önce Basit İnceleme veya Ayrıntılı İnceleme ekranından analiz yapın.",
+                    "No inspection data yet. Run Simple Inspection or Detailed DCP Inspection first to populate this live report.",
+                    "Noch keine Prüfdaten vorhanden. Führen Sie zuerst eine Einfache oder Detaillierte Prüfung durch.",
+                    "Aún no hay datos analizados. Ejecute primero una Inspección Simple o Detallada para generar el informe.");
                 html.AppendFormat("<div class='a4-box-neutral' style='margin-top:18px'>{0}</div>", H(emptyMsg));
                 txt.AppendLine(emptyMsg);
             }
 
             html.Append("<div class='a4-footer'>");
             html.AppendFormat("<span>{0}</span>",
-                en ? "Generated by CINEOPS · BAKSI v1 DCP Analyzer." : "CINEOPS · BAKSI v1 DCP Analiz Aracı ile oluşturulmuştur.");
+                Loc.Pick(lang,
+                    "CINEOPS · BAKSI v1 DCP Analiz Aracı ile oluşturulmuştur.",
+                    "Generated by CINEOPS · BAKSI v1 DCP Analyzer.",
+                    "Erstellt mit CINEOPS · BAKSI v1 DCP-Analysewerkzeug.",
+                    "Generado con CINEOPS · BAKSI v1 Analizador DCP."));
             html.Append("<a class='a4-link' href='https://www.cineops.com.tr'>www.cineops.com.tr</a>");
             html.Append("</div></div>");
 
             txt.AppendLine();
             txt.AppendLine("------------------------------------------------------------------------");
-            txt.AppendLine("CINEOPS · BAKSI v1 DCP Analiz Aracı  |  https://www.cineops.com.tr");
+            txt.AppendLine("CINEOPS · BAKSI v1.1.0  |  https://www.cineops.com.tr");
 
             return new ReportPreviewResponse
             {
