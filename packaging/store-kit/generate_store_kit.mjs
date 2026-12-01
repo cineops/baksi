@@ -443,6 +443,7 @@ function buildShowcaseHtml(lang, scene) {
       .app-shell {
         width: 1760px !important;
         height: 980px !important;
+        background: #f5f7fb !important;
         border-radius: 12px !important;
         overflow: hidden !important;
         box-shadow: 0 32px 90px rgba(0,0,0,0.62), 0 0 0 1px rgba(255,255,255,0.10) !important;

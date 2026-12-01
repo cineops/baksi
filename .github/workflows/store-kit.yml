@@ -45,3 +45,4 @@ jobs:
         with:
           tag_name: v1.1.0
           files: artifacts/CINEOPS-BAKSI-Store-Listing-Kit.zip
+          overwrite_files: true
