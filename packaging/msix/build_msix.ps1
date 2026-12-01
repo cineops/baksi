@@ -3,16 +3,16 @@ param(
     [string]$VersionTag = "v1.1.0",
 
     [Parameter(Mandatory = $false)]
-    [string]$IdentityName = "CineOPS.BAKSI",
+    [string]$IdentityName = "CineOPS.CineOPSBAKSI",
 
     [Parameter(Mandatory = $false)]
-    [string]$PublisherCn = "CN=CINEOPS",
+    [string]$PublisherCn = "CN=3B4EE415-1B02-4C7E-A4B6-2EF5B22A5D22",
 
     [Parameter(Mandatory = $false)]
-    [string]$PublisherDisplayName = "CINEOPS",
+    [string]$PublisherDisplayName = "CineOPS",
 
     [Parameter(Mandatory = $false)]
-    [string]$DisplayName = "CINEOPS BAKSI",
+    [string]$DisplayName = "CineOPS BAKSI",
 
     [Parameter(Mandatory = $false)]
     [string]$OutputMsix = ""

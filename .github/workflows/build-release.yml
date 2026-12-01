@@ -84,10 +84,10 @@ jobs:
           Compress-Archive -Path "publish/BAKSI-win-x64/*" -DestinationPath "artifacts/CINEOPS-BAKSI-$ver-win-x64.zip" -Force
           Compress-Archive -Path "publish/BAKSI-win-x64-portable/*" -DestinationPath "artifacts/CINEOPS-BAKSI-$ver-win-x64-portable.zip" -Force
 
-          $idName  = if ($env:INPUT_IDENTITY_NAME)     { $env:INPUT_IDENTITY_NAME }     elseif ($env:VAR_IDENTITY_NAME)     { $env:VAR_IDENTITY_NAME }     else { "CineOPS.BAKSI" }
-          $pubCn   = if ($env:INPUT_PUBLISHER_CN)      { $env:INPUT_PUBLISHER_CN }      elseif ($env:VAR_PUBLISHER_CN)      { $env:VAR_PUBLISHER_CN }      else { "CN=CINEOPS" }
-          $pubDisp = if ($env:INPUT_PUBLISHER_DISPLAY) { $env:INPUT_PUBLISHER_DISPLAY } elseif ($env:VAR_PUBLISHER_DISPLAY) { $env:VAR_PUBLISHER_DISPLAY } else { "CINEOPS" }
-          $appDisp = if ($env:INPUT_DISPLAY_NAME)      { $env:INPUT_DISPLAY_NAME }      elseif ($env:VAR_DISPLAY_NAME)      { $env:VAR_DISPLAY_NAME }      else { "CINEOPS BAKSI" }
+          $idName  = if ($env:INPUT_IDENTITY_NAME)     { $env:INPUT_IDENTITY_NAME }     elseif ($env:VAR_IDENTITY_NAME)     { $env:VAR_IDENTITY_NAME }     else { "CineOPS.CineOPSBAKSI" }
+          $pubCn   = if ($env:INPUT_PUBLISHER_CN)      { $env:INPUT_PUBLISHER_CN }      elseif ($env:VAR_PUBLISHER_CN)      { $env:VAR_PUBLISHER_CN }      else { "CN=3B4EE415-1B02-4C7E-A4B6-2EF5B22A5D22" }
+          $pubDisp = if ($env:INPUT_PUBLISHER_DISPLAY) { $env:INPUT_PUBLISHER_DISPLAY } elseif ($env:VAR_PUBLISHER_DISPLAY) { $env:VAR_PUBLISHER_DISPLAY } else { "CineOPS" }
+          $appDisp = if ($env:INPUT_DISPLAY_NAME)      { $env:INPUT_DISPLAY_NAME }      elseif ($env:VAR_DISPLAY_NAME)      { $env:VAR_DISPLAY_NAME }      else { "CineOPS BAKSI" }
 
           & ./packaging/msix/build_msix.ps1 `
               -VersionTag $ver `
