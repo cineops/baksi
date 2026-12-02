@@ -74,14 +74,14 @@ SCENES = [
         "id": "speed_test",
         "step": "04 / 07",
         "chapterTitle": "DCP Klasörü Seçimi ve Ortam Hız Testi",
-        "captionTitle": "Ayrıntılı İnceleme · Önce DCP Klasörü, Sonra Hız Testi",
-        "captionSub": "Önce harici diskteki DCP klasörünü seçin, ardından Hız Testi ile okuma hızını ve süreyi ölçün",
+        "captionTitle": "Ayrıntılı İnceleme · DCP Seçimi ve Canlı Hız Ölçümü",
+        "captionSub": "Önce harici diskteki DCP klasörünü seçin, ardından Hız Testi ile canlı okuma ölçümünü başlatın",
         "leadIn": 0.50,
-        "tailOut": 0.85,
+        "tailOut": 0.90,
         "narration": (
             "Ayrıntılı İnceleme sekmesinde önce DCP Klasörü Seç butonuyla filmin bulunduğu diski ve klasörü belirleyin. "
-            "Ardından Hız Testi butonuna tıklayarak, o diskin gerçek okuma hızını ve doğrulamanın kaç dakika süreceğini "
-            "işleme başlamadan önce ölçebilirsiniz."
+            "Ardından Hız Testi butonuna tıkladığınızda, Baksı örnek MXF bloğu üzerinden okuma testi yapar; "
+            "diskin gerçek hızını ve doğrulamanın kaç dakika süreceğini ekrana getirir."
         ),
     },
     {
@@ -235,7 +235,7 @@ async def main() -> None:
             "intro": 9.0,
             "simple_3way": 11.5,
             "multi_kdm": 9.5,
-            "speed_test": 12.5,
+            "speed_test": 15.0,
             "deep_sha1": 11.5,
             "live_report": 11.0,
             "reset_outro": 10.0,

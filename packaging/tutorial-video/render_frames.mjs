@@ -1139,15 +1139,65 @@ function buildStudioHtml() {
             });
             break;
 
-          case "deep_speed_modal":
+          case "deep_speed_measuring": {
             document.querySelector('[data-tab="deep"]').click();
             window.__emitHost("deep_folder_selected", {
               field: "dcp",
               path: "D:\\\\ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV"
             });
             modal.classList.remove("hidden");
+            const badgeEl = modal.querySelector(".modal-header-left .pill");
+            if (badgeEl) {
+              badgeEl.className = "pill pill-amber";
+              badgeEl.textContent = "ÖLÇÜM YAPILIYOR";
+            }
+            document.getElementById("btnRetestSpeed").style.opacity = "0.45";
+            document.getElementById("btnStartFromSpeedModal").style.opacity = "0.45";
+            const pct = extra.pct || 10;
+            const mbDone = Math.round((pct / 100) * 256);
+            document.getElementById("speedModalBody").innerHTML = \`
+              <div class="speed-dcp-strip">
+                <div>
+                  <div class="kv-lbl">TEST EDİLEN DCP PAKETİ</div>
+                  <div class="kv-val">D:\\\\ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV</div>
+                </div>
+                <div class="kv-val" style="color:#3768e8;">164.2 GB · 11 Dosya</div>
+              </div>
+              <div style="background:#f8fafd; border:1px solid #dce4f2; border-radius:10px; padding:26px 22px; margin:14px 0; text-align:center;">
+                <div style="font-size:14px; font-weight:700; color:#1e293b; margin-bottom:8px;">
+                  Örnek MXF bloğu üzerinden okuma ve SHA-1 hızı ölçülüyor, lütfen bekleyin...
+                </div>
+                <div style="font-size:12px; color:#64748b; margin-bottom:16px;">
+                  Hedef varlık: ANATOLIA_r1_pic.mxf &nbsp;·&nbsp; Okunan blok: \${mbDone} MB / 256 MB (%\${pct})
+                </div>
+                <div class="prog-track" style="height:10px; max-width:460px; margin:0 auto;">
+                  <div class="prog-fill" style="width:\${pct}%;"></div>
+                </div>
+              </div>
+              <div style="font-size:11px; color:#68768d; text-align:center;">
+                ⓘ Ölçüm tamamlandığında gerçek okuma hızı (MB/s) ve tahmini doğrulama süresi hesaplanacaktır.
+              </div>
+            \`;
+            break;
+          }
+
+          case "deep_speed_modal": {
+            document.querySelector('[data-tab="deep"]').click();
+            window.__emitHost("deep_folder_selected", {
+              field: "dcp",
+              path: "D:\\\\ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV"
+            });
+            modal.classList.remove("hidden");
+            const badgeEl2 = modal.querySelector(".modal-header-left .pill");
+            if (badgeEl2) {
+              badgeEl2.className = "pill pill-blue";
+              badgeEl2.textContent = "HIZ TESTİ SONUCU";
+            }
+            document.getElementById("btnRetestSpeed").style.opacity = "1";
+            document.getElementById("btnStartFromSpeedModal").style.opacity = "1";
             window.__emitHost("speed_test_result", window.__P.speed);
             break;
+          }
 
           case "deep_scanning":
             document.querySelector('[data-tab="deep"]').click();
@@ -1446,13 +1496,14 @@ function buildSceneState(sc, lt, T) {
     return base;
   }
 
-  // ---------------- SCENE 4: SELECT DCP FOLDER FIRST -> THEN STORAGE SPEED TEST ----------------
+  // ---------------- SCENE 4: SELECT DCP FOLDER -> LIVE SPEED MEASUREMENT -> SPEED RESULT ----------------
   if (sc.id === "speed_test") {
-    // 0.0 -> 0.85s: Click "Ayrıntılı İnceleme" -> opens EMPTY deep screen!
+    // 0.0 -> 0.85s: Click "Ayrıntılı İnceleme" -> opens EMPTY deep screen
     // 0.85 -> 2.05s: Move to "DCP Klasörü Seç" (#btnDeepPickDcp) and click at 2.05s
     // 2.05 -> 4.65s: Windows 11 Folder Picker on Harici_DCP_Disk (D:): select ANATOLIA DCP folder (3.10s), click "Klasör Seç" (4.60s)
-    // 4.65 -> 6.80s: Selected path "D:\ANATOLIA_FTR-1..." appears in DCP KLASÖRÜ box (spotlighted!) -> move to "Hız testi" and click at 6.80s!
-    // 6.80 -> end: Speed Test Modal opens showing 342.8 MB/s & ~8 dk 10 sn for D:\ drive!
+    // 4.65 -> 6.65s: Selected path "D:\ANATOLIA_FTR-1..." appears -> move to "Hız testi" and click at 6.65s
+    // 6.65 -> 9.55s: Speed Test Modal opens in LIVE MEASURING mode (0% -> 100% block read, NO result numbers yet!)
+    // 9.55 -> end: Measurement completes -> 342.8 MB/s & ~8 dk 10 sn result cards appear!
     const wp = [
       { t: 0.00, x: T.kdmRow3.cx, y: T.kdmRow3.cy },
       { t: 0.80, x: T.navDeep.cx, y: T.navDeep.cy },
@@ -1463,12 +1514,14 @@ function buildSceneState(sc, lt, T) {
       { t: 3.55, x: T.wpRow1.cx - 40, y: T.wpRow1.cy },
       { t: 4.52, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
       { t: 4.75, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
-      { t: 5.55, x: T.dcpPathBox.cx, y: T.dcpPathBox.cy },
-      { t: 6.10, x: T.dcpPathBox.cx, y: T.dcpPathBox.cy },
-      { t: 6.72, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy },
-      { t: 7.05, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy },
-      { t: 8.30, x: T.speedDialog.cx, y: T.speedDialog.cy - 20 },
-      { t: dur - 1.30, x: T.speedDialog.cx, y: T.speedDialog.cy - 20 },
+      { t: 5.50, x: T.dcpPathBox.cx, y: T.dcpPathBox.cy },
+      { t: 6.00, x: T.dcpPathBox.cx, y: T.dcpPathBox.cy },
+      { t: 6.58, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy },
+      { t: 6.95, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy },
+      { t: 8.20, x: T.speedDialog.cx + 180, y: T.speedDialog.cy + 10 },
+      { t: 9.70, x: T.speedDialog.cx + 180, y: T.speedDialog.cy + 10 },
+      { t: 10.90, x: T.speedDialog.cx - 90, y: T.speedDialog.cy - 20 },
+      { t: dur - 1.30, x: T.speedDialog.cx - 90, y: T.speedDialog.cy - 20 },
       { t: dur - 0.30, x: T.btnStartFromModal.cx, y: T.btnStartFromModal.cy }
     ];
     const p = evalPath(wp, lt);
@@ -1482,8 +1535,13 @@ function buildSceneState(sc, lt, T) {
     } else if (lt < 4.65) {
       base.stage = "deep_empty";
       base.picker = { mode: "folder_dcp", sel: lt >= 3.10 ? 1 : 0 };
-    } else if (lt < 6.80) {
+    } else if (lt < 6.65) {
       base.stage = "deep_selected";
+    } else if (lt < 9.55) {
+      const mProg = clamp01((lt - 6.65) / 2.90);
+      const pct = Math.min(99, Math.max(6, Math.round(mProg * 100)));
+      base.stage = "deep_speed_measuring";
+      base.stageExtra = { pct };
     } else {
       base.stage = "deep_speed_modal";
     }
@@ -1493,14 +1551,14 @@ function buildSceneState(sc, lt, T) {
       { t: 2.05, x: T.btnPickDcp.cx, y: T.btnPickDcp.cy },
       { t: 3.10, x: T.wpRow1.cx - 40, y: T.wpRow1.cy },
       { t: 4.60, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
-      { t: 6.80, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy }
+      { t: 6.65, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy }
     ], lt);
 
     base.spot =
       evalSpot(T.btnPickDcp, lt, 1.25, 2.02) ||
-      evalSpot(T.dcpPathBox, lt, 4.80, 6.20) ||
-      evalSpot(T.btnSpeedTest, lt, 6.25, 6.78) ||
-      evalSpot(T.speedDialog, lt, 7.15, dur - 0.30);
+      evalSpot(T.dcpPathBox, lt, 4.80, 6.08) ||
+      evalSpot(T.btnSpeedTest, lt, 6.12, 6.62) ||
+      evalSpot(T.speedDialog, lt, 9.65, dur - 0.30);
     return base;
   }
 
