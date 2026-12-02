@@ -1,0 +1,84 @@
+name: Render BAKSI 1080p Turkish Tutorial Video
+
+on:
+  push:
+    paths:
+      - "packaging/tutorial-video/**"
+      - ".github/workflows/tutorial-video.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  render-video:
+    name: Render 1080p 24fps MP4 Walkthrough (TR Voiceover)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Fonts, FFmpeg & Turkish Neural TTS
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-inter fonts-noto-core fonts-noto-ui-core zip
+          fc-cache -f
+          python3 -m venv /tmp/tts-venv
+          /tmp/tts-venv/bin/pip install --quiet --upgrade pip edge-tts gTTS
+
+      - name: Generate Turkish Voiceover & Master Audio Timeline
+        run: /tmp/tts-venv/bin/python packaging/tutorial-video/generate_voiceover.py
+
+      - name: Render 1920x1080 @ 24fps UI Frames via Headless Chrome CDP
+        env:
+          FRAMES_DIR: /dev/shm/baksi_frames
+        run: node packaging/tutorial-video/render_frames.mjs
+
+      - name: Encode H.264 1080p MP4 + AAC 48kHz Audio & Package Bundle
+        run: |
+          mkdir -p artifacts/tutorial-bundle
+          ffmpeg -y \
+            -framerate 24 \
+            -i /dev/shm/baksi_frames/frame_%05d.jpg \
+            -i artifacts/tutorial-work/master_audio.wav \
+            -c:v libx264 \
+            -preset slow \
+            -crf 18 \
+            -pix_fmt yuv420p \
+            -profile:v high \
+            -level 4.1 \
+            -c:a aac \
+            -b:a 192k \
+            -ar 48000 \
+            -shortest \
+            -movflags +faststart \
+            artifacts/tutorial-bundle/baksi-kullanim-rehberi.mp4
+
+          cp artifacts/tutorial-work/baksi-poster.png artifacts/tutorial-bundle/
+          cp artifacts/tutorial-work/timeline.json artifacts/tutorial-bundle/
+
+          ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate,channels -of json artifacts/tutorial-bundle/baksi-kullanim-rehberi.mp4
+
+          cd artifacts/tutorial-bundle
+          zip -9 ../CINEOPS-BAKSI-Tutorial-Video-TR.zip baksi-kullanim-rehberi.mp4 baksi-poster.png timeline.json
+          ls -lh ../CINEOPS-BAKSI-Tutorial-Video-TR.zip baksi-kullanim-rehberi.mp4 baksi-poster.png
+
+      - name: Upload Tutorial Video Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CINEOPS-BAKSI-Tutorial-Video-TR
+          path: artifacts/CINEOPS-BAKSI-Tutorial-Video-TR.zip
+          if-no-files-found: error
+
+      - name: Attach Tutorial Video Bundle to v1.1.0 Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.1.0
+          files: artifacts/CINEOPS-BAKSI-Tutorial-Video-TR.zip
+          overwrite_files: true
