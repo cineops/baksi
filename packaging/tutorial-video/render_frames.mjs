@@ -1402,144 +1402,140 @@ function buildSceneState(sc, lt, T) {
 
   // ---------------- SCENE 2: SIMPLE PICK FILES DIALOG (CPL + KDM + PEM) ----------------
   if (sc.id === "simple_3way") {
-    // 0.0 -> 0.95s: Move to "Dosya seç" and click at 0.95s
-    // 0.95 -> 4.35s: Windows 11 File Open Dialog: select Row1 (1.70s), Row2 (2.40s), Row3 (3.10s), click "Aç" (4.30s)
-    // 4.35 -> end: 3-way compatibility result shown & highlighted!
+    // Synced to BAKSI_SES.wav:
+    // "Basit inceleme ekranında Dosya Seç butonuna tıklayarak (1.8s) filmin CPL dosyasını (4.0s),
+    //  KDM anahtarını (5.6s) ve sunucunuzun PEM sertifikasını seçin (8.2s).
+    //  Baksi; anahtarın hem bu filme hem de doğru MediaBlock seri numarasına ait olduğunu saniyeler içinde doğrular."
     const wp = [
       { t: 0.00, x: T.btnPickFiles.cx + 40, y: T.btnPickFiles.cy + 20 },
-      { t: 0.85, x: T.btnPickFiles.cx, y: T.btnPickFiles.cy },
-      { t: 1.05, x: T.btnPickFiles.cx, y: T.btnPickFiles.cy },
-      { t: 1.65, x: T.wpRow1.cx - 80, y: T.wpRow1.cy },
-      { t: 2.35, x: T.wpRow2.cx - 80, y: T.wpRow2.cy },
-      { t: 3.05, x: T.wpRow3.cx - 80, y: T.wpRow3.cy },
-      { t: 3.35, x: T.wpRow3.cx - 80, y: T.wpRow3.cy },
-      { t: 4.20, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
-      { t: 4.45, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
-      { t: 5.70, x: T.cplPill.cx, y: T.cplPill.cy + 10 },
-      { t: 7.80, x: T.pemPill.cx, y: T.pemPill.cy + 10 },
-      { t: 9.60, x: T.pemCard.cx, y: T.pemCard.cy },
+      { t: 1.45, x: T.btnPickFiles.cx, y: T.btnPickFiles.cy },
+      { t: 1.95, x: T.btnPickFiles.cx, y: T.btnPickFiles.cy },
+      { t: 3.75, x: T.wpRow1.cx - 80, y: T.wpRow1.cy },
+      { t: 5.45, x: T.wpRow2.cx - 80, y: T.wpRow2.cy },
+      { t: 7.25, x: T.wpRow3.cx - 80, y: T.wpRow3.cy },
+      { t: 7.75, x: T.wpRow3.cx - 80, y: T.wpRow3.cy },
+      { t: 8.65, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 8.95, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 10.40, x: T.cplPill.cx, y: T.cplPill.cy + 10 },
+      { t: 12.60, x: T.pemPill.cx, y: T.pemPill.cy + 10 },
+      { t: 14.30, x: T.pemCard.cx, y: T.pemCard.cy },
       { t: dur, x: T.pemCard.cx, y: T.pemCard.cy }
     ];
     const p = evalPath(wp, lt);
     base.cx = p.x;
     base.cy = p.y;
 
-    if (lt < 0.95) {
+    if (lt < 1.80) {
       base.stage = "simple_empty";
-    } else if (lt < 4.35) {
+    } else if (lt < 8.85) {
       base.stage = "simple_empty";
       let sel = 0;
-      if (lt >= 1.70) sel = 1;
-      if (lt >= 2.40) sel = 2;
-      if (lt >= 3.10) sel = 3;
+      if (lt >= 3.85) sel = 1;
+      if (lt >= 5.55) sel = 2;
+      if (lt >= 7.35) sel = 3;
       base.picker = { mode: "files_3way", sel };
     } else {
       base.stage = "simple_3way";
     }
 
     base.ripple = evalRipple([
-      { t: 0.95, x: T.btnPickFiles.cx, y: T.btnPickFiles.cy },
-      { t: 1.70, x: T.wpRow1.cx - 80, y: T.wpRow1.cy },
-      { t: 2.40, x: T.wpRow2.cx - 80, y: T.wpRow2.cy },
-      { t: 3.10, x: T.wpRow3.cx - 80, y: T.wpRow3.cy },
-      { t: 4.30, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy }
+      { t: 1.80, x: T.btnPickFiles.cx, y: T.btnPickFiles.cy },
+      { t: 3.85, x: T.wpRow1.cx - 80, y: T.wpRow1.cy },
+      { t: 5.55, x: T.wpRow2.cx - 80, y: T.wpRow2.cy },
+      { t: 7.35, x: T.wpRow3.cx - 80, y: T.wpRow3.cy },
+      { t: 8.80, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy }
     ], lt);
 
     base.spot =
-      evalSpot(T.btnPickFiles, lt, 0.25, 0.92) ||
-      evalSpot(T.compatBanner, lt, 4.65, 8.30) ||
-      evalSpot(T.pemCard, lt, 9.20, dur - 0.35);
+      evalSpot(T.btnPickFiles, lt, 0.50, 1.75) ||
+      evalSpot(T.compatBanner, lt, 9.15, 13.40) ||
+      evalSpot(T.pemCard, lt, 13.80, dur - 0.35);
     return base;
   }
 
   // ---------------- SCENE 3: MULTI-KDM FOLDER PICKER DIALOG ----------------
   if (sc.id === "multi_kdm") {
-    // 0.0 -> 1.00s: Click "veya klasörden ekleyin" (#btnSimplePickFolder)
-    // 1.00 -> 3.45s: Windows 11 Select Folder Dialog: click folder row (1.95s), click "Klasör Seç" (3.40s)
-    // 3.45 -> end: Multi-KDM list shown & valid/mismatch rows spotlighted
     const wp = [
       { t: 0.00, x: T.pemCard.cx, y: T.pemCard.cy },
-      { t: 0.92, x: T.btnPickFolder.cx, y: T.btnPickFolder.cy },
-      { t: 1.15, x: T.btnPickFolder.cx, y: T.btnPickFolder.cy },
-      { t: 1.90, x: T.wpRow1.cx - 60, y: T.wpRow1.cy },
+      { t: 1.05, x: T.btnPickFolder.cx, y: T.btnPickFolder.cy },
+      { t: 1.35, x: T.btnPickFolder.cx, y: T.btnPickFolder.cy },
       { t: 2.35, x: T.wpRow1.cx - 60, y: T.wpRow1.cy },
-      { t: 3.32, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
-      { t: 3.55, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
-      { t: 4.75, x: T.kdmRow1.cx, y: T.kdmRow1.cy },
-      { t: 6.45, x: T.kdmRow1.cx, y: T.kdmRow1.cy },
-      { t: 7.60, x: T.kdmRow3.cx, y: T.kdmRow3.cy },
+      { t: 2.95, x: T.wpRow1.cx - 60, y: T.wpRow1.cy },
+      { t: 4.10, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 4.35, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 5.65, x: T.kdmRow1.cx, y: T.kdmRow1.cy },
+      { t: 7.60, x: T.kdmRow1.cx, y: T.kdmRow1.cy },
+      { t: 8.85, x: T.kdmRow3.cx, y: T.kdmRow3.cy },
       { t: dur, x: T.kdmRow3.cx, y: T.kdmRow3.cy }
     ];
     const p = evalPath(wp, lt);
     base.cx = p.x;
     base.cy = p.y;
 
-    if (lt < 1.00) {
+    if (lt < 1.20) {
       base.stage = "simple_3way";
-    } else if (lt < 3.45) {
+    } else if (lt < 4.25) {
       base.stage = "simple_3way";
-      base.picker = { mode: "folder_multikdm", sel: lt >= 1.95 ? 1 : 0 };
+      base.picker = { mode: "folder_multikdm", sel: lt >= 2.45 ? 1 : 0 };
     } else {
       base.stage = "simple_multikdm";
     }
 
     base.ripple = evalRipple([
-      { t: 1.00, x: T.btnPickFolder.cx, y: T.btnPickFolder.cy },
-      { t: 1.95, x: T.wpRow1.cx - 60, y: T.wpRow1.cy },
-      { t: 3.40, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy }
+      { t: 1.20, x: T.btnPickFolder.cx, y: T.btnPickFolder.cy },
+      { t: 2.45, x: T.wpRow1.cx - 60, y: T.wpRow1.cy },
+      { t: 4.20, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy }
     ], lt);
 
     base.spot =
-      evalSpot(T.btnPickFolder, lt, 0.30, 0.96) ||
-      evalSpot(T.kdmRow1, lt, 4.55, 6.60) ||
-      evalSpot(T.kdmRow3, lt, 7.40, dur - 0.35);
+      evalSpot(T.btnPickFolder, lt, 0.35, 1.15) ||
+      evalSpot(T.kdmRow1, lt, 5.45, 7.80) ||
+      evalSpot(T.kdmRow3, lt, 8.65, dur - 0.35);
     return base;
   }
 
   // ---------------- SCENE 4: SELECT DCP FOLDER -> LIVE SPEED MEASUREMENT -> SPEED RESULT ----------------
   if (sc.id === "speed_test") {
-    // 0.0 -> 0.85s: Click "Ayrıntılı İnceleme" -> opens EMPTY deep screen
-    // 0.85 -> 2.05s: Move to "DCP Klasörü Seç" (#btnDeepPickDcp) and click at 2.05s
-    // 2.05 -> 4.65s: Windows 11 Folder Picker on Harici_DCP_Disk (D:): select ANATOLIA DCP folder (3.10s), click "Klasör Seç" (4.60s)
-    // 4.65 -> 6.65s: Selected path "D:\ANATOLIA_FTR-1..." appears -> move to "Hız testi" and click at 6.65s
-    // 6.65 -> 9.55s: Speed Test Modal opens in LIVE MEASURING mode (0% -> 100% block read, NO result numbers yet!)
-    // 9.55 -> end: Measurement completes -> 342.8 MB/s & ~8 dk 10 sn result cards appear!
+    // Synced to BAKSI_SES.wav:
+    // 0.50 -> 6.88s: "Ayrıntılı inceleme sekmesinde önce DCP Klasörü Seç butonuyla filmin bulunduğu diski ve klasörü belirleyin."
+    // 7.28 -> 13.20s: "Ardından Hız Testi butonuna tıkladığınızda (8.25s), Baksi örnek MXF bloğu üzerinden okuma testi yapar (8.25s -> 13.10s);"
+    // 13.50 -> 17.80s: "diskin gerçek hızını ve doğrulamanın kaç dakika süreceğini ekrana getirir (13.10s+ -> 342.8 MB/s!)."
     const wp = [
       { t: 0.00, x: T.kdmRow3.cx, y: T.kdmRow3.cy },
-      { t: 0.80, x: T.navDeep.cx, y: T.navDeep.cy },
-      { t: 1.05, x: T.navDeep.cx, y: T.navDeep.cy },
-      { t: 1.95, x: T.btnPickDcp.cx, y: T.btnPickDcp.cy },
+      { t: 0.85, x: T.navDeep.cx, y: T.navDeep.cy },
+      { t: 1.15, x: T.navDeep.cx, y: T.navDeep.cy },
       { t: 2.20, x: T.btnPickDcp.cx, y: T.btnPickDcp.cy },
-      { t: 3.05, x: T.wpRow1.cx - 40, y: T.wpRow1.cy },
-      { t: 3.55, x: T.wpRow1.cx - 40, y: T.wpRow1.cy },
-      { t: 4.52, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
-      { t: 4.75, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
-      { t: 5.50, x: T.dcpPathBox.cx, y: T.dcpPathBox.cy },
-      { t: 6.00, x: T.dcpPathBox.cx, y: T.dcpPathBox.cy },
-      { t: 6.58, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy },
-      { t: 6.95, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy },
-      { t: 8.20, x: T.speedDialog.cx + 180, y: T.speedDialog.cy + 10 },
-      { t: 9.70, x: T.speedDialog.cx + 180, y: T.speedDialog.cy + 10 },
-      { t: 10.90, x: T.speedDialog.cx - 90, y: T.speedDialog.cy - 20 },
-      { t: dur - 1.30, x: T.speedDialog.cx - 90, y: T.speedDialog.cy - 20 },
-      { t: dur - 0.30, x: T.btnStartFromModal.cx, y: T.btnStartFromModal.cy }
+      { t: 2.50, x: T.btnPickDcp.cx, y: T.btnPickDcp.cy },
+      { t: 3.70, x: T.wpRow1.cx - 40, y: T.wpRow1.cy },
+      { t: 4.35, x: T.wpRow1.cx - 40, y: T.wpRow1.cy },
+      { t: 5.50, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 5.80, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 6.50, x: T.dcpPathBox.cx, y: T.dcpPathBox.cy },
+      { t: 7.45, x: T.dcpPathBox.cx, y: T.dcpPathBox.cy },
+      { t: 8.15, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy },
+      { t: 8.50, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy },
+      { t: 9.80, x: T.speedDialog.cx + 180, y: T.speedDialog.cy + 10 },
+      { t: 13.20, x: T.speedDialog.cx + 180, y: T.speedDialog.cy + 10 },
+      { t: 14.40, x: T.speedDialog.cx - 90, y: T.speedDialog.cy - 20 },
+      { t: dur - 1.20, x: T.speedDialog.cx - 90, y: T.speedDialog.cy - 20 },
+      { t: dur - 0.25, x: T.btnStartFromModal.cx, y: T.btnStartFromModal.cy }
     ];
     const p = evalPath(wp, lt);
     base.cx = p.x;
     base.cy = p.y;
 
-    if (lt < 0.85) {
+    if (lt < 0.90) {
       base.stage = "simple_multikdm";
-    } else if (lt < 2.05) {
+    } else if (lt < 2.30) {
       base.stage = "deep_empty";
-    } else if (lt < 4.65) {
+    } else if (lt < 5.65) {
       base.stage = "deep_empty";
-      base.picker = { mode: "folder_dcp", sel: lt >= 3.10 ? 1 : 0 };
-    } else if (lt < 6.65) {
+      base.picker = { mode: "folder_dcp", sel: lt >= 3.80 ? 1 : 0 };
+    } else if (lt < 8.25) {
       base.stage = "deep_selected";
-    } else if (lt < 9.55) {
-      const mProg = clamp01((lt - 6.65) / 2.90);
-      const pct = Math.min(99, Math.max(6, Math.round(mProg * 100)));
+    } else if (lt < 13.10) {
+      const mProg = clamp01((lt - 8.25) / 4.85);
+      const pct = Math.min(99, Math.max(5, Math.round(mProg * 100)));
       base.stage = "deep_speed_measuring";
       base.stageExtra = { pct };
     } else {
@@ -1547,39 +1543,41 @@ function buildSceneState(sc, lt, T) {
     }
 
     base.ripple = evalRipple([
-      { t: 0.85, x: T.navDeep.cx, y: T.navDeep.cy },
-      { t: 2.05, x: T.btnPickDcp.cx, y: T.btnPickDcp.cy },
-      { t: 3.10, x: T.wpRow1.cx - 40, y: T.wpRow1.cy },
-      { t: 4.60, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
-      { t: 6.65, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy }
+      { t: 0.90, x: T.navDeep.cx, y: T.navDeep.cy },
+      { t: 2.30, x: T.btnPickDcp.cx, y: T.btnPickDcp.cy },
+      { t: 3.80, x: T.wpRow1.cx - 40, y: T.wpRow1.cy },
+      { t: 5.60, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 8.25, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy }
     ], lt);
 
     base.spot =
-      evalSpot(T.btnPickDcp, lt, 1.25, 2.02) ||
-      evalSpot(T.dcpPathBox, lt, 4.80, 6.08) ||
-      evalSpot(T.btnSpeedTest, lt, 6.12, 6.62) ||
-      evalSpot(T.speedDialog, lt, 9.65, dur - 0.30);
+      evalSpot(T.btnPickDcp, lt, 1.35, 2.25) ||
+      evalSpot(T.dcpPathBox, lt, 5.80, 7.60) ||
+      evalSpot(T.btnSpeedTest, lt, 7.65, 8.22) ||
+      evalSpot(T.speedDialog, lt, 13.20, dur - 0.30);
     return base;
   }
 
   // ---------------- SCENE 5: DEEP VALIDATION & PKL SHA-1 ----------------
   if (sc.id === "deep_sha1") {
+    // 0.45 -> 9.80s: "Doğrulamayı başlattığınızda... tek tek denetlenir."
+    // 10.10 -> 16.00s: "Acil durumlarda SHA-1 kutusunu kapatarak..."
     const wp = [
       { t: 0.00, x: T.btnStartFromModal.cx, y: T.btnStartFromModal.cy },
-      { t: 0.95, x: T.btnStartFromModal.cx, y: T.btnStartFromModal.cy },
-      { t: 2.20, x: T.kpiStrip.cx, y: T.kpiStrip.cy + 10 },
-      { t: 5.40, x: T.kpiStrip.cx, y: T.kpiStrip.cy + 10 },
-      { t: 6.70, x: T.chkSha1.cx, y: T.chkSha1.cy },
+      { t: 1.00, x: T.btnStartFromModal.cx, y: T.btnStartFromModal.cy },
+      { t: 2.50, x: T.kpiStrip.cx, y: T.kpiStrip.cy + 10 },
+      { t: 9.60, x: T.kpiStrip.cx, y: T.kpiStrip.cy + 10 },
+      { t: 10.80, x: T.chkSha1.cx, y: T.chkSha1.cy },
       { t: dur, x: T.chkSha1.cx, y: T.chkSha1.cy }
     ];
     const p = evalPath(wp, lt);
     base.cx = p.x;
     base.cy = p.y;
 
-    if (lt < 0.80) {
+    if (lt < 0.85) {
       base.stage = "deep_speed_modal";
-    } else if (lt < 3.90) {
-      const prog = clamp01((lt - 0.80) / 3.10);
+    } else if (lt < 5.60) {
+      const prog = clamp01((lt - 0.85) / 4.75);
       const pct = Math.min(99, Math.max(4, Math.round(prog * 100)));
       let label = "ASSETMAP ve VOLINDEX okunuyor...";
       if (pct >= 25 && pct < 50) label = "SMPTE ST 430-2 XML dijital imzalar doğrulanıyor...";
@@ -1592,69 +1590,74 @@ function buildSceneState(sc, lt, T) {
       base.stageExtra = { sha1: true };
     }
 
-    base.ripple = evalRipple([{ t: 0.80, x: T.btnStartFromModal.cx, y: T.btnStartFromModal.cy }], lt);
+    base.ripple = evalRipple([{ t: 0.85, x: T.btnStartFromModal.cx, y: T.btnStartFromModal.cy }], lt);
     base.spot =
-      evalSpot(T.kpiStrip, lt, 4.00, 5.80) ||
-      evalSpot(T.chkSha1, lt, 6.50, dur - 0.35);
+      evalSpot(T.kpiStrip, lt, 5.75, 9.75) ||
+      evalSpot(T.chkSha1, lt, 10.20, dur - 0.35);
     return base;
   }
 
   // ---------------- SCENE 6: LIVE A4 REPORT & 4 LANGUAGES ----------------
   if (sc.id === "live_report") {
+    // 0.45 -> 4.25s: "Rapor ekranında sonuçları A4 sayfa düzeninde canlı önizleyebilir,"
+    // 4.60 -> 8.05s: "Türkçe, İngilizce, Almanca veya İspanyolca dillerinde"
+    // 8.35 -> 11.40s: "tek tıkla PDF ya da metin raporu olarak kaydedebilirsiniz."
     const wp = [
       { t: 0.00, x: T.chkSha1.cx, y: T.chkSha1.cy },
-      { t: 0.98, x: T.navReport.cx, y: T.navReport.cy },
-      { t: 1.30, x: T.navReport.cx, y: T.navReport.cy },
+      { t: 0.95, x: T.navReport.cx, y: T.navReport.cy },
+      { t: 1.25, x: T.navReport.cx, y: T.navReport.cy },
       { t: 2.50, x: T.a4Preview.cx, y: T.a4Preview.cy - 40 },
-      { t: 3.15, x: T.a4Preview.cx, y: T.a4Preview.cy - 40 },
-      { t: 4.00, x: T.selReportLang.cx, y: T.selReportLang.cy },
-      { t: 5.75, x: T.selReportLang.cx, y: T.selReportLang.cy },
-      { t: 7.45, x: T.btnReportExport.cx, y: T.btnReportExport.cy },
+      { t: 3.90, x: T.a4Preview.cx, y: T.a4Preview.cy - 40 },
+      { t: 4.85, x: T.selReportLang.cx, y: T.selReportLang.cy },
+      { t: 7.20, x: T.selReportLang.cx, y: T.selReportLang.cy },
+      { t: 8.55, x: T.btnReportExport.cx, y: T.btnReportExport.cy },
       { t: dur, x: T.btnReportExport.cx, y: T.btnReportExport.cy }
     ];
     const p = evalPath(wp, lt);
     base.cx = p.x;
     base.cy = p.y;
 
-    if (lt < 1.05) {
+    if (lt < 1.00) {
       base.stage = "deep_done";
       base.stageExtra = { sha1: true };
-    } else if (lt < 4.10) {
+    } else if (lt < 4.95) {
       base.stage = "report_tr";
-    } else if (lt < 5.60) {
+    } else if (lt < 7.00) {
       base.stage = "report_en";
-    } else if (lt < 7.60) {
+    } else if (lt < 8.70) {
       base.stage = "report_tr";
     } else {
       base.stage = "report_exported";
     }
 
     base.ripple = evalRipple([
-      { t: 1.05, x: T.navReport.cx, y: T.navReport.cy },
-      { t: 4.10, x: T.selReportLang.cx, y: T.selReportLang.cy },
-      { t: 5.60, x: T.selReportLang.cx, y: T.selReportLang.cy },
-      { t: 7.60, x: T.btnReportExport.cx, y: T.btnReportExport.cy }
+      { t: 1.00, x: T.navReport.cx, y: T.navReport.cy },
+      { t: 4.95, x: T.selReportLang.cx, y: T.selReportLang.cy },
+      { t: 7.00, x: T.selReportLang.cx, y: T.selReportLang.cy },
+      { t: 8.70, x: T.btnReportExport.cx, y: T.btnReportExport.cy }
     ], lt);
     base.spot =
-      evalSpot(T.selReportLang, lt, 3.85, 5.95) ||
-      evalSpot(T.btnReportExport, lt, 7.25, dur - 0.30);
+      evalSpot(T.selReportLang, lt, 4.60, 7.35) ||
+      evalSpot(T.btnReportExport, lt, 8.20, dur - 0.30);
     return base;
   }
 
   // ---------------- SCENE 7: CLEAR SCREEN & OUTRO ----------------
-  const outroStart = Math.max(4.30, dur - 3.20);
+  // 0.45 -> 7.15s: "Raporu aldıktan sonra Ekranı Temizle butonuyla tüm alanları tek tıkla sıfırlayıp hemen bir sonraki filme geçebilirsiniz."
+  // 7.75 -> 11.30s: "Sineops Baksi, ücretsiz ve açık kaynak olarak hizmetinizde."
+  const outroStart = 7.45;
   const wp = [
     { t: 0.00, x: T.btnReportExport.cx, y: T.btnReportExport.cy },
-    { t: 1.25, x: T.btnResetAll.cx, y: T.btnResetAll.cy },
-    { t: 1.75, x: T.btnResetAll.cx, y: T.btnResetAll.cy },
-    { t: 3.10, x: T.dropzone.cx, y: T.dropzone.cy }
+    { t: 1.95, x: T.btnResetAll.cx, y: T.btnResetAll.cy },
+    { t: 2.45, x: T.btnResetAll.cx, y: T.btnResetAll.cy },
+    { t: 4.20, x: T.dropzone.cx, y: T.dropzone.cy }
   ];
   const p = evalPath(wp, lt);
   base.cx = p.x;
   base.cy = p.y;
-  base.stage = lt < 1.35 ? "report_exported" : "reset_done";
-  base.ripple = evalRipple([{ t: 1.35, x: T.btnResetAll.cx, y: T.btnResetAll.cy }], lt);
-  base.spot = evalSpot(T.btnResetAll, lt, 0.85, 1.55);
+  base.stage = lt < 2.10 ? "report_exported" : "reset_done";
+  base.ripple = evalRipple([{ t: 2.10, x: T.btnResetAll.cx, y: T.btnResetAll.cy }], lt);
+  base.spot = evalSpot(T.btnResetAll, lt, 1.35, 2.08);
 
   if (lt >= outroStart) {
     const k = easeInOutCubic((lt - outroStart) / 0.75);
@@ -1812,7 +1815,7 @@ async function main() {
     console.log("[UI] Measured target coordinates:", Object.keys(T).length, "controls");
 
     // Save high-resolution 1920x1080 video poster PNG (Scene 2 post-selection 3-way match state)
-    const posterState = buildSceneState(timeline.scenes[1], 6.00, T);
+    const posterState = buildSceneState(timeline.scenes[1], 11.50, T);
     await cdp.send("Runtime.evaluate", {
       expression: `window.__applyFrame(${JSON.stringify(posterState)})`,
       returnByValue: true
