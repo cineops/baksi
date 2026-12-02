@@ -29,6 +29,9 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Setup Static FFmpeg & FFprobe
+        uses: FedericoCarboni/setup-ffmpeg@v3
+
       - name: Setup Turkish Neural TTS Python Venv
         run: |
           python3 -m venv /tmp/tts-venv
@@ -67,9 +70,14 @@ jobs:
 
           ffprobe -v error -show_entries format=duration,size -show_entries stream=codec_name,width,height,r_frame_rate,sample_rate,channels -of json artifacts/tutorial-bundle/baksi-kullanim-rehberi.mp4
 
-          cd artifacts/tutorial-bundle
-          zip -9 ../CINEOPS-BAKSI-Tutorial-Video-TR.zip baksi-kullanim-rehberi.mp4 baksi-poster.png timeline.json
-          ls -lh ../CINEOPS-BAKSI-Tutorial-Video-TR.zip baksi-kullanim-rehberi.mp4 baksi-poster.png
+          python3 -c '
+          import zipfile, pathlib
+          b = pathlib.Path("artifacts/tutorial-bundle")
+          with zipfile.ZipFile("artifacts/CINEOPS-BAKSI-Tutorial-Video-TR.zip", "w", zipfile.ZIP_DEFLATED) as zf:
+              for fn in ("baksi-kullanim-rehberi.mp4", "baksi-poster.png", "timeline.json"):
+                  zf.write(b / fn, fn)
+          '
+          ls -lh artifacts/CINEOPS-BAKSI-Tutorial-Video-TR.zip artifacts/tutorial-bundle/baksi-kullanim-rehberi.mp4
 
       - name: Upload Tutorial Video Artifact
         uses: actions/upload-artifact@v4

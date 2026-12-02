@@ -179,10 +179,10 @@ def to_clean_pcm_wav(src_path: Path, wav_path: Path) -> None:
         [
             "ffmpeg",
             "-y",
+            "-loglevel",
+            "error",
             "-i",
             str(src_path),
-            "-af",
-            "aresample=48000,alimiter=limit=0.92",
             "-ar",
             str(SAMPLE_RATE),
             "-ac",
@@ -192,8 +192,6 @@ def to_clean_pcm_wav(src_path: Path, wav_path: Path) -> None:
             str(wav_path),
         ],
         check=True,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
     )
 
 
