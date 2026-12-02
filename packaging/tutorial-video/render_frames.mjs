@@ -94,14 +94,13 @@ function buildPayloads() {
   };
 
   const simpleMultiKdm = {
-    totalSummaryText: "6 dosya  ·  1 CPL  ·  4 KDM  ·  1 PEM",
-    bottomStatusText: "⚠ 4 KDM incelendi: 1 tam eşleşme (CPL+PEM), 2 diğer salon CPL uyumlu, 1 uyumsuz",
+    totalSummaryText: "5 dosya  ·  1 CPL  ·  3 KDM  ·  1 PEM",
+    bottomStatusText: "⚠ 3 KDM incelendi: 1 tam eşleşme (CPL+PEM), 1 diğer salon CPL uyumlu, 1 uyumsuz",
     files: [
       { kind: "CPL", fileName: cplItem.fileName, filePath: "D:\\DCP\\CPL.xml", metaSummary: "SMPTE · 2K Scope · 24 fps · 02:14:18", statusText: "Geçerli" },
       { kind: "KDM", fileName: "KDM_Salon01_Dolby_IMS3000_332183-01.xml", filePath: "D:\\KDM\\S1.xml", metaSummary: "Salon 1 · Dolby IMS3000 (332183-01)", statusText: "Tam Uyumlu" },
       { kind: "KDM", fileName: "KDM_Salon02_Sony_XCT-M10_2400007.xml", filePath: "D:\\KDM\\S2.xml", metaSummary: "Salon 2 · Sony XCT-M10 (2400007)", statusText: "CPL Uyumlu" },
-      { kind: "KDM", fileName: "KDM_Salon03_Barco_Alchemy_884120.xml", filePath: "D:\\KDM\\S3.xml", metaSummary: "Salon 3 · Barco Alchemy (884120)", statusText: "CPL Uyumlu" },
-      { kind: "KDM", fileName: "KDM_Salon04_GDC_SR1000_YANLIS_CPL.xml", filePath: "D:\\KDM\\S4.xml", metaSummary: "Salon 4 · GDC SR-1000 (512098)", statusText: "CPL Uyumsuz" },
+      { kind: "KDM", fileName: "KDM_Salon03_GDC_SR1000_YANLIS_CPL.xml", filePath: "D:\\KDM\\S3.xml", metaSummary: "Salon 3 · GDC SR-1000 (512098)", statusText: "CPL Uyumsuz" },
       { kind: "PEM", fileName: "Dolby_IMS3000_332183-01_chain.pem", filePath: "D:\\PEM\\IMS.pem", metaSummary: "Dolby / Doremi · IMS3000 · S/N: 332183-01", statusText: "Geçerli" }
     ],
     compatibility: {
@@ -109,7 +108,7 @@ function buildPayloads() {
       level: "warn",
       headline: "Çoklu KDM Analizi: Salon 1 (332183-01) Tam Uyumlu · 1 Anahtar Farklı CPL'e Ait",
       cplKdmState: "warn",
-      cplKdmPillText: "⚠  3 / 4 KDM Bu Film (CPL) İle Eşleşti",
+      cplKdmPillText: "⚠  2 / 3 KDM Bu Film (CPL) İle Eşleşti",
       kdmPemState: "ok",
       kdmPemPillText: "✓  Salon 1 (IMS3000 · 332183-01) .PEM Doğrulandı"
     },
@@ -136,17 +135,7 @@ function buildPayloads() {
         mediablock: { manufacturer: "Sony", modelLabel: "XCT-M10", serialDisplay: "2400007", deviceDnQualifier: "sNy9X2mK4vR7qW1pZ8cT3bH6nF0=" }
       },
       {
-        fileName: "KDM_Salon03_Barco_Alchemy_884120.xml",
-        targetCplId: cplItem.cplId,
-        validityState: "active",
-        validityBadgeText: "GEÇERLİ",
-        windowCompactText: "01.12.2026 00:00  →  15.12.2026 23:59",
-        cplMatchState: "matched",
-        pemMatchState: "unmatched",
-        mediablock: { manufacturer: "Barco", modelLabel: "ICMP / Alchemy", serialDisplay: "884120", deviceDnQualifier: "bRc4L8pM2xV9kN1wQ6zT5yJ3dC7=" }
-      },
-      {
-        fileName: "KDM_Salon04_GDC_SR1000_YANLIS_CPL.xml",
+        fileName: "KDM_Salon03_GDC_SR1000_YANLIS_CPL.xml",
         targetCplId: "99999999-dead-beef-0000-111122223333",
         validityState: "expired",
         validityBadgeText: "UYUMSUZ",
@@ -308,7 +297,7 @@ function buildStudioHtml() {
       }
       .toast {
         z-index: 40 !important;
-        bottom: 138px !important;
+        bottom: 186px !important;
       }
 
       /* Lower-third cinema caption bar */
@@ -663,7 +652,7 @@ function buildStudioHtml() {
         window.__emitHost("simple_result", window.__P.simpleMultiKdm);
         T.kdmListCard = rectOf(".kdm-scroll-card");
         T.kdmRow1 = rectOf(".kdm-row-card:nth-child(1)");
-        T.kdmRow4 = rectOf(".kdm-row-card:nth-child(4)");
+        T.kdmRow4 = rectOf(".kdm-row-card:nth-child(3)");
 
         // 4. Deep tab + Speed Modal
         document.querySelector('[data-tab="deep"]').click();

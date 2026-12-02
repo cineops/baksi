@@ -41,7 +41,7 @@ SCENES = [
         "tailOut": 0.65,
         "clicks": [],
         "narration": (
-            "Merhaba. CINEOPS Baksı; sinema makinistleri ve teknik ekipler için geliştirilmiş, "
+            "Merhaba. Sineops Baksı; sinema makinistleri ve teknik ekipler için geliştirilmiş, "
             "tamamen çevrimdışı çalışan ücretsiz bir DCP, KDM ve sertifika doğrulama aracıdır."
         ),
     },
@@ -55,7 +55,7 @@ SCENES = [
         "tailOut": 0.70,
         "clicks": [1.75],
         "narration": (
-            "Basit İnceleme ekranına film CPL dosyasını, KDM anahtarını ve sunucunuzun PEM sertifikasını sürükleyin. "
+            "Basit İnceleme ekranına film CPL dosyasını, KDM anahtarını ve sunucunuzun pem sertifikasını sürükleyin. "
             "Baksı; anahtarın hem bu filme hem de doğru MediaBlock seri numarasına ait olduğunu saniyeler içinde doğrular."
         ),
     },
@@ -98,7 +98,7 @@ SCENES = [
         "clicks": [0.80],
         "narration": (
             "Doğrulamayı başlattığınızda tüm SMPTE şemaları, dijital imzalar, MXF başlıkları ve "
-            "PKL SHA-1 dosya bütünlüğü tek tek denetlenir. Acil durumlarda SHA-1 kutusunu kapatarak "
+            "PKL SHA bir dosya bütünlüğü tek tek denetlenir. Acil durumlarda SHA bir kutusunu kapatarak "
             "birkaç saniyede hızlı kontrol de yapabilirsiniz."
         ),
     },
@@ -127,7 +127,7 @@ SCENES = [
         "clicks": [1.35],
         "narration": (
             "Raporu aldıktan sonra Ekranı Temizle butonuyla tüm alanları tek tıkla sıfırlayıp "
-            "hemen bir sonraki filme geçebilirsiniz. CINEOPS Baksı, ücretsiz ve açık kaynak olarak hizmetinizde."
+            "hemen bir sonraki filme geçebilirsiniz. Sineops Baksı, ücretsiz ve açık kaynak olarak hizmetinizde."
         ),
     },
 ]
