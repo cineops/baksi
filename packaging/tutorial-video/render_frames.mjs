@@ -50,7 +50,7 @@ function buildPayloads() {
 
   const simpleEmpty = {
     totalSummaryText: "0 dosya",
-    bottomStatusText: "Dosya veya klasör sürükleyerek incelemeye başlayın",
+    bottomStatusText: "Dosya veya klasör seçerek incelemeye başlayın",
     files: [],
     cpls: [],
     kdms: [],
@@ -150,12 +150,12 @@ function buildPayloads() {
 
   const speed = {
     ok: true,
-    folderName: "ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV",
+    folderName: "D:\\ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV",
     totalPackageHuman: "164.2 GB",
     fileCount: 11,
     readSpeedMBps: "342.8",
     isSlowBottleneck: false,
-    connectionHint: "USB 3.2 Gen 1 / Yüksek Hızlı SSD — Sinema aktarımı için ideal hız",
+    connectionHint: "Harici_DCP_Disk (D:) · USB 3.2 Gen 1 / Yüksek Hızlı SSD — İdeal hız",
     estimatedFullText: "~8 dk 10 sn",
     estimatedRangeText: "7 – 9 dakika",
     fastModeRangeText: "2 – 4 saniye",
@@ -216,7 +216,7 @@ function buildPayloads() {
             <span class='a4-logo-pill'><img src='${logoDataUri}' alt='CINEOPS'/></span>
             <span class='a4-ver'>BAKSI v1.1</span>
           </div>
-          <div class='a4-meta'>${hdr}  ·  02.12.2026 14:30</div>
+          <div class='a4-meta'>${hdr}  ·  02.12.2026 15:45</div>
         </div>
         <div class='a4-hr'></div>
         <div class='a4-title-row'>
@@ -291,7 +291,6 @@ function buildStudioHtml() {
         box-shadow: 0 32px 90px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(255, 255, 255, 0.12) !important;
         z-index: 2 !important;
       }
-      /* Ensure modal backdrop sits neatly over app-shell */
       .modal-backdrop {
         z-index: 30 !important;
       }
@@ -300,7 +299,319 @@ function buildStudioHtml() {
         bottom: 186px !important;
       }
 
-      /* Lower-third cinema caption bar */
+      /* ---------------- WINDOWS 11 FILE / FOLDER EXPLORER DIALOG ---------------- */
+      #winPickerBackdrop {
+        position: fixed;
+        left: 90px;
+        top: 28px;
+        width: 1740px;
+        height: 924px;
+        border-radius: 12px;
+        background: rgba(15, 23, 42, 0.34);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 45;
+      }
+      #winPickerBackdrop.open {
+        display: flex;
+      }
+      .wp-window {
+        width: 900px;
+        height: 536px;
+        background: #ffffff;
+        border-radius: 10px;
+        border: 1px solid #cbd5e1;
+        box-shadow: 0 32px 84px rgba(15, 23, 42, 0.50);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        color: #0f172a;
+      }
+      .wp-titlebar {
+        height: 38px;
+        background: #f1f5f9;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 0 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 13px;
+        font-weight: 600;
+        color: #1e293b;
+      }
+      .wp-tb-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .wp-folder-ico {
+        display: inline-block;
+        width: 16px;
+        height: 13px;
+        border-radius: 3px;
+        background: #f59e0b;
+        position: relative;
+      }
+      .wp-tb-close {
+        font-size: 18px;
+        color: #64748b;
+        font-weight: 400;
+      }
+      .wp-addrbar {
+        height: 44px;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 0 12px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .wp-nav-arrows {
+        font-size: 14px;
+        color: #64748b;
+        letter-spacing: 6px;
+        padding: 0 4px;
+      }
+      .wp-breadcrumb {
+        flex: 1;
+        height: 30px;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        padding: 0 12px;
+        display: flex;
+        align-items: center;
+        font-size: 12.5px;
+        font-weight: 500;
+        color: #334155;
+      }
+      .wp-search {
+        width: 180px;
+        height: 30px;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        padding: 0 10px;
+        display: flex;
+        align-items: center;
+        font-size: 12px;
+        color: #94a3b8;
+      }
+      .wp-body {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 215px 1fr;
+        min-height: 0;
+      }
+      .wp-sidebar {
+        background: #f8fafc;
+        border-right: 1px solid #e2e8f0;
+        padding: 12px 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .wp-side-item {
+        padding: 7px 10px;
+        border-radius: 6px;
+        font-size: 12.5px;
+        font-weight: 500;
+        color: #334155;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .wp-side-item.active {
+        background: #dbeafe;
+        color: #1d4ed8;
+        font-weight: 700;
+      }
+      .wp-side-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        background: #94a3b8;
+      }
+      .wp-side-item.active .wp-side-dot {
+        background: #2563eb;
+      }
+      .wp-list-pane {
+        background: #ffffff;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .wp-cols-head {
+        height: 32px;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 0 16px;
+        display: grid;
+        grid-template-columns: 1fr 175px 95px;
+        align-items: center;
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #64748b;
+        background: #fcfdff;
+      }
+      .wp-rows {
+        padding: 8px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .wp-row {
+        height: 44px;
+        padding: 0 10px;
+        border-radius: 7px;
+        border: 1px solid transparent;
+        display: grid;
+        grid-template-columns: 1fr 175px 95px;
+        align-items: center;
+        font-size: 13px;
+        color: #0f172a;
+      }
+      .wp-row.selected {
+        background: #dbeafe;
+        border-color: #60a5fa;
+      }
+      .wp-row.muted-sub {
+        height: 34px;
+        background: #f8fafc;
+        color: #64748b;
+        font-size: 12px;
+      }
+      .wp-name-cell {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 600;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+      .wp-chk {
+        width: 18px;
+        height: 18px;
+        border-radius: 4px;
+        border: 1.5px solid #cbd5e1;
+        background: #ffffff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11px;
+        font-weight: 800;
+        color: transparent;
+        flex-shrink: 0;
+      }
+      .wp-row.selected .wp-chk {
+        background: #2563eb;
+        border-color: #2563eb;
+        color: #ffffff;
+      }
+      .wp-badge {
+        padding: 2px 7px;
+        border-radius: 4px;
+        font-size: 10.5px;
+        font-weight: 800;
+        flex-shrink: 0;
+      }
+      .wp-b-cpl { background: #fee2e2; color: #b91c1c; }
+      .wp-b-kdm { background: #dcfce7; color: #15803d; }
+      .wp-b-pem { background: #dbeafe; color: #1d4ed8; }
+      .wp-b-dir { background: #fef3c7; color: #b45309; }
+      .wp-type-cell {
+        font-size: 12px;
+        color: #475569;
+      }
+      .wp-size-cell {
+        font-size: 12px;
+        font-weight: 600;
+        color: #334155;
+        text-align: right;
+      }
+      .wp-footer {
+        height: 86px;
+        background: #f8fafc;
+        border-top: 1px solid #e2e8f0;
+        padding: 10px 16px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+      }
+      .wp-foot-top {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .wp-lbl {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #475569;
+        width: 76px;
+      }
+      .wp-input {
+        flex: 1;
+        height: 30px;
+        background: #ffffff;
+        border: 1px solid #94a3b8;
+        border-radius: 5px;
+        padding: 0 10px;
+        display: flex;
+        align-items: center;
+        font-size: 12.5px;
+        font-weight: 500;
+        color: #0f172a;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      .wp-filter {
+        width: 215px;
+        height: 30px;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        border-radius: 5px;
+        padding: 0 10px;
+        display: flex;
+        align-items: center;
+        font-size: 12px;
+        color: #475569;
+      }
+      .wp-foot-btns {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+      }
+      .wp-btn-primary {
+        min-width: 112px;
+        height: 32px;
+        padding: 0 18px;
+        border-radius: 6px;
+        background: #2563eb;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .wp-btn-cancel {
+        min-width: 88px;
+        height: 32px;
+        padding: 0 14px;
+        border-radius: 6px;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        color: #334155;
+        font-size: 13px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      /* ---------------- LOWER-THIRD CINEMA CAPTION BAR ---------------- */
       #tutCaptionBar {
         position: fixed;
         left: 50%;
@@ -367,46 +678,6 @@ function buildStudioHtml() {
         box-shadow: 0 0 0 4px rgba(255, 40, 0, 0.18), 0 8px 28px rgba(255, 40, 0, 0.25);
         z-index: 60;
         opacity: 0;
-      }
-
-      /* Floating file drag ghost card */
-      #tutDragGhost {
-        position: fixed;
-        pointer-events: none;
-        z-index: 75;
-        background: rgba(17, 19, 28, 0.95);
-        border: 1.5px solid rgba(255, 77, 42, 0.65);
-        border-radius: 12px;
-        padding: 12px 16px;
-        color: #ffffff;
-        box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        opacity: 0;
-        min-width: 280px;
-      }
-      .dg-head {
-        font-size: 12px;
-        font-weight: 800;
-        letter-spacing: 1px;
-        color: #ff6242;
-        text-transform: uppercase;
-      }
-      .dg-item {
-        font-size: 13px;
-        font-weight: 600;
-        color: #e6ebf5;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-      .dg-tag {
-        font-size: 10.5px;
-        font-weight: 800;
-        padding: 2px 6px;
-        border-radius: 4px;
-        background: rgba(255, 255, 255, 0.12);
       }
 
       /* Click ripple */
@@ -548,6 +819,55 @@ function buildStudioHtml() {
     </script>`;
 
   const studioOverlays = `
+    <!-- WINDOWS 11 NATIVE FILE / FOLDER PICKER SIMULATION -->
+    <div id="winPickerBackdrop">
+      <div class="wp-window" id="winPickerWindow">
+        <div class="wp-titlebar">
+          <div class="wp-tb-left">
+            <span class="wp-folder-ico"></span>
+            <span id="wpTitle">Dosya Aç — CINEOPS · BAKSI</span>
+          </div>
+          <span class="wp-tb-close">×</span>
+        </div>
+        <div class="wp-addrbar">
+          <span class="wp-nav-arrows">← ↑</span>
+          <div class="wp-breadcrumb" id="wpBreadcrumb">Bu Bilgisayar  ›  Masaüstü  ›  Seans_Kontrol</div>
+          <div class="wp-search">Ara...</div>
+        </div>
+        <div class="wp-body">
+          <div class="wp-sidebar">
+            <div class="wp-side-item" id="wpSideDesktop"><span class="wp-side-dot"></span>Masaüstü</div>
+            <div class="wp-side-item" id="wpSideDownloads"><span class="wp-side-dot"></span>İndirilenler</div>
+            <div class="wp-side-item" id="wpSideC"><span class="wp-side-dot"></span>Yerel Disk (C:)</div>
+            <div class="wp-side-item" id="wpSideD"><span class="wp-side-dot"></span>Harici_DCP_Disk (D:)</div>
+          </div>
+          <div class="wp-list-pane">
+            <div class="wp-cols-head">
+              <span>Ad</span>
+              <span>Tür</span>
+              <span style="text-align:right;">Boyut</span>
+            </div>
+            <div class="wp-rows" id="wpRowsContainer">
+              <div class="wp-row" id="wpRow1"></div>
+              <div class="wp-row" id="wpRow2"></div>
+              <div class="wp-row" id="wpRow3"></div>
+            </div>
+          </div>
+        </div>
+        <div class="wp-footer">
+          <div class="wp-foot-top">
+            <span class="wp-lbl" id="wpInputLbl">Dosya adı:</span>
+            <div class="wp-input" id="wpInputVal"></div>
+            <div class="wp-filter" id="wpFilterVal">Sinema Dosyaları (*.xml; *.pem)</div>
+          </div>
+          <div class="wp-foot-btns">
+            <div class="wp-btn-primary" id="wpConfirmBtn">Aç</div>
+            <div class="wp-btn-cancel">İptal</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div id="tutCaptionBar">
       <div id="tutStepPill"><span id="tutStepDot"></span><span id="tutStepNum">ADIM 01 / 07</span></div>
       <div class="tut-cap-texts">
@@ -557,14 +877,6 @@ function buildStudioHtml() {
     </div>
 
     <div id="tutSpotlight"></div>
-
-    <div id="tutDragGhost">
-      <div class="dg-head">3 Dosya Sürükleniyor</div>
-      <div class="dg-item"><span class="dg-tag">CPL</span> CPL_ANATOLIA_FTR-1_2K.xml</div>
-      <div class="dg-item"><span class="dg-tag">KDM</span> KDM_IMS3000_332183-01.xml</div>
-      <div class="dg-item"><span class="dg-tag">PEM</span> Dolby_IMS3000_332183-01.pem</div>
-    </div>
-
     <div id="tutRipple"></div>
 
     <div id="tutCursor">
@@ -628,6 +940,89 @@ function buildStudioHtml() {
         };
       }
 
+      window.__renderWinPicker = function(cfg) {
+        const bd = document.getElementById("winPickerBackdrop");
+        if (!cfg) {
+          bd.classList.remove("open");
+          return;
+        }
+        bd.classList.add("open");
+
+        document.getElementById("wpSideDesktop").classList.toggle("active", cfg.mode === "files_3way");
+        document.getElementById("wpSideDownloads").classList.toggle("active", cfg.mode === "folder_multikdm");
+        document.getElementById("wpSideC").classList.remove("active");
+        document.getElementById("wpSideD").classList.toggle("active", cfg.mode === "folder_dcp");
+
+        const rowsEl = document.getElementById("wpRowsContainer");
+        const sel = cfg.sel || 0;
+
+        if (cfg.mode === "files_3way") {
+          document.getElementById("wpTitle").textContent = "Dosya Aç — CPL, KDM ve .PEM Seçin";
+          document.getElementById("wpBreadcrumb").textContent = "Bu Bilgisayar  ›  Masaüstü  ›  Seans_Kontrol";
+          document.getElementById("wpInputLbl").textContent = "Dosya adı:";
+          document.getElementById("wpFilterVal").textContent = "Sinema Dosyaları (*.xml; *.pem)";
+          document.getElementById("wpConfirmBtn").textContent = "Aç";
+
+          const names = [];
+          if (sel >= 1) names.push('"CPL_ANATOLIA_FTR-1.xml"');
+          if (sel >= 2) names.push('"KDM_ANATOLIA_IMS3000.xml"');
+          if (sel >= 3) names.push('"Dolby_IMS3000_332183-01.pem"');
+          document.getElementById("wpInputVal").textContent = names.join(" ");
+
+          rowsEl.innerHTML = [
+            { id: "wpRow1", on: sel >= 1, bCls: "wp-b-cpl", bTxt: "CPL", name: "CPL_ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV.xml", type: "SMPTE CPL (.xml)", size: "48 KB" },
+            { id: "wpRow2", on: sel >= 2, bCls: "wp-b-kdm", bTxt: "KDM", name: "KDM_ANATOLIA_FTR-1_IMS3000_332183-01.xml", type: "SMPTE KDM Anahtarı (.xml)", size: "14 KB" },
+            { id: "wpRow3", on: sel >= 3, bCls: "wp-b-pem", bTxt: "PEM", name: "Dolby_IMS3000_332183-01_chain.pem", type: "X.509 Cihaz Sertifikası (.pem)", size: "6 KB" }
+          ].map(r => \`
+            <div class="wp-row \${r.on ? "selected" : ""}" id="\${r.id}">
+              <div class="wp-name-cell"><span class="wp-chk">✓</span><span class="wp-badge \${r.bCls}">\${r.bTxt}</span><span>\${r.name}</span></div>
+              <div class="wp-type-cell">\${r.type}</div>
+              <div class="wp-size-cell">\${r.size}</div>
+            </div>
+          \`).join("");
+        } else if (cfg.mode === "folder_multikdm") {
+          document.getElementById("wpTitle").textContent = "Klasör Seç — Çoklu KDM Klasörü";
+          document.getElementById("wpBreadcrumb").textContent = "Bu Bilgisayar  ›  İndirilenler  ›  Dagitim_Anahtarlari";
+          document.getElementById("wpInputLbl").textContent = "Klasör:";
+          document.getElementById("wpFilterVal").textContent = "Klasörler";
+          document.getElementById("wpConfirmBtn").textContent = "Klasör Seç";
+          document.getElementById("wpInputVal").textContent = sel >= 1 ? "KDM_ANATOLIA_Tum_Salonlar" : "";
+
+          rowsEl.innerHTML = \`
+            <div class="wp-row \${sel >= 1 ? "selected" : ""}" id="wpRow1">
+              <div class="wp-name-cell"><span class="wp-chk">✓</span><span class="wp-badge wp-b-dir">KLASÖR</span><span>KDM_ANATOLIA_Tum_Salonlar</span></div>
+              <div class="wp-type-cell">Dosya Klasörü (3 KDM)</div>
+              <div class="wp-size-cell">42 KB</div>
+            </div>
+            <div class="wp-row muted-sub" id="wpRow2">
+              <div class="wp-name-cell"><span>↳ İçerik: Salon 01 (Dolby IMS3000) · Salon 02 (Sony XCT-M10) · Salon 03 (GDC SR-1000)</span></div>
+              <div class="wp-type-cell">XML Anahtarları</div>
+              <div class="wp-size-cell">3 dosya</div>
+            </div>
+          \`;
+        } else if (cfg.mode === "folder_dcp") {
+          document.getElementById("wpTitle").textContent = "DCP Klasörü Seç — Harici Ortam / Disk";
+          document.getElementById("wpBreadcrumb").textContent = "Bu Bilgisayar  ›  Harici_DCP_Disk (D:)";
+          document.getElementById("wpInputLbl").textContent = "Klasör:";
+          document.getElementById("wpFilterVal").textContent = "DCP Paket Klasörü";
+          document.getElementById("wpConfirmBtn").textContent = "Klasör Seç";
+          document.getElementById("wpInputVal").textContent = sel >= 1 ? "D:\\\\ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV" : "";
+
+          rowsEl.innerHTML = \`
+            <div class="wp-row \${sel >= 1 ? "selected" : ""}" id="wpRow1">
+              <div class="wp-name-cell"><span class="wp-chk">✓</span><span class="wp-badge wp-b-dir">DCP</span><span>ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV</span></div>
+              <div class="wp-type-cell">SMPTE DCP Klasörü (11 varlık)</div>
+              <div class="wp-size-cell">164.2 GB</div>
+            </div>
+            <div class="wp-row" id="wpRow2">
+              <div class="wp-name-cell"><span class="wp-chk">✓</span><span class="wp-badge wp-b-dir">KLASÖR</span><span>FRAGMANLAR_2026_ARALIK</span></div>
+              <div class="wp-type-cell">Dosya Klasörü</div>
+              <div class="wp-size-cell">12.8 GB</div>
+            </div>
+          \`;
+        }
+      };
+
       window.__measureAllTargets = function() {
         const T = {};
         // 1. Clean simple tab
@@ -638,7 +1033,18 @@ function buildStudioHtml() {
         T.navDeep = rectOf('[data-tab="deep"]');
         T.navReport = rectOf('[data-tab="report"]');
         T.dropzone = rectOf("#simpleDropzone");
+        T.btnPickFiles = rectOf("#btnSimplePickFiles");
         T.btnPickFolder = rectOf("#btnSimplePickFolder");
+
+        // Measure Windows 11 Picker controls
+        window.__renderWinPicker({ mode: "files_3way", sel: 0 });
+        T.wpWindow = rectOf("#winPickerWindow");
+        T.wpRow1 = rectOf("#wpRow1");
+        T.wpRow2 = rectOf("#wpRow2");
+        T.wpRow3 = rectOf("#wpRow3");
+        T.wpSideD = rectOf("#wpSideD");
+        T.wpConfirmBtn = rectOf("#wpConfirmBtn");
+        window.__renderWinPicker(null);
 
         // 2. Simple 3-way result
         window.__emitHost("simple_result", window.__P.simple3Way);
@@ -650,12 +1056,14 @@ function buildStudioHtml() {
 
         // 3. Multi-KDM result
         window.__emitHost("simple_result", window.__P.simpleMultiKdm);
-        T.kdmListCard = rectOf(".kdm-scroll-card");
         T.kdmRow1 = rectOf(".kdm-row-card:nth-child(1)");
-        T.kdmRow4 = rectOf(".kdm-row-card:nth-child(3)");
+        T.kdmRow3 = rectOf(".kdm-row-card:nth-child(3)");
 
-        // 4. Deep tab + Speed Modal
+        // 4. Deep tab (empty -> selected -> speed modal)
         document.querySelector('[data-tab="deep"]').click();
+        window.__emitHost("deep_cleared", {});
+        T.btnPickDcp = rectOf("#btnDeepPickDcp");
+        T.dcpPathBox = rectOf(".path-box");
         T.btnSpeedTest = rectOf("#btnDeepSpeedTest");
         T.btnDeepStart = rectOf("#btnDeepStart");
         T.chkSha1 = rectOf("#tab-deep .chk-wrap");
@@ -700,12 +1108,6 @@ function buildStudioHtml() {
             window.__emitHost("simple_result", window.__P.simpleEmpty);
             break;
 
-          case "simple_dragover":
-            document.querySelector('[data-tab="simple"]').click();
-            window.__emitHost("simple_result", window.__P.simpleEmpty);
-            dz.classList.add("drag-over");
-            break;
-
           case "simple_3way":
             document.querySelector('[data-tab="simple"]').click();
             window.__emitHost("simple_result", window.__P.simple3Way);
@@ -716,12 +1118,17 @@ function buildStudioHtml() {
             window.__emitHost("simple_result", window.__P.simpleMultiKdm);
             break;
 
-          case "deep_ready":
+          case "deep_empty":
+            document.querySelector('[data-tab="deep"]').click();
+            window.__emitHost("deep_cleared", {});
+            break;
+
+          case "deep_selected":
             document.querySelector('[data-tab="deep"]').click();
             window.__emitHost("deep_cleared", {});
             window.__emitHost("deep_folder_selected", {
               field: "dcp",
-              path: "D:\\\\DCP_INGEST\\\\ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV"
+              path: "D:\\\\ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV"
             });
             window.__emitHost("deep_folder_selected", {
               field: "kdm",
@@ -733,7 +1140,7 @@ function buildStudioHtml() {
             document.querySelector('[data-tab="deep"]').click();
             window.__emitHost("deep_folder_selected", {
               field: "dcp",
-              path: "D:\\\\DCP_INGEST\\\\ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV"
+              path: "D:\\\\ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV"
             });
             modal.classList.remove("hidden");
             window.__emitHost("speed_test_result", window.__P.speed);
@@ -781,12 +1188,11 @@ function buildStudioHtml() {
 
       window.__applyFrame = function(f) {
         window.__setUiStage(f.stage, f.stageExtra);
+        window.__renderWinPicker(f.picker);
 
         // Intro & Outro slates
-        const introEl = document.getElementById("tutIntroSlate");
-        const outroEl = document.getElementById("tutOutroSlate");
-        introEl.style.opacity = String(f.introAlpha || 0);
-        outroEl.style.opacity = String(f.outroAlpha || 0);
+        document.getElementById("tutIntroSlate").style.opacity = String(f.introAlpha || 0);
+        document.getElementById("tutOutroSlate").style.opacity = String(f.outroAlpha || 0);
 
         // Caption bar
         const capBar = document.getElementById("tutCaptionBar");
@@ -800,16 +1206,6 @@ function buildStudioHtml() {
         cur.style.opacity = String(f.cursorAlpha ?? 1);
         cur.style.left = f.cx + "px";
         cur.style.top = f.cy + "px";
-
-        // Drag ghost
-        const dg = document.getElementById("tutDragGhost");
-        if (f.dragAlpha && f.dragAlpha > 0.01) {
-          dg.style.opacity = String(f.dragAlpha);
-          dg.style.left = (f.cx + 22) + "px";
-          dg.style.top = (f.cy + 14) + "px";
-        } else {
-          dg.style.opacity = "0";
-        }
 
         // Click ripple
         const rip = document.getElementById("tutRipple");
@@ -867,9 +1263,6 @@ function round2(v) {
   return Math.round(v * 100) / 100;
 }
 
-/**
- * Evaluates piecewise cursor waypoints: [{ t, x, y }, ...]
- */
 function evalPath(waypoints, t) {
   if (t <= waypoints[0].t) return { x: waypoints[0].x, y: waypoints[0].y };
   for (let i = 0; i < waypoints.length - 1; i++) {
@@ -889,7 +1282,7 @@ function evalPath(waypoints, t) {
 }
 
 function evalRipple(clicksWithCoords, t) {
-  const dur = 0.46;
+  const dur = 0.44;
   for (const c of clicksWithCoords) {
     if (t >= c.t && t <= c.t + dur) {
       return { x: c.x, y: c.y, p: round2((t - c.t) / dur) };
@@ -900,7 +1293,7 @@ function evalRipple(clicksWithCoords, t) {
 
 function evalSpot(rect, t, tStart, tEnd) {
   if (!rect || t < tStart || t > tEnd) return null;
-  const fade = 0.28;
+  const fade = 0.25;
   let alpha = 1;
   if (t < tStart + fade) alpha = (t - tStart) / fade;
   else if (t > tEnd - fade) alpha = (tEnd - t) / fade;
@@ -920,17 +1313,17 @@ function buildSceneState(sc, lt, T) {
     introAlpha: 0,
     outroAlpha: 0,
     cursorAlpha: 1,
-    dragAlpha: 0,
     stage: "simple_empty",
     stageExtra: null,
+    picker: null,
     cx: 960,
     cy: 500,
     ripple: null,
     spot: null
   };
 
+  // ---------------- SCENE 1: INTRO ----------------
   if (sc.id === "intro") {
-    // 0.00 -> 1.85s: Branded Cinema Intro Slate crossfading into clean BAKSI UI
     if (lt < 1.35) base.introAlpha = 1;
     else if (lt < 2.05) base.introAlpha = round2(1 - easeInOutCubic((lt - 1.35) / 0.70));
     else base.introAlpha = 0;
@@ -945,7 +1338,7 @@ function buildSceneState(sc, lt, T) {
       { t: 5.70, x: T.navSimple.cx, y: T.navSimple.cy },
       { t: 6.70, x: T.navDeep.cx, y: T.navDeep.cy },
       { t: 7.70, x: T.navReport.cx, y: T.navReport.cy },
-      { t: 8.80, x: T.dropzone.cx, y: T.dropzone.cy }
+      { t: 8.90, x: T.btnPickFiles.cx + 40, y: T.btnPickFiles.cy + 20 }
     ];
     const p = evalPath(wp, lt);
     base.cx = p.x;
@@ -954,16 +1347,24 @@ function buildSceneState(sc, lt, T) {
     return base;
   }
 
+  // ---------------- SCENE 2: SIMPLE PICK FILES DIALOG (CPL + KDM + PEM) ----------------
   if (sc.id === "simple_3way") {
-    // Drag 3 files into #simpleDropzone and drop at lt = 1.75s
+    // 0.0 -> 0.95s: Move to "Dosya seç" and click at 0.95s
+    // 0.95 -> 4.35s: Windows 11 File Open Dialog: select Row1 (1.70s), Row2 (2.40s), Row3 (3.10s), click "Aç" (4.30s)
+    // 4.35 -> end: 3-way compatibility result shown & highlighted!
     const wp = [
-      { t: 0.00, x: 240, y: 310 },
-      { t: 0.30, x: 240, y: 310 },
-      { t: 1.55, x: T.dropzone.cx, y: T.dropzone.cy },
-      { t: 2.30, x: T.dropzone.cx, y: T.dropzone.cy },
-      { t: 3.60, x: T.cplPill.cx, y: T.cplPill.cy + 10 },
-      { t: 5.30, x: T.pemPill.cx, y: T.pemPill.cy + 10 },
-      { t: 7.10, x: T.pemCard.cx, y: T.pemCard.cy },
+      { t: 0.00, x: T.btnPickFiles.cx + 40, y: T.btnPickFiles.cy + 20 },
+      { t: 0.85, x: T.btnPickFiles.cx, y: T.btnPickFiles.cy },
+      { t: 1.05, x: T.btnPickFiles.cx, y: T.btnPickFiles.cy },
+      { t: 1.65, x: T.wpRow1.cx - 80, y: T.wpRow1.cy },
+      { t: 2.35, x: T.wpRow2.cx - 80, y: T.wpRow2.cy },
+      { t: 3.05, x: T.wpRow3.cx - 80, y: T.wpRow3.cy },
+      { t: 3.35, x: T.wpRow3.cx - 80, y: T.wpRow3.cy },
+      { t: 4.20, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 4.45, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 5.70, x: T.cplPill.cx, y: T.cplPill.cy + 10 },
+      { t: 7.80, x: T.pemPill.cx, y: T.pemPill.cy + 10 },
+      { t: 9.60, x: T.pemCard.cx, y: T.pemCard.cy },
       { t: dur, x: T.pemCard.cx, y: T.pemCard.cy }
     ];
     const p = evalPath(wp, lt);
@@ -972,74 +1373,136 @@ function buildSceneState(sc, lt, T) {
 
     if (lt < 0.95) {
       base.stage = "simple_empty";
-      base.dragAlpha = round2(clamp01((lt - 0.15) / 0.30));
-    } else if (lt < 1.75) {
-      base.stage = "simple_dragover";
-      base.dragAlpha = 1;
+    } else if (lt < 4.35) {
+      base.stage = "simple_empty";
+      let sel = 0;
+      if (lt >= 1.70) sel = 1;
+      if (lt >= 2.40) sel = 2;
+      if (lt >= 3.10) sel = 3;
+      base.picker = { mode: "files_3way", sel };
     } else {
       base.stage = "simple_3way";
-      base.dragAlpha = 0;
     }
 
-    base.ripple = evalRipple([{ t: 1.75, x: T.dropzone.cx, y: T.dropzone.cy }], lt);
+    base.ripple = evalRipple([
+      { t: 0.95, x: T.btnPickFiles.cx, y: T.btnPickFiles.cy },
+      { t: 1.70, x: T.wpRow1.cx - 80, y: T.wpRow1.cy },
+      { t: 2.40, x: T.wpRow2.cx - 80, y: T.wpRow2.cy },
+      { t: 3.10, x: T.wpRow3.cx - 80, y: T.wpRow3.cy },
+      { t: 4.30, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy }
+    ], lt);
+
     base.spot =
-      evalSpot(T.compatBanner, lt, 2.25, 5.65) ||
-      evalSpot(T.pemCard, lt, 6.80, dur - 0.35);
+      evalSpot(T.btnPickFiles, lt, 0.25, 0.92) ||
+      evalSpot(T.compatBanner, lt, 4.65, 8.30) ||
+      evalSpot(T.pemCard, lt, 9.20, dur - 0.35);
     return base;
   }
 
+  // ---------------- SCENE 3: MULTI-KDM FOLDER PICKER DIALOG ----------------
   if (sc.id === "multi_kdm") {
-    // Click "veya klasörden ekleyin" at lt = 1.35s -> show 4-KDM multiplex list
+    // 0.0 -> 1.00s: Click "veya klasörden ekleyin" (#btnSimplePickFolder)
+    // 1.00 -> 3.45s: Windows 11 Select Folder Dialog: click folder row (1.95s), click "Klasör Seç" (3.40s)
+    // 3.45 -> end: Multi-KDM list shown & valid/mismatch rows spotlighted
     const wp = [
       { t: 0.00, x: T.pemCard.cx, y: T.pemCard.cy },
-      { t: 1.20, x: T.btnPickFolder.cx, y: T.btnPickFolder.cy },
-      { t: 1.70, x: T.btnPickFolder.cx, y: T.btnPickFolder.cy },
-      { t: 2.95, x: T.kdmRow1.cx, y: T.kdmRow1.cy },
-      { t: 4.60, x: T.kdmRow1.cx, y: T.kdmRow1.cy },
-      { t: 5.75, x: T.kdmRow4.cx, y: T.kdmRow4.cy },
-      { t: dur, x: T.kdmRow4.cx, y: T.kdmRow4.cy }
-    ];
-    const p = evalPath(wp, lt);
-    base.cx = p.x;
-    base.cy = p.y;
-    base.stage = lt < 1.35 ? "simple_3way" : "simple_multikdm";
-    base.ripple = evalRipple([{ t: 1.35, x: T.btnPickFolder.cx, y: T.btnPickFolder.cy }], lt);
-    base.spot =
-      evalSpot(T.kdmRow1, lt, 2.80, 4.75) ||
-      evalSpot(T.kdmRow4, lt, 5.60, dur - 0.35);
-    return base;
-  }
-
-  if (sc.id === "speed_test") {
-    // Click "Ayrıntılı İnceleme" at 0.95s, then "Hız testi" at 2.35s
-    const wp = [
-      { t: 0.00, x: T.kdmRow4.cx, y: T.kdmRow4.cy },
-      { t: 0.88, x: T.navDeep.cx, y: T.navDeep.cy },
-      { t: 1.15, x: T.navDeep.cx, y: T.navDeep.cy },
-      { t: 2.25, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy },
-      { t: 2.60, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy },
-      { t: 3.85, x: T.speedDialog.cx, y: T.speedDialog.cy - 20 },
-      { t: 6.40, x: T.speedDialog.cx, y: T.speedDialog.cy - 20 },
-      { t: 7.60, x: T.btnStartFromModal.cx, y: T.btnStartFromModal.cy }
+      { t: 0.92, x: T.btnPickFolder.cx, y: T.btnPickFolder.cy },
+      { t: 1.15, x: T.btnPickFolder.cx, y: T.btnPickFolder.cy },
+      { t: 1.90, x: T.wpRow1.cx - 60, y: T.wpRow1.cy },
+      { t: 2.35, x: T.wpRow1.cx - 60, y: T.wpRow1.cy },
+      { t: 3.32, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 3.55, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 4.75, x: T.kdmRow1.cx, y: T.kdmRow1.cy },
+      { t: 6.45, x: T.kdmRow1.cx, y: T.kdmRow1.cy },
+      { t: 7.60, x: T.kdmRow3.cx, y: T.kdmRow3.cy },
+      { t: dur, x: T.kdmRow3.cx, y: T.kdmRow3.cy }
     ];
     const p = evalPath(wp, lt);
     base.cx = p.x;
     base.cy = p.y;
 
-    if (lt < 0.95) base.stage = "simple_multikdm";
-    else if (lt < 2.35) base.stage = "deep_ready";
-    else base.stage = "deep_speed_modal";
+    if (lt < 1.00) {
+      base.stage = "simple_3way";
+    } else if (lt < 3.45) {
+      base.stage = "simple_3way";
+      base.picker = { mode: "folder_multikdm", sel: lt >= 1.95 ? 1 : 0 };
+    } else {
+      base.stage = "simple_multikdm";
+    }
 
     base.ripple = evalRipple([
-      { t: 0.95, x: T.navDeep.cx, y: T.navDeep.cy },
-      { t: 2.35, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy }
+      { t: 1.00, x: T.btnPickFolder.cx, y: T.btnPickFolder.cy },
+      { t: 1.95, x: T.wpRow1.cx - 60, y: T.wpRow1.cy },
+      { t: 3.40, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy }
     ], lt);
-    base.spot = evalSpot(T.speedDialog, lt, 2.75, dur - 0.30);
+
+    base.spot =
+      evalSpot(T.btnPickFolder, lt, 0.30, 0.96) ||
+      evalSpot(T.kdmRow1, lt, 4.55, 6.60) ||
+      evalSpot(T.kdmRow3, lt, 7.40, dur - 0.35);
     return base;
   }
 
+  // ---------------- SCENE 4: SELECT DCP FOLDER FIRST -> THEN STORAGE SPEED TEST ----------------
+  if (sc.id === "speed_test") {
+    // 0.0 -> 0.85s: Click "Ayrıntılı İnceleme" -> opens EMPTY deep screen!
+    // 0.85 -> 2.05s: Move to "DCP Klasörü Seç" (#btnDeepPickDcp) and click at 2.05s
+    // 2.05 -> 4.65s: Windows 11 Folder Picker on Harici_DCP_Disk (D:): select ANATOLIA DCP folder (3.10s), click "Klasör Seç" (4.60s)
+    // 4.65 -> 6.80s: Selected path "D:\ANATOLIA_FTR-1..." appears in DCP KLASÖRÜ box (spotlighted!) -> move to "Hız testi" and click at 6.80s!
+    // 6.80 -> end: Speed Test Modal opens showing 342.8 MB/s & ~8 dk 10 sn for D:\ drive!
+    const wp = [
+      { t: 0.00, x: T.kdmRow3.cx, y: T.kdmRow3.cy },
+      { t: 0.80, x: T.navDeep.cx, y: T.navDeep.cy },
+      { t: 1.05, x: T.navDeep.cx, y: T.navDeep.cy },
+      { t: 1.95, x: T.btnPickDcp.cx, y: T.btnPickDcp.cy },
+      { t: 2.20, x: T.btnPickDcp.cx, y: T.btnPickDcp.cy },
+      { t: 3.05, x: T.wpRow1.cx - 40, y: T.wpRow1.cy },
+      { t: 3.55, x: T.wpRow1.cx - 40, y: T.wpRow1.cy },
+      { t: 4.52, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 4.75, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 5.55, x: T.dcpPathBox.cx, y: T.dcpPathBox.cy },
+      { t: 6.10, x: T.dcpPathBox.cx, y: T.dcpPathBox.cy },
+      { t: 6.72, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy },
+      { t: 7.05, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy },
+      { t: 8.30, x: T.speedDialog.cx, y: T.speedDialog.cy - 20 },
+      { t: dur - 1.30, x: T.speedDialog.cx, y: T.speedDialog.cy - 20 },
+      { t: dur - 0.30, x: T.btnStartFromModal.cx, y: T.btnStartFromModal.cy }
+    ];
+    const p = evalPath(wp, lt);
+    base.cx = p.x;
+    base.cy = p.y;
+
+    if (lt < 0.85) {
+      base.stage = "simple_multikdm";
+    } else if (lt < 2.05) {
+      base.stage = "deep_empty";
+    } else if (lt < 4.65) {
+      base.stage = "deep_empty";
+      base.picker = { mode: "folder_dcp", sel: lt >= 3.10 ? 1 : 0 };
+    } else if (lt < 6.80) {
+      base.stage = "deep_selected";
+    } else {
+      base.stage = "deep_speed_modal";
+    }
+
+    base.ripple = evalRipple([
+      { t: 0.85, x: T.navDeep.cx, y: T.navDeep.cy },
+      { t: 2.05, x: T.btnPickDcp.cx, y: T.btnPickDcp.cy },
+      { t: 3.10, x: T.wpRow1.cx - 40, y: T.wpRow1.cy },
+      { t: 4.60, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 6.80, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy }
+    ], lt);
+
+    base.spot =
+      evalSpot(T.btnPickDcp, lt, 1.25, 2.02) ||
+      evalSpot(T.dcpPathBox, lt, 4.80, 6.20) ||
+      evalSpot(T.btnSpeedTest, lt, 6.25, 6.78) ||
+      evalSpot(T.speedDialog, lt, 7.15, dur - 0.30);
+    return base;
+  }
+
+  // ---------------- SCENE 5: DEEP VALIDATION & PKL SHA-1 ----------------
   if (sc.id === "deep_sha1") {
-    // Click "Doğrulamayı başlat" inside speed modal at lt = 0.80s -> sweep 0..100% -> highlight SHA-1 checkbox
     const wp = [
       { t: 0.00, x: T.btnStartFromModal.cx, y: T.btnStartFromModal.cy },
       { t: 0.95, x: T.btnStartFromModal.cx, y: T.btnStartFromModal.cy },
@@ -1075,8 +1538,8 @@ function buildSceneState(sc, lt, T) {
     return base;
   }
 
+  // ---------------- SCENE 6: LIVE A4 REPORT & 4 LANGUAGES ----------------
   if (sc.id === "live_report") {
-    // Click Rapor (1.05s) -> Lang EN (4.10s) -> Lang TR (5.60s) -> Export PDF (7.60s)
     const wp = [
       { t: 0.00, x: T.chkSha1.cx, y: T.chkSha1.cy },
       { t: 0.98, x: T.navReport.cx, y: T.navReport.cy },
@@ -1117,7 +1580,7 @@ function buildSceneState(sc, lt, T) {
     return base;
   }
 
-  // Scene 7: reset_outro — click "Ekranı temizle" at 1.35s, then fade to Outro Slate
+  // ---------------- SCENE 7: CLEAR SCREEN & OUTRO ----------------
   const outroStart = Math.max(4.30, dur - 3.20);
   const wp = [
     { t: 0.00, x: T.btnReportExport.cx, y: T.btnReportExport.cy },
@@ -1280,7 +1743,6 @@ async function main() {
     }
     await new Promise(r => setTimeout(r, 250));
 
-    // Measure exact pixel coordinates of every target element across tabs
     const meas = await cdp.send("Runtime.evaluate", {
       expression: "window.__measureAllTargets()",
       returnByValue: true
@@ -1288,8 +1750,8 @@ async function main() {
     const T = meas.result.value;
     console.log("[UI] Measured target coordinates:", Object.keys(T).length, "controls");
 
-    // Save high-resolution 1920x1080 video poster PNG (Scene 2 hero state)
-    const posterState = buildSceneState(timeline.scenes[1], 3.80, T);
+    // Save high-resolution 1920x1080 video poster PNG (Scene 2 post-selection 3-way match state)
+    const posterState = buildSceneState(timeline.scenes[1], 6.00, T);
     await cdp.send("Runtime.evaluate", {
       expression: `window.__applyFrame(${JSON.stringify(posterState)})`,
       returnByValue: true
@@ -1302,7 +1764,7 @@ async function main() {
     fs.writeFileSync(posterPath, Buffer.from(posterShot.data, "base64"));
     console.log(`[POSTER] Wrote ${posterPath}`);
 
-    // Render all frames at 24 fps with lossless hardlink deduplication on identical hold frames
+    // Render all frames at 24 fps
     const totalFrames = timeline.totalFrames;
     const fps = timeline.fps;
     let prevKey = "";
