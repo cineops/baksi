@@ -7,6 +7,10 @@ on:
       - ".github/workflows/tutorial-video.yml"
   workflow_dispatch:
 
+concurrency:
+  group: tutorial-video-render
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -14,6 +18,7 @@ jobs:
   render-video:
     name: Render 1080p 24fps MP4 Walkthrough (TR Voiceover)
     runs-on: ubuntu-latest
+    timeout-minutes: 8
 
     steps:
       - name: Checkout repository
@@ -24,13 +29,10 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Install Fonts, FFmpeg & Turkish Neural TTS
+      - name: Setup Turkish Neural TTS Python Venv
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-inter fonts-noto-core fonts-noto-ui-core zip
-          fc-cache -f
           python3 -m venv /tmp/tts-venv
-          /tmp/tts-venv/bin/pip install --quiet --upgrade pip edge-tts gTTS
+          /tmp/tts-venv/bin/pip install --quiet --timeout 20 edge-tts gTTS
 
       - name: Generate Turkish Voiceover & Master Audio Timeline
         run: /tmp/tts-venv/bin/python packaging/tutorial-video/generate_voiceover.py
