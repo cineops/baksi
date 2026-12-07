@@ -1,61 +1,230 @@
-# CINEOPS · BAKSI v1.1 — Açık Kaynak DCP, KDM ve Sertifika Analiz Aracı
+<div align="center">
+
+<img src="cineops-app-icon-256.svg" width="84" height="84" alt="CINEOPS BAKSI Icon" />
+
+# CINEOPS · BAKSI
+
+**Free, 100% Offline, Open-Source DCP, KDM & MediaBlock `.PEM` Analyzer for Digital Cinema**
 
 [![Get it from Microsoft Store](https://get.microsoft.com/images/en-us%20dark.svg)](https://apps.microsoft.com/detail/9NS2619HRM2T)
 
-> **English / Deutsch / Español:** **CINEOPS BAKSI** (`v1.1.0`) is a free, 100% offline, open-source Windows desktop tool (`MIT License`, officially available on [**Microsoft Store**](https://apps.microsoft.com/detail/9NS2619HRM2T)) with native **4-language support (`Türkçe`, `English`, `Deutsch`, `Español`)** for cinema projectionists, post-production labs, and distributors to inspect and cross-validate Digital Cinema Packages (**DCP**), Composition Playlists (**CPL**), Key Delivery Messages (**KDM**), and X.509 DCI MediaBlock certificates (**`.pem`**), including full SMPTE/Interop structure, MXF KLV header, and PKL SHA-1 integrity verification.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Platform: Windows 10 / 11 x64](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D4.svg)](https://apps.microsoft.com/detail/9NS2619HRM2T)
+[![Languages: EN · TR · DE · ES](https://img.shields.io/badge/Languages-EN%20%C2%B7%20TR%20%C2%B7%20DE%20%C2%B7%20ES-FF2800.svg)](#localized-documentation--screenshots)
+[![Privacy: 100% Offline](https://img.shields.io/badge/Booth%20Safe-100%25%20Offline-16a34a.svg)](PRIVACY.md)
 
-**BAKSI**, sinema makinistleri, teknik operasyon ekipleri, post-prodüksiyon stüdyoları ve dağıtımcılar için **CINEOPS** ([www.cineops.com.tr](https://www.cineops.com.tr)) tarafından geliştirilmiş **%100 açık kaynaklı, çevrimdışı (offline)** bir Dijital Sinema Paketi (DCP), KDM ve DCI Cihaz Sertifikası (`.pem`) analiz ve doğrulama uygulamasıdır.
+[**Download**](#download) · [**Video Walkthrough**](#video-walkthrough) · [**Screenshots**](#screenshots) · [**Key Features**](#key-features) · [**🇹🇷 Türkçe**](#localized-documentation--screenshots) · [**🇩🇪 Deutsch**](#localized-documentation--screenshots) · [**🇪🇸 Español**](#localized-documentation--screenshots) · [**cineops.com.tr**](https://www.cineops.com.tr/baksi/?lang=en)
 
----
-
-## Download (İndir)
-
-Windows 10 ve Windows 11 (x64) için tek tıkla resmi **Microsoft Store** üzerinden kurabilir veya çevrimdışı kabin bilgisayarları için [GitHub Releases](https://github.com/cineops/baksi/releases) paketlerini indirebilirsiniz:
-
-- 🟢 **[Microsoft Store — CineOPS BAKSI (Önerilen Resmi Kurulum)](https://apps.microsoft.com/detail/9NS2619HRM2T)** *(SmartScreen uyarısız tek tıkla kurulum ve otomatik güncelleme)*
-- **[CINEOPS BAKSI v1.1.0 — Portable Windows x64 (.zip)](https://github.com/cineops/baksi/releases/latest)** *(USB bellek ve çevrimdışı kabinler için — ek `.NET` kurulumu gerektirmez)*
-- **[CINEOPS BAKSI v1.1.0 — Standard Windows x64 (.zip)](https://github.com/cineops/baksi/releases/latest)** *(`.NET 8 Desktop Runtime` kullanan hafif paket)*
-- **[CINEOPS BAKSI v1.1.0 — Microsoft Store Package (.msix)](https://github.com/cineops/baksi/releases/latest)** *(Doğrudan MSIX kurulum paketi)*
-- 🎬 **[4 Dilli Sesli Kullanım Rehberi (TR / EN / DE / ES)](https://www.cineops.com.tr/baksi/)** *(1080p adım adım video ve görsel kılavuz)*
+</div>
 
 ---
 
-## v1.1.0 Yenilikleri
-
-- **4 Dil Desteği (`TR · EN · DE · ES`):** Tüm arayüz, teknik doğrulama bulguları, ortam hız testi uyarıları ve canlı **A4 PDF / TXT** raporları tek tıkla **Türkçe**, **English**, **Deutsch** ve **Español** dillerinde anında görüntülenir ve dışa aktarılır.
-- **Tek Tıkla Ekranı Temizle (`Tam Sıfırlama`):** Hem inceleme ekranlarından hem Rapor alt barından hem de PDF/TXT kaydı sonrasındaki bildirim çubuğundan tüm inceleme oturumunu (*Basit İnceleme*, *Ayrıntılı İnceleme OV/KDM/Denetçi* ve *Rapor*) tek tıkla sıfırlayarak yeni pakete hazırlar.
-- **Resmi Microsoft Store Yayını (`MSIX`):** 4 dilli `PRI` kaynak indeksli Windows 10/11 `MSIX` paketi Microsoft Store sertifikasyonundan geçerek resmi mağazada yayına alındı ([`apps.microsoft.com/detail/9NS2619HRM2T`](https://apps.microsoft.com/detail/9NS2619HRM2T)).
+**CINEOPS · BAKSI** (`v1.1.0`) is a zero-telemetry, **100% offline** Windows desktop utility engineered by [**CINEOPS**](https://www.cineops.com.tr) for cinema projectionists, field engineers, post-production laboratories, and theatrical distributors. Built natively in pure C# (`.NET 8 + WebView2`) with instant **4-language switching (`English`, `Türkçe`, `Deutsch`, `Español`)**, it cross-validates Digital Cinema Packages (**DCP**), Composition Playlists (**CPL**), Key Delivery Messages (**KDM**), and X.509 DCI MediaBlock server certificates (**`.pem / .cer / .crt`**) in seconds before showtime.
 
 ---
 
-## Temel Özellikler
+## Download
 
-### 1. Basit İnceleme (Saniyeler İçinde CPL · KDM · PEM Analizi ve 3’lü Uyumluluk)
-- **CPL Analizi:** `SMPTE` / `Interop` standardı, kare hızı (`24 / 25 / 48 fps`), çözünürlük ve görüntü oranı (`2K / 4K`, `Flat / Scope / Full`), ses kanal yapısı (`5.1 / 7.1 / Atmos`), süre, makara (`Reel`) sayısı, şifreleme durumu (`Şifreli / Şifresiz`) ve `CPL UUID`.
-- **KDM Analizi (Çoklu KDM Destekli):** Hedef CPL UUID, başlangıç–bitiş geçerlilik penceresi, üreticiye özel MediaBlock marka/model/seri numarası ayrıştırma (*Dolby/Doremi `-01` alt birim koruması, Sony, Barco, GDC, Christie, Qube, NEC*) ve hedef `dnQualifier`.
-- **`.PEM / .CER / .CRT` Sertifika Analizi:** X.509 ASN.1 DER sertifika zincirinden yaprak MediaBlock sertifikasını bularak **Marka, Model, MediaBlock Seri No, Cihaz `dnQualifier` (OID `2.5.4.46`) ve Üretici CA `dnQualifier`** değerlerini okur.
-- **3’lü Uyumluluk Kontrolü (`CPL ↔ KDM ↔ PEM`):** Üç dosya aynı anda sürüklendiğinde KDM’in hem ilgili **CPL** anahtarlarını açıp açmadığını hem de ilgili **`.PEM` sertifikasındaki MediaBlock** cihazına ait olup olmadığını anında doğrular.
+Install with one click via the official **Microsoft Store** on Windows 10 & Windows 11, or grab standalone archives from [**GitHub Releases**](https://github.com/cineops/baksi/releases/latest) for air-gapped projection booth PCs:
 
-### 2. Ayrıntılı İnceleme (Tam DCP Paket Doğrulama ve Ortam Hız Testi)
-- **Tam Paket Denetimi:** `ASSETMAP`, `VOLINDEX`, `PKL` ve `CPL` yapısal kontrolleri, `SMPTE ST 430-2` dijital XML-DSig imza doğrulaması, `SMPTE ST 377-1` MXF ikili KLV başlık denetimi, `ISDCF` isimlendirme kuralları ve `OV / VF` paket bağlantıları.
-- **PKL SHA-1 Bütünlük Taraması:** Yüzlerce GB büyüklüğündeki görüntü ve ses `.mxf` dosyalarının `SHA-1` özetlerini gerçek zamanlı `MB/sn` hız göstergesiyle doğrular; acil durumlarda tek tıkla kapatılarak birkaç saniyede hızlı yapısal kontrol yapılabilir.
-- **Ortam Hız Testi Modalı:** Doğrulamaya başlamadan önce paketin bulunduğu diskin (USB 2.0 / USB 3.0 / CRU / SSD / NAS) gerçek okuma + SHA-1 hızını ölçerek ortalama test süresini hesaplar ve USB 2.0 darboğazlarını uyarır.
-
-### 3. Canlı A4 Raporlama (`PDF` & `TXT`) ve Ekranı Temizle
-- `Film Adı — MediaBlock_No Teknik Kontrol` biçiminde otomatik başlıklandırma, **Türkçe / English / Deutsch / Español** rapor dili seçeneği, tek tıkla panoya metin özeti kopyalama, vektörel **A4 PDF** veya **TXT** dışa aktarma ve rapor sonrası tek tıkla **Ekranı Temizle** akışı.
+| Edition | Best For | Link |
+| :--- | :--- | :--- |
+| 🟢 **Microsoft Store (Recommended)** | Official 1-click install on Windows 10/11 — zero SmartScreen prompts & automatic updates | [**Get it on Microsoft Store →**](https://apps.microsoft.com/detail/9NS2619HRM2T) |
+| 📦 **Portable Windows x64 (`.zip`)** | USB flash drives & isolated booth PCs — self-contained, no `.NET` installation required | [**Download Portable `.zip` →**](https://github.com/cineops/baksi/releases/latest) |
+| ⚡ **Standard Windows x64 (`.zip`)** | Lightweight package using the system `.NET 8 Desktop Runtime` | [**Download Standard `.zip` →**](https://github.com/cineops/baksi/releases/latest) |
+| 🪟 **Direct `.MSIX` Package** | Offline enterprise / sideload deployment of the signed Store package layout | [**Download `.msix` →**](https://github.com/cineops/baksi/releases/latest) |
 
 ---
 
-## %100 Çevrimdışı Gizlilik ve Temiz Mimari
+## Video Walkthrough
 
-- **Tamamen Çevrimdışı:** İncelenen DCP paketleri, KDM anahtarları ve `.pem` sertifikaları hiçbir uzak sunucuya gönderilmez. Yalnızca kullanıcı *Yardım / Hakkında* ekranındaki **"Güncellemeleri kontrol et"** butonuna kendi isteğiyle tıkladığında GitHub Releases sürüm etiketi sorgulanır.
-- **Sıfır Gömülü Üçüncü Parti `.exe`:** Tüm XML, ASN.1 X.509, XML-DSig, MXF KLV ve SHA-1 motorları saf C# (`.NET 8`) ile yazılmıştır; çalışma zamanında dışarıya imzasız ikili dosya çıkarmaz.
+<!-- Optional: To embed an inline GitHub native video player as well, drag baksi-kullanim-rehberi.mp4 onto the line below in GitHub's Web Editor -->
+
+<div align="center">
+  <a href="https://www.cineops.com.tr/baksi/?lang=en" target="_blank" rel="noopener">
+    <img src="docs/screenshots/video-walkthrough-poster.png" alt="Watch CINEOPS BAKSI 1080p Interactive Video Walkthrough" width="100%" />
+  </a>
+  <p>
+    <strong>▶ <a href="https://www.cineops.com.tr/baksi/?lang=en">Watch the 1080p Studio Walkthrough &amp; Interactive Chapter Guide (01:44)</a></strong><br/>
+    <sub>Available with localized step-by-step guides in <a href="https://www.cineops.com.tr/baksi/?lang=en">English</a> · <a href="https://www.cineops.com.tr/baksi/?lang=de">Deutsch</a> · <a href="https://www.cineops.com.tr/baksi/?lang=es">Español</a> · <a href="https://www.cineops.com.tr/baksi/?lang=tr">Türkçe</a></sub>
+  </p>
+</div>
 
 ---
 
-## Kaynak Koddan Derleme (Windows 10 / 11 x64)
+## Screenshots
 
-Bilgisayarınızda [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) kurulu olmalıdır:
+<table>
+  <tr>
+    <td width="50%">
+      <a href="docs/screenshots/en/01-Simple-Check-3Way-Compatibility.png">
+        <img src="docs/screenshots/en/01-Simple-Check-3Way-Compatibility.png" alt="Quick Check — 3-Way CPL, KDM & .PEM Match" />
+      </a>
+      <p align="center"><sub><strong>01 · Quick Check:</strong> Instant 3-way <code>CPL ↔ KDM ↔ .PEM</code> hardware &amp; <code>dnQualifier</code> verification</sub></p>
+    </td>
+    <td width="50%">
+      <a href="docs/screenshots/en/03-Storage-Speed-Benchmark.png">
+        <img src="docs/screenshots/en/03-Storage-Speed-Benchmark.png" alt="Live MXF Storage Speed Benchmark" />
+      </a>
+      <p align="center"><sub><strong>02 · Storage Benchmark:</strong> Real MXF block read + SHA-1 throughput test &amp; USB 2.0 bottleneck detection</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <a href="docs/screenshots/en/02-Detailed-DCP-Validation-SHA1.png">
+        <img src="docs/screenshots/en/02-Detailed-DCP-Validation-SHA1.png" alt="Deep DCP & PKL SHA-1 Validation" />
+      </a>
+      <p align="center"><sub><strong>03 · Detailed Check:</strong> SMPTE/Interop schemas, XML-DSig, binary MXF KLV headers &amp; PKL SHA-1 audit</sub></p>
+    </td>
+    <td width="50%">
+      <a href="docs/screenshots/en/04-Live-A4-Technical-Report.png">
+        <img src="docs/screenshots/en/04-Live-A4-Technical-Report.png" alt="Live Multilingual Vector A4 Report" />
+      </a>
+      <p align="center"><sub><strong>04 · Live A4 Technical Report:</strong> Vector PDF &amp; TXT export in <code>EN · TR · DE · ES</code> + one-click reset</sub></p>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Key Features
+
+### 1. Instant 3-Way Hardware Match (`CPL ↔ KDM ↔ .PEM`)
+- **CPL Metadata Inspection:** Parses `SMPTE` / `Interop` packaging standard, edit rate (`24 / 25 / 48 fps`), picture resolution & aspect ratio (`2K / 4K`, `Flat / Scope / Full`), audio channel configuration (`5.1 / 7.1 / Dolby Atmos`), reel count, encryption status, and `CPL UUID`.
+- **Single & Batch KDM Folder Analysis:** Inspects individual KDMs or entire multi-screen distributor folders at once—verifying target `CPL UUID`, exact local/UTC validity windows, target device `dnQualifier`, and server serial numbers.
+- **X.509 DCI MediaBlock Certificate Parser (`.pem / .cer / .crt`):** Native ASN.1 DER chain reader extracting the leaf MediaBlock certificate, device `dnQualifier` (`OID 2.5.4.46`), manufacturer root/CA `dnQualifier`, brand, model, and hardware serial across all major DCI ecosystems:
+  - **Dolby / Doremi:** `IMS1000 / IMS2000 / IMS3000` (with `-01` sub-unit preservation), `DSS100 / DSS200 / DSS220` (`CAT745 / CAT862` hex-to-decimal serial decoding), `DCP2000`, `ShowVault`
+  - **Sony:** `XCT-S10 / XCT-M10`, `LMT-300 (SSP-27)`
+  - **Barco:** `ICMP / Alchemy`
+  - **GDC:** `SR-1000`, `SX-2000 / SX-3000 / SX-4000`, `SA-2100`, `Espedeo`
+  - **Christie:** `IMB-S2 / IMB-S3 / IMB-S4`, `CineLife`
+  - **Qube & NEC:** `XP-I / XP-D`, `NC-Series`
+
+### 2. Deep DCP Package Validation & Live Storage Speed Benchmark
+- **Full SMPTE & Interop Compliance:** Audits `ASSETMAP`, `VOLINDEX`, `PKL`, and `CPL` structure, `SMPTE ST 430-2` XML digital signatures (`XML-DSig`), `SMPTE ST 377-1` binary `MXF KLV` essence headers, `ISDCF` naming conventions, and `OV + VF` supplemental package linkage.
+- **PKL SHA-1 Integrity Engine & Fast Structural Mode:** Verifies multi-hundred-GB `.mxf` essence hashes with live `MB/s` throughput telemetry—or uncheck *PKL SHA-1* right before a tight showtime for a 3-second structural & cryptographic audit.
+- **Pre-Ingest Drive Speed Benchmark:** Measures sequential read + SHA-1 speed over an actual `256 MB` MXF slice on external CRU, SSD, USB 3.x, or NAS media, flagging USB 2.0 bottlenecks (`< 45 MB/s`) and predicting exact full-scan duration.
+
+### 3. Live Multilingual A4 Reports (`PDF` & `TXT`)
+- Real-time A4 print sheet preview (`Feature Title — MediaBlock_Serial Technical Check`) switchable on the fly between **English, Türkçe, Deutsch, and Español**—ideal for sending standardized technical diagnostics to international distributors and mastering labs.
+- **One-Click Clear Screen:** Resets Quick Check, Detailed Check, and Report workspaces cleanly for the next feature film.
+
+### 4. 100% Offline & Pure C# Architecture
+- **Zero Data Transmission:** No CPLs, KDM keys, file names, or `.pem` certificates ever leave your machine. Network access occurs *only* if you manually click **"Check for updates"** in *Help / About* to query GitHub Releases.
+- **Zero Bundled Third-Party `.exe` Binaries:** Every XML, ASN.1 DER X.509, XML-DSig, MXF KLV, and SHA-1 parser is implemented natively in managed C# (`.NET 8`).
+
+---
+
+## Localized Documentation & Screenshots
+
+<details>
+<summary><strong>🇹🇷 Türkçe Dokümantasyon ve Ekran Görüntüleri (Turkish)</strong></summary>
+<br/>
+
+**CINEOPS · BAKSI (`v1.1.0`)**, sinema makinistleri, teknik operasyon ekipleri, post-prodüksiyon stüdyoları ve dağıtımcılar için [**CINEOPS**](https://www.cineops.com.tr) tarafından geliştirilmiş **%100 çevrimdışı (offline), ücretsiz ve MIT açık kaynak lisanslı** bir DCP, CPL, KDM ve DCI MediaBlock sertifikası (`.pem`) analiz uygulamasıdır.
+
+- 🟢 [**Microsoft Store'dan İndir (Windows 10 / 11 Resmi Kurulum)**](https://apps.microsoft.com/detail/9NS2619HRM2T)
+- 🎬 [**Sesli 1080p Türkçe Kullanım Videosu ve Adım Adım Rehber (`cineops.com.tr/baksi`)**](https://www.cineops.com.tr/baksi/?lang=tr)
+- 📦 [**Taşınabilir (`Portable .zip`) İndir — USB Bellek & Çevrimdışı Kabinler İçin**](https://github.com/cineops/baksi/releases/latest)
+
+<table>
+  <tr>
+    <td width="50%">
+      <a href="docs/screenshots/tr/01-Simple-Check-3Way-Compatibility.png"><img src="docs/screenshots/tr/01-Simple-Check-3Way-Compatibility.png" alt="Basit İnceleme — 3'lü Uyumluluk" /></a>
+      <p align="center"><sub><strong>01 · Basit İnceleme:</strong> <code>CPL ↔ KDM ↔ .PEM</code> 3'lü uyumluluk ve <code>dnQualifier</code> doğrulaması</sub></p>
+    </td>
+    <td width="50%">
+      <a href="docs/screenshots/tr/03-Storage-Speed-Benchmark.png"><img src="docs/screenshots/tr/03-Storage-Speed-Benchmark.png" alt="Ortam Hız Testi" /></a>
+      <p align="center"><sub><strong>02 · Ortam Hız Testi:</strong> Canlı MXF okuma hızı, tahmini süre ve USB 2.0 darboğaz tespiti</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <a href="docs/screenshots/tr/02-Detailed-DCP-Validation-SHA1.png"><img src="docs/screenshots/tr/02-Detailed-DCP-Validation-SHA1.png" alt="Ayrıntılı DCP ve PKL SHA-1 Denetimi" /></a>
+      <p align="center"><sub><strong>03 · Ayrıntılı İnceleme:</strong> SMPTE şemaları, XML imzaları, MXF KLV başlıkları ve PKL SHA-1 bütünlüğü</sub></p>
+    </td>
+    <td width="50%">
+      <a href="docs/screenshots/tr/04-Live-A4-Technical-Report.png"><img src="docs/screenshots/tr/04-Live-A4-Technical-Report.png" alt="Canlı A4 Teknik Rapor" /></a>
+      <p align="center"><sub><strong>04 · Canlı A4 Rapor:</strong> 4 dilde vektörel PDF / TXT çıktısı ve tek tıkla Ekranı Temizle</sub></p>
+    </td>
+  </tr>
+</table>
+
+</details>
+
+<details>
+<summary><strong>🇩🇪 Deutsche Programmoberfläche &amp; Kurzübersicht (German)</strong></summary>
+<br/>
+
+**CINEOPS · BAKSI (`v1.1.0`)** ist ein kostenloses, quelloffenes (`MIT-Lizenz`) und zu **100 % offline** arbeitendes Windows-Prüfwerkzeug für Vorführkabinen, Kinotechniker, Verleiher und Kopierwerke zur schnellen Validierung von **DCPs**, **CPLs**, **KDM-Schlüsseln** und **X.509-MediaBlock-Zertifikaten (`.pem`)**.
+
+- 🟢 [**Aus dem Microsoft Store laden (Windows 10 / 11)**](https://apps.microsoft.com/detail/9NS2619HRM2T)
+- 🎬 [**Interaktive Schritt-für-Schritt-Anleitung auf Deutsch (`cineops.com.tr/baksi`)**](https://www.cineops.com.tr/baksi/?lang=de)
+
+<table>
+  <tr>
+    <td width="50%">
+      <a href="docs/screenshots/de/01-Simple-Check-3Way-Compatibility.png"><img src="docs/screenshots/de/01-Simple-Check-3Way-Compatibility.png" alt="Schnellprüfung — 3-Wege-Kompatibilität" /></a>
+      <p align="center"><sub><strong>01 · Schnellprüfung:</strong> 3-Wege-Abgleich zwischen <code>CPL ↔ KDM ↔ .PEM</code></sub></p>
+    </td>
+    <td width="50%">
+      <a href="docs/screenshots/de/03-Storage-Speed-Benchmark.png"><img src="docs/screenshots/de/03-Storage-Speed-Benchmark.png" alt="Laufwerks-Geschwindigkeitstest" /></a>
+      <p align="center"><sub><strong>02 · Geschwindigkeitstest:</strong> Reale MXF-Leserate &amp; Zeitprognose</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <a href="docs/screenshots/de/02-Detailed-DCP-Validation-SHA1.png"><img src="docs/screenshots/de/02-Detailed-DCP-Validation-SHA1.png" alt="Detailprüfung & PKL-SHA-1" /></a>
+      <p align="center"><sub><strong>03 · Detailprüfung:</strong> SMPTE-Struktur, XML-Signaturen, MXF-Header &amp; PKL-SHA-1</sub></p>
+    </td>
+    <td width="50%">
+      <a href="docs/screenshots/de/04-Live-A4-Technical-Report.png"><img src="docs/screenshots/de/04-Live-A4-Technical-Report.png" alt="Live-A4-Bericht" /></a>
+      <p align="center"><sub><strong>04 · Live-A4-Bericht:</strong> Druckfertiger PDF- und TXT-Export in 4 Sprachen</sub></p>
+    </td>
+  </tr>
+</table>
+
+</details>
+
+<details>
+<summary><strong>🇪🇸 Interfaz en Español y Resumen (Spanish)</strong></summary>
+<br/>
+
+**CINEOPS · BAKSI (`v1.1.0`)** es una herramienta gratuita, de código abierto (`Licencia MIT`) y **100 % sin conexión (offline)** para cabinas de proyección, ingenieros de cine digital, distribuidoras y laboratorios que permite validar paquetes **DCP**, **CPL**, llaves **KDM** y certificados **MediaBlock X.509 (`.pem`)** en segundos.
+
+- 🟢 [**Obtener en Microsoft Store (Windows 10 / 11)**](https://apps.microsoft.com/detail/9NS2619HRM2T)
+- 🎬 [**Guía Interactiva Paso a Paso en Español (`cineops.com.tr/baksi`)**](https://www.cineops.com.tr/baksi/?lang=es)
+
+<table>
+  <tr>
+    <td width="50%">
+      <a href="docs/screenshots/es/01-Simple-Check-3Way-Compatibility.png"><img src="docs/screenshots/es/01-Simple-Check-3Way-Compatibility.png" alt="Inspección Rápida — Compatibilidad Triple" /></a>
+      <p align="center"><sub><strong>01 · Inspección Rápida:</strong> Validación triple <code>CPL ↔ KDM ↔ .PEM</code></sub></p>
+    </td>
+    <td width="50%">
+      <a href="docs/screenshots/es/03-Storage-Speed-Benchmark.png"><img src="docs/screenshots/es/03-Storage-Speed-Benchmark.png" alt="Prueba de Velocidad MXF" /></a>
+      <p align="center"><sub><strong>02 · Prueba de Velocidad:</strong> Lectura MXF en vivo y detección USB 2.0</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <a href="docs/screenshots/es/02-Detailed-DCP-Validation-SHA1.png"><img src="docs/screenshots/es/02-Detailed-DCP-Validation-SHA1.png" alt="Validación Profunda DCP y PKL SHA-1" /></a>
+      <p align="center"><sub><strong>03 · Inspección Detallada:</strong> Esquemas SMPTE, firmas XML, MXF KLV y PKL SHA-1</sub></p>
+    </td>
+    <td width="50%">
+      <a href="docs/screenshots/es/04-Live-A4-Technical-Report.png"><img src="docs/screenshots/es/04-Live-A4-Technical-Report.png" alt="Informe Técnico A4 en Vivo" /></a>
+      <p align="center"><sub><strong>04 · Informe Técnico A4:</strong> Exportación vectorial PDF / TXT en 4 idiomas</sub></p>
+    </td>
+  </tr>
+</table>
+
+</details>
+
+---
+
+## Building from Source (Windows 10 / 11 x64)
+
+Requires the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0):
 
 ```powershell
 git clone https://github.com/cineops/baksi.git
@@ -63,13 +232,14 @@ cd baksi
 .\build_windows.ps1
 ```
 
-Derlenen uygulama `publish\BAKSI-win-x64\BAKSI.exe` (veya tek parça taşınabilir `publish\BAKSI-win-x64-standalone\BAKSI.exe`) konumunda oluşturulur. Microsoft Store uyumlu `.msix` paketi üretmek için `.\packaging\msix\build_msix.ps1` betiğini çalıştırabilirsiniz.
+- Framework-dependent build: `publish\BAKSI-win-x64\BAKSI.exe`
+- Self-contained portable build: `publish\BAKSI-win-x64-standalone\BAKSI.exe`
+- Microsoft Store `.msix` bundle: `.\packaging\msix\build_msix.ps1`
 
 ---
 
 ## Privacy & Open-Source Governance
 
-- **Project Roles (GitHub Organization [`@cineops`](https://github.com/cineops)):**
-  - *Committers, Reviewers & Approvers:* [Tuğushan Özdener (`@tugushan-DC`)](https://github.com/tugushan-DC)
-- **Privacy & Network Policy:** This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. See [`PRIVACY.md`](PRIVACY.md) for the full privacy policy.
-- **License & Third-Party Notices:** Released under the **MIT License** ([`LICENSE`](LICENSE)). Third-party open-source component attributions are documented in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
+- **Organization & Maintainers ([`@cineops`](https://github.com/cineops)):** [Tuğushan Özdener (`@tugushan-DC`)](https://github.com/tugushan-DC)
+- **Privacy Policy:** This application operates strictly offline and does not transmit any user or cinema data over the network unless an update check is explicitly triggered by the user. See [`PRIVACY.md`](PRIVACY.md).
+- **License & Third-Party Notices:** Released under the [**MIT License**](LICENSE). Third-party runtime attributions are listed in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
