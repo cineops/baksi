@@ -1,6 +1,8 @@
 # CINEOPS · BAKSI v1.1 — Açık Kaynak DCP, KDM ve Sertifika Analiz Aracı
 
-> **English / Deutsch / Español:** **CINEOPS BAKSI** (`v1.1.0`) is a free, 100% offline, open-source Windows desktop tool (`MIT License`) with native **4-language support (`Türkçe`, `English`, `Deutsch`, `Español`)** for cinema projectionists, post-production labs, and distributors to inspect and cross-validate Digital Cinema Packages (**DCP**), Composition Playlists (**CPL**), Key Delivery Messages (**KDM**), and X.509 DCI MediaBlock certificates (**`.pem`**), including full SMPTE/Interop structure, MXF KLV header, and PKL SHA-1 integrity verification.
+[![Get it from Microsoft Store](https://get.microsoft.com/images/en-us%20dark.svg)](https://apps.microsoft.com/detail/9NS2619HRM2T)
+
+> **English / Deutsch / Español:** **CINEOPS BAKSI** (`v1.1.0`) is a free, 100% offline, open-source Windows desktop tool (`MIT License`, officially available on [**Microsoft Store**](https://apps.microsoft.com/detail/9NS2619HRM2T)) with native **4-language support (`Türkçe`, `English`, `Deutsch`, `Español`)** for cinema projectionists, post-production labs, and distributors to inspect and cross-validate Digital Cinema Packages (**DCP**), Composition Playlists (**CPL**), Key Delivery Messages (**KDM**), and X.509 DCI MediaBlock certificates (**`.pem`**), including full SMPTE/Interop structure, MXF KLV header, and PKL SHA-1 integrity verification.
 
 **BAKSI**, sinema makinistleri, teknik operasyon ekipleri, post-prodüksiyon stüdyoları ve dağıtımcılar için **CINEOPS** ([www.cineops.com.tr](https://www.cineops.com.tr)) tarafından geliştirilmiş **%100 açık kaynaklı, çevrimdışı (offline)** bir Dijital Sinema Paketi (DCP), KDM ve DCI Cihaz Sertifikası (`.pem`) analiz ve doğrulama uygulamasıdır.
 
@@ -8,11 +10,13 @@
 
 ## Download (İndir)
 
-En güncel Windows x64 sürümlerini doğrudan [GitHub Releases](https://github.com/cineops/baksi/releases) sayfasından indirebilirsiniz:
+Windows 10 ve Windows 11 (x64) için tek tıkla resmi **Microsoft Store** üzerinden kurabilir veya çevrimdışı kabin bilgisayarları için [GitHub Releases](https://github.com/cineops/baksi/releases) paketlerini indirebilirsiniz:
 
-- **[CINEOPS BAKSI v1.1.0 — Portable Windows x64 (.zip)](https://github.com/cineops/baksi/releases/latest)** *(Ek `.NET` kurulumu gerektirmez)*
+- 🟢 **[Microsoft Store — CineOPS BAKSI (Önerilen Resmi Kurulum)](https://apps.microsoft.com/detail/9NS2619HRM2T)** *(SmartScreen uyarısız tek tıkla kurulum ve otomatik güncelleme)*
+- **[CINEOPS BAKSI v1.1.0 — Portable Windows x64 (.zip)](https://github.com/cineops/baksi/releases/latest)** *(USB bellek ve çevrimdışı kabinler için — ek `.NET` kurulumu gerektirmez)*
 - **[CINEOPS BAKSI v1.1.0 — Standard Windows x64 (.zip)](https://github.com/cineops/baksi/releases/latest)** *(`.NET 8 Desktop Runtime` kullanan hafif paket)*
-- **[CINEOPS BAKSI v1.1.0 — Microsoft Store Package (.msix)](https://github.com/cineops/baksi/releases/latest)** *(Microsoft Store MSIX kurulum paketi)*
+- **[CINEOPS BAKSI v1.1.0 — Microsoft Store Package (.msix)](https://github.com/cineops/baksi/releases/latest)** *(Doğrudan MSIX kurulum paketi)*
+- 🎬 **[4 Dilli Sesli Kullanım Rehberi (TR / EN / DE / ES)](https://www.cineops.com.tr/baksi/)** *(1080p adım adım video ve görsel kılavuz)*
 
 ---
 
@@ -20,7 +24,7 @@ En güncel Windows x64 sürümlerini doğrudan [GitHub Releases](https://github.
 
 - **4 Dil Desteği (`TR · EN · DE · ES`):** Tüm arayüz, teknik doğrulama bulguları, ortam hız testi uyarıları ve canlı **A4 PDF / TXT** raporları tek tıkla **Türkçe**, **English**, **Deutsch** ve **Español** dillerinde anında görüntülenir ve dışa aktarılır.
 - **Tek Tıkla Ekranı Temizle (`Tam Sıfırlama`):** Hem inceleme ekranlarından hem Rapor alt barından hem de PDF/TXT kaydı sonrasındaki bildirim çubuğundan tüm inceleme oturumunu (*Basit İnceleme*, *Ayrıntılı İnceleme OV/KDM/Denetçi* ve *Rapor*) tek tıkla sıfırlayarak yeni pakete hazırlar.
-- **Microsoft Store `MSIX` Paketleme Altyapısı:** 4 dilli `PRI` kaynak indeksli resmi Windows 10/11 `MSIX` paketleme hattı eklendi.
+- **Resmi Microsoft Store Yayını (`MSIX`):** 4 dilli `PRI` kaynak indeksli Windows 10/11 `MSIX` paketi Microsoft Store sertifikasyonundan geçerek resmi mağazada yayına alındı ([`apps.microsoft.com/detail/9NS2619HRM2T`](https://apps.microsoft.com/detail/9NS2619HRM2T)).
 
 ---
 
