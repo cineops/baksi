@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Xml;
 
@@ -10,28 +11,50 @@ namespace CineOPS.Baksi.Core
     public class SimpleAnalyzer
     {
         private readonly List<string> _loadedPaths = new List<string>();
+        private ScreenPemVault _vault;
+
+        public void SetVault(ScreenPemVault vault)
+        {
+            _vault = vault;
+        }
 
         public SimpleAnalysisResponse AddPaths(IEnumerable<string> rawPaths, string lang = "tr")
         {
             if (rawPaths != null)
             {
+                List<string> certInputs = new List<string>();
                 foreach (string p in rawPaths)
                 {
                     if (string.IsNullOrWhiteSpace(p)) continue;
                     if (File.Exists(p))
                     {
-                        AddUniqueFile(Path.GetFullPath(p));
+                        string full = Path.GetFullPath(p);
+                        string ext = Path.GetExtension(full).ToLowerInvariant();
+                        if (ext == ".zip")
+                        {
+                            ExtractXmlFromZipToTemp(full);
+                            certInputs.Add(full);
+                        }
+                        else if (MediablockParser.IsCertFileExtension(ext))
+                        {
+                            certInputs.Add(full);
+                        }
+                        else
+                        {
+                            AddUniqueFile(full);
+                        }
                     }
                     else if (Directory.Exists(p))
                     {
+                        certInputs.Add(p);
                         try
                         {
                             foreach (string f in Directory.GetFiles(p, "*.*", SearchOption.AllDirectories))
                             {
                                 string ext = Path.GetExtension(f).ToLowerInvariant();
                                 string nameUp = Path.GetFileName(f).ToUpperInvariant();
-                                if (ext == ".pem" || ext == ".cer" || ext == ".crt")
-                                    AddUniqueFile(Path.GetFullPath(f));
+                                if (ext == ".zip")
+                                    ExtractXmlFromZipToTemp(f);
                                 else if (ext == ".xml" && !nameUp.StartsWith("PKL") && !nameUp.StartsWith("ASSETMAP") && !nameUp.StartsWith("VOLINDEX"))
                                     AddUniqueFile(Path.GetFullPath(f));
                             }
@@ -39,8 +62,83 @@ namespace CineOPS.Baksi.Core
                         catch { }
                     }
                 }
+
+                if (certInputs.Count > 0)
+                {
+                    List<MediablockParser.ExtractedCertCandidate> bestCerts = MediablockParser.CollectBestCertificates(certInputs, lang);
+                    foreach (var cand in bestCerts)
+                    {
+                        if (!string.IsNullOrEmpty(cand.SourceDiskPath) && File.Exists(cand.SourceDiskPath))
+                        {
+                            AddUniqueFile(cand.SourceDiskPath);
+                        }
+                        else if (cand.RawBytes != null && cand.RawBytes.Length > 0)
+                        {
+                            string cached = WriteTempExtractedBytes(cand.FileName, cand.RawBytes);
+                            if (!string.IsNullOrEmpty(cached))
+                                AddUniqueFile(cached);
+                        }
+                    }
+                }
             }
             return BuildResponse(lang);
+        }
+
+        private static string GetZipTempDir()
+        {
+            string dir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "CINEOPS", "BAKSI", "ZipTemp");
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+
+        private static string WriteTempExtractedBytes(string entryName, byte[] bytes)
+        {
+            try
+            {
+                string safeName = Path.GetFileName(string.IsNullOrWhiteSpace(entryName) ? "Certificate.pem" : entryName);
+                string subDir = Path.Combine(GetZipTempDir(), Guid.NewGuid().ToString("N").Substring(0, 8));
+                Directory.CreateDirectory(subDir);
+                string outPath = Path.Combine(subDir, safeName);
+                File.WriteAllBytes(outPath, bytes);
+                return outPath;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private void ExtractXmlFromZipToTemp(string zipPath)
+        {
+            try
+            {
+                using (FileStream fs = new FileStream(zipPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                using (ZipArchive archive = new ZipArchive(fs, ZipArchiveMode.Read))
+                {
+                    foreach (ZipArchiveEntry entry in archive.Entries)
+                    {
+                        if (string.IsNullOrEmpty(entry.Name)) continue;
+                        if (entry.FullName.Contains("__MACOSX") || entry.Name.StartsWith("._")) continue;
+                        string ext = Path.GetExtension(entry.Name).ToLowerInvariant();
+                        string nameUp = entry.Name.ToUpperInvariant();
+                        if (ext == ".xml" && !nameUp.StartsWith("PKL") && !nameUp.StartsWith("ASSETMAP") && !nameUp.StartsWith("VOLINDEX") &&
+                            entry.Length > 0 && entry.Length <= 15 * 1024 * 1024)
+                        {
+                            using (Stream es = entry.Open())
+                            using (MemoryStream ms = new MemoryStream())
+                            {
+                                es.CopyTo(ms);
+                                string outPath = WriteTempExtractedBytes(entry.Name, ms.ToArray());
+                                if (!string.IsNullOrEmpty(outPath))
+                                    AddUniqueFile(outPath);
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
         }
 
         public SimpleAnalysisResponse RemoveFile(string filePath, string lang = "tr")
@@ -53,6 +151,15 @@ namespace CineOPS.Baksi.Core
         public SimpleAnalysisResponse Clear(string lang = "tr")
         {
             _loadedPaths.Clear();
+            try
+            {
+                string tempDir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "CINEOPS", "BAKSI", "ZipTemp");
+                if (Directory.Exists(tempDir))
+                    Directory.Delete(tempDir, true);
+            }
+            catch { }
             return BuildResponse(lang);
         }
 
@@ -591,7 +698,38 @@ namespace CineOPS.Baksi.Core
                 }
             }
 
-            EvaluateCompatibility(res, lang);
+            List<SavedScreenPemView> vaultScreens = _vault != null ? _vault.GetViews(lang) : new List<SavedScreenPemView>();
+            res.VaultScreenCount = vaultScreens.Count;
+
+            foreach (var pemItem in res.Pems)
+            {
+                SavedScreenPemView hitVault = ScreenPemVault.FindMatchingScreen(pemItem.Mediablock, vaultScreens);
+                if (hitVault != null)
+                {
+                    pemItem.MatchedScreenId = hitVault.Id;
+                    pemItem.MatchedScreenName = hitVault.ScreenName;
+                }
+            }
+
+            foreach (var kdmItem in res.Kdms)
+            {
+                SavedScreenPemView hitVault = ScreenPemVault.FindMatchingScreen(kdmItem.Mediablock, vaultScreens);
+                if (hitVault != null)
+                {
+                    kdmItem.MatchedScreenId = hitVault.Id;
+                    kdmItem.MatchedScreenName = hitVault.ScreenName;
+                    var fRow = res.Files.FirstOrDefault(f => f.Kind == "KDM" && string.Equals(f.FilePath, kdmItem.FilePath, StringComparison.OrdinalIgnoreCase));
+                    if (fRow != null)
+                    {
+                        fRow.MetaSummary = string.Format("✓ {0} · {1} ({2})",
+                            hitVault.ScreenName,
+                            kdmItem.Mediablock.ModelLabel,
+                            kdmItem.Mediablock.SerialDisplay);
+                    }
+                }
+            }
+
+            EvaluateCompatibility(res, vaultScreens, lang);
 
             string fileUnit = Loc.Pick(lang, "dosya", "file(s)", "Datei(en)", "archivo(s)");
             if (res.Files.Count == 0)
@@ -626,11 +764,14 @@ namespace CineOPS.Baksi.Core
             return res;
         }
 
-        private static void EvaluateCompatibility(SimpleAnalysisResponse res, string lang)
+        private static void EvaluateCompatibility(SimpleAnalysisResponse res, List<SavedScreenPemView> vaultScreens, string lang)
         {
             bool hasCpl = res.Cpls.Count > 0;
             bool hasKdm = res.Kdms.Count > 0;
-            bool hasPem = res.Pems.Count > 0;
+            bool hasLoadedPem = res.Pems.Count > 0;
+            bool hasVaultPem = vaultScreens != null && vaultScreens.Count > 0;
+            bool useVaultForPem = !hasLoadedPem && hasVaultPem;
+            bool hasAnyPemSource = hasLoadedPem || useVaultForPem;
 
             Dictionary<string, CplAnalysisItem> cplById = new Dictionary<string, CplAnalysisItem>(StringComparer.OrdinalIgnoreCase);
             foreach (var c in res.Cpls)
@@ -640,6 +781,8 @@ namespace CineOPS.Baksi.Core
             int cplMissingKeyCount = 0;
             int pemMatchedCount = 0;
             PemAnalysisItem matchedPemItem = null;
+            List<string> matchedScreenNames = new List<string>();
+            HashSet<string> coveredScreenIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (var kdm in res.Kdms)
             {
@@ -671,7 +814,7 @@ namespace CineOPS.Baksi.Core
                     }
                 }
 
-                if (hasPem)
+                if (hasLoadedPem)
                 {
                     PemAnalysisItem hitPem = res.Pems.FirstOrDefault(p =>
                         !string.IsNullOrEmpty(p.Mediablock.DeviceDnQualifier) &&
@@ -681,21 +824,67 @@ namespace CineOPS.Baksi.Core
                     if (hitPem != null)
                     {
                         kdm.PemMatchState = "matched";
-                        kdm.PemMatchNote = string.Format(
+                        kdm.PemMatchSource = "loaded";
+                        string scrPrefix = !string.IsNullOrEmpty(kdm.MatchedScreenName) ? (kdm.MatchedScreenName + " · ") : "";
+                        kdm.PemMatchNote = scrPrefix + string.Format(
                             Loc.Pick(lang, "Cihaz dnQualifier eşleşti ({0})", "Device dnQualifier matched ({0})", "Geräte-dnQualifier stimmt überein ({0})", "dnQualifier del dispositivo coincide ({0})"),
                             hitPem.Mediablock.SerialDisplay);
                         pemMatchedCount++;
                         if (matchedPemItem == null) matchedPemItem = hitPem;
+                        if (!string.IsNullOrEmpty(kdm.MatchedScreenName) && !matchedScreenNames.Contains(kdm.MatchedScreenName))
+                            matchedScreenNames.Add(kdm.MatchedScreenName);
+                        if (!string.IsNullOrEmpty(kdm.MatchedScreenId))
+                            coveredScreenIds.Add(kdm.MatchedScreenId);
                     }
                     else
                     {
                         kdm.PemMatchState = "mismatch";
+                        kdm.PemMatchSource = "loaded";
                         kdm.PemMatchNote = Loc.Pick(lang, "Yüklü .PEM sertifikasıyla eşleşmiyor", "Does not match loaded .PEM certificate", "Stimmt nicht mit .PEM-Zertifikat überein", "No coincide con el certificado .PEM");
+                    }
+                }
+                else if (useVaultForPem)
+                {
+                    if (!string.IsNullOrEmpty(kdm.MatchedScreenId))
+                    {
+                        kdm.PemMatchState = "matched";
+                        kdm.PemMatchSource = "vault";
+                        kdm.PemMatchNote = string.Format(
+                            Loc.Pick(lang,
+                                "✓ {0} ile uyumlu (dnQualifier eşleşti)",
+                                "✓ Compatible with {0} (dnQualifier matched)",
+                                "✓ Kompatibel mit {0} (dnQualifier stimmt)",
+                                "✓ Compatible con {0} (dnQualifier coincide)"),
+                            kdm.MatchedScreenName);
+                        pemMatchedCount++;
+                        if (!matchedScreenNames.Contains(kdm.MatchedScreenName))
+                            matchedScreenNames.Add(kdm.MatchedScreenName);
+                        if (!hasCpl || kdm.CplMatchState == "matched")
+                            coveredScreenIds.Add(kdm.MatchedScreenId);
+                    }
+                    else
+                    {
+                        kdm.PemMatchState = "mismatch";
+                        kdm.PemMatchSource = "vault";
+                        kdm.PemMatchNote = Loc.Pick(lang,
+                            "Kayıtlı hiçbir salonunuzla (.PEM) eşleşmiyor!",
+                            "Does not match any saved screen (.PEM)!",
+                            "Passt zu keinem gespeicherten Saal (.PEM)!",
+                            "¡No coincide con ninguna sala guardada (.PEM)!");
                     }
                 }
             }
 
-            if (!hasKdm || (!hasCpl && !hasPem))
+            if (hasVaultPem && res.Kdms.Count >= 2)
+            {
+                foreach (var vs in vaultScreens)
+                {
+                    if (!coveredScreenIds.Contains(vs.Id))
+                        res.MissingVaultScreens.Add(vs.ScreenName);
+                }
+            }
+
+            if (!hasKdm || (!hasCpl && !hasAnyPemSource))
             {
                 res.Compatibility.Visible = false;
                 return;
@@ -706,7 +895,8 @@ namespace CineOPS.Baksi.Core
 
             bool cplAllOk = !hasCpl || (cplMatchedCount == totalKdms && cplMissingKeyCount == 0);
             bool cplAnyOk = !hasCpl || cplMatchedCount > 0;
-            bool pemAnyOk = !hasPem || pemMatchedCount > 0;
+            bool pemAllOk = !hasAnyPemSource || pemMatchedCount == totalKdms;
+            bool pemAnyOk = !hasAnyPemSource || pemMatchedCount > 0;
 
             if (hasCpl)
             {
@@ -738,15 +928,16 @@ namespace CineOPS.Baksi.Core
                 }
             }
 
-            if (hasPem)
+            if (hasLoadedPem)
             {
                 if (pemMatchedCount > 0)
                 {
                     res.Compatibility.KdmPemState = "ok";
                     string sn = matchedPemItem != null ? matchedPemItem.Mediablock.SerialDisplay : "";
+                    string hallHint = matchedScreenNames.Count == 1 ? (" (" + matchedScreenNames[0] + ")") : "";
                     res.Compatibility.KdmPemPillText = totalKdms == 1
-                        ? Loc.Pick(lang, "✓  KDM ↔ PEM :  Cihaz dnQualifier eşleşti", "✓  KDM ↔ PEM :  Device dnQualifier matched", "✓  KDM ↔ PEM :  dnQualifier stimmt", "✓  KDM ↔ PEM :  dnQualifier coincide")
-                        : string.Format(Loc.Pick(lang, "✓  KDM ↔ PEM :  MediaBlock {0} eşleşti", "✓  KDM ↔ PEM :  MediaBlock {0} matched", "✓  KDM ↔ PEM :  MediaBlock {0} stimmt", "✓  KDM ↔ PEM :  MediaBlock {0} coincide"), sn);
+                        ? (Loc.Pick(lang, "✓  KDM ↔ PEM :  Cihaz dnQualifier eşleşti", "✓  KDM ↔ PEM :  Device dnQualifier matched", "✓  KDM ↔ PEM :  dnQualifier stimmt", "✓  KDM ↔ PEM :  dnQualifier coincide") + hallHint)
+                        : string.Format(Loc.Pick(lang, "✓  KDM ↔ PEM :  MediaBlock {0} eşleşti", "✓  KDM ↔ PEM :  MediaBlock {0} matched", "✓  KDM ↔ PEM :  MediaBlock {0} stimmt", "✓  KDM ↔ PEM :  MediaBlock {0} coincide"), sn + hallHint);
                 }
                 else
                 {
@@ -754,13 +945,91 @@ namespace CineOPS.Baksi.Core
                     res.Compatibility.KdmPemPillText = Loc.Pick(lang, "✗  KDM ↔ PEM :  Cihaz dnQualifier uyuşmuyor!", "✗  KDM ↔ PEM :  dnQualifier mismatch!", "✗  KDM ↔ PEM :  dnQualifier abweichend!", "✗  KDM ↔ PEM :  ¡dnQualifier no coincide!");
                 }
             }
+            else if (useVaultForPem)
+            {
+                if (totalKdms == 1)
+                {
+                    var k = res.Kdms[0];
+                    if (k.PemMatchState == "matched")
+                    {
+                        res.Compatibility.KdmPemState = "ok";
+                        res.Compatibility.KdmPemPillText = string.Format(
+                            Loc.Pick(lang,
+                                "✓  SALON :  {0} ile uyumlu ({1})",
+                                "✓  SCREEN :  Compatible with {0} ({1})",
+                                "✓  SAAL :  Kompatibel mit {0} ({1})",
+                                "✓  SALA :  Compatible con {0} ({1})"),
+                            k.MatchedScreenName, k.Mediablock.SerialDisplay);
+                    }
+                    else
+                    {
+                        res.Compatibility.KdmPemState = "error";
+                        res.Compatibility.KdmPemPillText = Loc.Pick(lang,
+                            "✗  SALON :  Kayıtlı salonlarla eşleşmedi!",
+                            "✗  SCREEN :  No saved screen match!",
+                            "✗  SAAL :  Kein gespeicherter Saal passt!",
+                            "✗  SALA :  ¡Ninguna sala guardada coincide!");
+                    }
+                }
+                else
+                {
+                    res.Compatibility.KdmPemState = pemAllOk ? "ok" : (pemAnyOk ? "warn" : "error");
+                    res.Compatibility.KdmPemPillText = string.Format(
+                        Loc.Pick(lang,
+                            "{0}  SALONLARIM :  {1} / {2} KDM salonlarla eşleşti",
+                            "{0}  MY SCREENS :  {1} / {2} KDM matched screens",
+                            "{0}  MEINE SÄLE :  {1} / {2} KDM zugeordnet",
+                            "{0}  MIS SALAS :  {1} / {2} KDM coinciden"),
+                        pemAllOk ? "✓" : (pemAnyOk ? "⚠" : "✗"), pemMatchedCount, totalKdms);
+                }
+            }
 
             bool hasExpiredKdm = res.Kdms.Any(k => k.ValidityState == "expired");
+            bool vaultPartialMismatch = useVaultForPem && totalKdms > 1 && pemAnyOk && !pemAllOk;
 
-            if (cplAllOk && pemAnyOk && !hasExpiredKdm)
+            if (cplAllOk && pemAnyOk && !vaultPartialMismatch && !hasExpiredKdm)
             {
                 res.Compatibility.Level = "ok";
-                if (hasCpl && hasPem)
+                if (useVaultForPem)
+                {
+                    if (hasCpl)
+                    {
+                        res.Compatibility.Headline = totalKdms == 1
+                            ? string.Format(
+                                Loc.Pick(lang,
+                                    "3'lü Uyumluluk: KDM, yüklenen CPL ve kayıtlı \"{0}\" (.PEM) ile tam uyumlu",
+                                    "3-Way Match: KDM is compatible with CPL and saved \"{0}\" (.PEM)",
+                                    "3-Wege-Abgleich: KDM passt zu CPL und gespeichertem „{0}“ (.PEM)",
+                                    "Triple compatibilidad: KDM coincide con CPL y «{0}» (.PEM)"),
+                                res.Kdms[0].MatchedScreenName)
+                            : string.Format(
+                                Loc.Pick(lang,
+                                    "Çoklu KDM Kontrolü: {0} KDM hem CPL hem kayıtlı salonlarınızla (.PEM) tam uyumlu",
+                                    "Multi-KDM Check: All {0} KDMs match CPL and your saved screens (.PEM)",
+                                    "Mehrfach-KDM: Alle {0} KDMs passen zu CPL und gespeicherten Sälen (.PEM)",
+                                    "Multi-KDM: Los {0} KDMs coinciden con CPL y sus salas guardadas (.PEM)"),
+                                totalKdms);
+                    }
+                    else
+                    {
+                        res.Compatibility.Headline = totalKdms == 1
+                            ? string.Format(
+                                Loc.Pick(lang,
+                                    "Salon Eşleşmesi: KDM, kayıtlı \"{0}\" ({1}) ile tam uyumlu",
+                                    "Screen Match: KDM is compatible with saved \"{0}\" ({1})",
+                                    "Saal-Abgleich: KDM ist kompatibel mit „{0}“ ({1})",
+                                    "Sala compatible: El KDM corresponde a «{0}» ({1})"),
+                                res.Kdms[0].MatchedScreenName, res.Kdms[0].Mediablock.SerialDisplay)
+                            : string.Format(
+                                Loc.Pick(lang,
+                                    "Çoklu KDM Salon Kontrolü: {0} KDM kayıtlı salonlarınızla (.PEM) eşleşti ({1})",
+                                    "Multi-KDM Screen Check: {0} KDMs matched your saved screens ({1})",
+                                    "Mehrfach-KDM-Saalprüfung: {0} KDMs zugeordnet ({1})",
+                                    "Control Multi-KDM: {0} KDMs coinciden con sus salas ({1})"),
+                                totalKdms, string.Join(", ", matchedScreenNames));
+                    }
+                }
+                else if (hasCpl && hasLoadedPem)
                 {
                     res.Compatibility.Headline = totalKdms == 1
                         ? Loc.Pick(lang, "Uyumluluk Kontrolü: KDM, yüklenen CPL ve PEM ile tam uyumlu", "Compatibility Check: KDM is fully compatible with CPL and PEM", "Kompatibilitätsprüfung: KDM ist vollständig mit CPL und PEM kompatibel", "Control de compatibilidad: KDM es totalmente compatible con CPL y PEM")
@@ -786,19 +1055,41 @@ namespace CineOPS.Baksi.Core
             else if (!cplAnyOk || !pemAnyOk)
             {
                 res.Compatibility.Level = "error";
-                if (hasCpl && !cplAnyOk && hasPem && !pemAnyOk)
-                    res.Compatibility.Headline = Loc.Pick(lang, "Uyumsuzluk: KDM ne yüklenen CPL ne de PEM cihazıyla eşleşiyor!", "Mismatch: KDM matches neither the loaded CPL nor the PEM certificate!", "Inkompatibel: KDM passt weder zur CPL noch zum PEM-Zertifikat!", "¡Incompatibilidad: El KDM no coincide ni con el CPL ni con el PEM!");
+                if (hasCpl && !cplAnyOk && hasAnyPemSource && !pemAnyOk)
+                    res.Compatibility.Headline = Loc.Pick(lang, "Uyumsuzluk: KDM ne yüklenen CPL ne de salon/PEM cihazıyla eşleşiyor!", "Mismatch: KDM matches neither the loaded CPL nor any screen/PEM certificate!", "Inkompatibel: KDM passt weder zur CPL noch zu einem Saal-/PEM-Zertifikat!", "¡Incompatibilidad: El KDM no coincide ni con el CPL ni con ningún PEM!");
                 else if (hasCpl && !cplAnyOk)
                     res.Compatibility.Headline = Loc.Pick(lang, "Uyumsuzluk: Yüklenen KDM bu CPL kurgusu için üretilmemiş!", "Mismatch: Loaded KDM was not generated for this CPL!", "Inkompatibel: KDM wurde nicht für diese CPL erstellt!", "¡Incompatibilidad: El KDM cargado no pertenece a este CPL!");
+                else if (useVaultForPem)
+                    res.Compatibility.Headline = Loc.Pick(lang, "Uyumsuzluk: Yüklenen KDM kayıtlı hiçbir salonunuzla (.PEM) eşleşmiyor!", "Mismatch: Loaded KDM does not match any saved screen in My Screens (.PEM)!", "Inkompatibel: KDM passt zu keinem Ihrer gespeicherten Säle (.PEM)!", "¡Incompatibilidad: El KDM no coincide con ninguna sala guardada (.PEM)!");
                 else
                     res.Compatibility.Headline = Loc.Pick(lang, "Uyumsuzluk: Yüklenen KDM bu PEM sertifikasındaki cihaza ait değil!", "Mismatch: Loaded KDM does not target this PEM MediaBlock!", "Inkompatibel: KDM gehört nicht zu diesem PEM-MediaBlock!", "¡Incompatibilidad: El KDM no pertenece al MediaBlock de este PEM!");
             }
             else
             {
                 res.Compatibility.Level = "warn";
-                res.Compatibility.Headline = hasExpiredKdm
-                    ? Loc.Pick(lang, "Dikkat: Eşleşme doğrulandı ancak süresi dolmuş KDM bulunuyor!", "Warning: Match verified, but an expired KDM is present!", "Warnung: Übereinstimmung bestätigt, aber KDM ist abgelaufen!", "¡Atención: Coincidencia verificada, pero hay un KDM caducado!")
-                    : Loc.Pick(lang, "Kısmi Uyumluluk: Bazı KDM dosyaları farklı bir CPL kurgusuna ait", "Partial Match: Some KDMs belong to a different CPL", "Teilweise kompatibel: Einige KDMs gehören zu einer anderen CPL", "Compatibilidad parcial: Algunos KDM pertenecen a otro CPL");
+                if (hasExpiredKdm)
+                    res.Compatibility.Headline = Loc.Pick(lang, "Dikkat: Eşleşme doğrulandı ancak süresi dolmuş KDM bulunuyor!", "Warning: Match verified, but an expired KDM is present!", "Warnung: Übereinstimmung bestätigt, aber KDM ist abgelaufen!", "¡Atención: Coincidencia verificada, pero hay un KDM caducado!");
+                else if (vaultPartialMismatch)
+                    res.Compatibility.Headline = string.Format(
+                        Loc.Pick(lang,
+                            "Kısmi Salon Eşleşmesi: {0} / {1} KDM kayıtlı salonlarınıza ait (yabancı KDM var)",
+                            "Partial Screen Match: {0} / {1} KDMs match your saved screens (unmatched KDM present)",
+                            "Teilweiser Saal-Abgleich: {0} / {1} KDMs passen zu Ihren Sälen",
+                            "Coincidencia parcial: {0} / {1} KDMs pertenecen a sus salas"),
+                        pemMatchedCount, totalKdms);
+                else
+                    res.Compatibility.Headline = Loc.Pick(lang, "Kısmi Uyumluluk: Bazı KDM dosyaları farklı bir CPL kurgusuna ait", "Partial Match: Some KDMs belong to a different CPL", "Teilweise kompatibel: Einige KDMs gehören zu einer anderen CPL", "Compatibilidad parcial: Algunos KDM pertenecen a otro CPL");
+            }
+
+            if (res.MissingVaultScreens.Count > 0)
+            {
+                res.Compatibility.Details.Add(string.Format(
+                    Loc.Pick(lang,
+                        "Bu listede KDM bulunmayan kayıtlı salonlar: {0}",
+                        "Saved screens without a KDM in this set: {0}",
+                        "Gespeicherte Säle ohne KDM in diesem Satz: {0}",
+                        "Salas guardadas sin KDM en este lote: {0}"),
+                    string.Join(", ", res.MissingVaultScreens)));
             }
         }
     }

@@ -68,11 +68,14 @@ namespace CineOPS.Baksi.Core
         public MediablockInfo Mediablock { get; set; } = new MediablockInfo();
         public List<string> KeyIds { get; set; } = new List<string>();
 
-        // Cross-compatibility flags populated when CPL and/or PEM are also present
+        // Cross-compatibility flags populated when CPL and/or PEM (or Saved Screen Vault) are also present
         public string CplMatchState { get; set; } = "none"; // "none", "matched", "missing_keys", "mismatch"
         public string CplMatchNote { get; set; } = "";
         public string PemMatchState { get; set; } = "none"; // "none", "matched", "mismatch"
         public string PemMatchNote { get; set; } = "";
+        public string PemMatchSource { get; set; } = "none"; // "none", "loaded", "vault"
+        public string MatchedScreenId { get; set; } = "";
+        public string MatchedScreenName { get; set; } = "";
     }
 
     public class PemAnalysisItem
@@ -80,12 +83,18 @@ namespace CineOPS.Baksi.Core
         public string FilePath { get; set; }
         public string FileName { get; set; }
         public int ChainCount { get; set; }
+        public bool IsPemText { get; set; }
+        public bool IsSha256 { get; set; }
+        public bool IsSecurityManagerRole { get; set; } = true;
+        public bool IsAuxiliaryNonKdmRole { get; set; }
         public string NotBeforeText { get; set; }
         public string NotAfterText { get; set; }
         public int ExpiryYear { get; set; }
         public string ValidityState { get; set; } // "valid", "expired", "future"
         public string ValidityBadgeText { get; set; }
         public MediablockInfo Mediablock { get; set; } = new MediablockInfo();
+        public string MatchedScreenId { get; set; } = "";
+        public string MatchedScreenName { get; set; } = "";
     }
 
     public class CompatibilitySummary
@@ -109,6 +118,39 @@ namespace CineOPS.Baksi.Core
         public List<CplAnalysisItem> Cpls { get; set; } = new List<CplAnalysisItem>();
         public List<KdmAnalysisItem> Kdms { get; set; } = new List<KdmAnalysisItem>();
         public List<PemAnalysisItem> Pems { get; set; } = new List<PemAnalysisItem>();
+        public int VaultScreenCount { get; set; }
+        public List<string> MissingVaultScreens { get; set; } = new List<string>();
+    }
+
+    public class SavedScreenPemEntry
+    {
+        public string Id { get; set; } = "";
+        public string ScreenName { get; set; } = "";
+        public string OriginalFileName { get; set; } = "";
+        public string RawCertBase64 { get; set; } = "";
+        public string AddedAtText { get; set; } = "";
+    }
+
+    public class SavedScreenPemView
+    {
+        public string Id { get; set; } = "";
+        public string ScreenName { get; set; } = "";
+        public int SortOrder { get; set; } = 999;
+        public string OriginalFileName { get; set; } = "";
+        public string AddedAtText { get; set; } = "";
+        public int ChainCount { get; set; }
+        public string NotBeforeText { get; set; } = "";
+        public string NotAfterText { get; set; } = "";
+        public int ExpiryYear { get; set; }
+        public string ValidityState { get; set; } = "valid";
+        public string ValidityBadgeText { get; set; } = "";
+        public MediablockInfo Mediablock { get; set; } = new MediablockInfo();
+    }
+
+    public class ScreenVaultResponse
+    {
+        public List<SavedScreenPemView> Screens { get; set; } = new List<SavedScreenPemView>();
+        public string SummaryText { get; set; } = "";
     }
 
     public class SpeedTestResult

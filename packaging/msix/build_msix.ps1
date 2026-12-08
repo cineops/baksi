@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory = $false)]
-    [string]$VersionTag = "v1.1.0",
+    [string]$VersionTag = "v1.2.0",
 
     [Parameter(Mandatory = $false)]
     [string]$IdentityName = "CineOPS.CineOPSBAKSI",

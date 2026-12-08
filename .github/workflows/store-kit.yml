@@ -40,9 +40,9 @@ jobs:
           path: artifacts/CINEOPS-BAKSI-Store-Listing-Kit.zip
           if-no-files-found: error
 
-      - name: Attach Store Listing Kit to v1.1.0 Release
+      - name: Attach Store Listing Kit to v1.2.0 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0
+          tag_name: v1.2.0
           files: artifacts/CINEOPS-BAKSI-Store-Listing-Kit.zip
           overwrite_files: true

@@ -24,12 +24,22 @@ namespace CineOPS.Baksi.Core
                 film = SimplifyFilmTitle(deep.FolderName);
 
             string mbSerial = null;
+            string screenLabel = null;
             if (simple != null && simple.Pems != null && simple.Pems.Count > 0)
+            {
                 mbSerial = simple.Pems[0].Mediablock.SerialDisplay;
+                screenLabel = simple.Pems[0].MatchedScreenName;
+            }
             else if (simple != null && simple.Kdms != null && simple.Kdms.Count == 1)
+            {
                 mbSerial = simple.Kdms[0].Mediablock.SerialDisplay;
+                screenLabel = simple.Kdms[0].MatchedScreenName;
+            }
             else if (deep != null && deep.KdmInfo != null)
+            {
                 mbSerial = deep.KdmInfo.Mediablock.SerialDisplay;
+                screenLabel = deep.KdmInfo.MatchedScreenName;
+            }
 
             if (!string.IsNullOrWhiteSpace(mbSerial) && mbSerial != "-")
             {
@@ -41,12 +51,16 @@ namespace CineOPS.Baksi.Core
                 mbSerial = null;
             }
 
-            if (!string.IsNullOrWhiteSpace(film) && !string.IsNullOrWhiteSpace(mbSerial))
-                return string.Format("{0} — {1} {2}", film, mbSerial, suffix);
+            string targetTag = !string.IsNullOrWhiteSpace(screenLabel)
+                ? (!string.IsNullOrWhiteSpace(mbSerial) ? (screenLabel + " (" + mbSerial + ")") : screenLabel)
+                : mbSerial;
+
+            if (!string.IsNullOrWhiteSpace(film) && !string.IsNullOrWhiteSpace(targetTag))
+                return string.Format("{0} — {1} {2}", film, targetTag, suffix);
             if (!string.IsNullOrWhiteSpace(film))
                 return string.Format("{0} — {1}", film, suffix);
-            if (!string.IsNullOrWhiteSpace(mbSerial))
-                return string.Format("MediaBlock {0} — {1}", mbSerial, suffix);
+            if (!string.IsNullOrWhiteSpace(targetTag))
+                return string.Format("{0} — {1}", targetTag, suffix);
 
             return Loc.Pick(lang, "DCP ve KDM Teknik Kontrol", "DCP & KDM Technical Check", "DCP- & KDM-Prüfbericht", "Control Técnico DCP y KDM");
         }
@@ -106,7 +120,7 @@ namespace CineOPS.Baksi.Core
             StringBuilder txt = new StringBuilder();
 
             txt.AppendLine("========================================================================");
-            txt.AppendLine("CINEOPS · BAKSI v1.1.0 — " + reportHeaderTitle);
+            txt.AppendLine("CINEOPS · BAKSI v1.2.0 — " + reportHeaderTitle);
             txt.AppendLine("========================================================================");
             txt.AppendLine(Loc.Pick(lang, "Rapor Başlığı: ", "Report Title : ", "Berichtstitel: ", "Título       : ") + effTitle);
             txt.AppendLine(Loc.Pick(lang, "Tarih / Saat : ", "Date / Time  : ", "Datum / Zeit : ", "Fecha / Hora : ") + nowStr);
@@ -120,7 +134,7 @@ namespace CineOPS.Baksi.Core
                 html.AppendFormat("<span class='a4-logo-pill'><img src='{0}' alt='CINEOPS'/></span>", logoSvgDataUri);
             else
                 html.Append("<span class='a4-logo-pill'>CINEOPS</span>");
-            html.Append("<span class='a4-ver'>BAKSI v1</span></div>");
+            html.Append("<span class='a4-ver'>BAKSI v1.2.0</span></div>");
             html.AppendFormat("<div class='a4-meta'>{0}  ·  {1}</div>", H(reportHeaderTitle), H(nowStr));
             html.Append("</div><div class='a4-hr'></div>");
 
@@ -192,8 +206,12 @@ namespace CineOPS.Baksi.Core
                             ? ("CPL UUID: " + kdm.TargetCplId)
                             : ("✗ " + kdm.CplMatchNote + " (" + kdm.TargetCplId + ")"));
 
-                    html.AppendFormat("<div class='a4-kv-row'><span class='a4-k'>KDM ({0}):</span><span class='a4-v'>{1} · {2} ({3}) · dnQ: {4}</span></div>",
+                    string hallNote = !string.IsNullOrEmpty(kdm.MatchedScreenName)
+                        ? string.Format("<strong>✓ {0}</strong> · ", H(kdm.MatchedScreenName))
+                        : "";
+                    html.AppendFormat("<div class='a4-kv-row'><span class='a4-k'>KDM ({0}):</span><span class='a4-v'>{1}{2} · {3} ({4}) · dnQ: {5}</span></div>",
                         H(kdm.ValidityBadgeText),
+                        hallNote,
                         H(kdm.Mediablock.Manufacturer),
                         H(kdm.Mediablock.ModelLabel),
                         H(kdm.Mediablock.SerialDisplay),
@@ -204,6 +222,8 @@ namespace CineOPS.Baksi.Core
                         H(cplLine));
 
                     txt.AppendLine(string.Format("  KDM File     : {0}", kdm.FileName));
+                    if (!string.IsNullOrEmpty(kdm.MatchedScreenName))
+                        txt.AppendLine(string.Format("  Screen Match : ✓ {0}", kdm.MatchedScreenName));
                     txt.AppendLine(string.Format("  Target Device: {0} | {1} | S/N: {2}", kdm.Mediablock.Manufacturer, kdm.Mediablock.ModelLabel, kdm.Mediablock.SerialDisplay));
                     txt.AppendLine(string.Format("  Device dnQ   : {0}", kdm.Mediablock.DeviceDnQualifier));
                     txt.AppendLine(string.Format("  Window       : {0} ({1})", kdm.WindowCompactText, kdm.ValidityBadgeText));
@@ -304,16 +324,16 @@ namespace CineOPS.Baksi.Core
             html.Append("<div class='a4-footer'>");
             html.AppendFormat("<span>{0}</span>",
                 Loc.Pick(lang,
-                    "CINEOPS · BAKSI v1 DCP Analiz Aracı ile oluşturulmuştur.",
-                    "Generated by CINEOPS · BAKSI v1 DCP Analyzer.",
-                    "Erstellt mit CINEOPS · BAKSI v1 DCP-Analysewerkzeug.",
-                    "Generado con CINEOPS · BAKSI v1 Analizador DCP."));
+                    "CINEOPS · BAKSI v1.2.0 DCP Analiz Aracı ile oluşturulmuştur.",
+                    "Generated by CINEOPS · BAKSI v1.2.0 DCP Analyzer.",
+                    "Erstellt mit CINEOPS · BAKSI v1.2.0 DCP-Analysewerkzeug.",
+                    "Generado con CINEOPS · BAKSI v1.2.0 Analizador DCP."));
             html.Append("<a class='a4-link' href='https://www.cineops.com.tr'>www.cineops.com.tr</a>");
             html.Append("</div></div>");
 
             txt.AppendLine();
             txt.AppendLine("------------------------------------------------------------------------");
-            txt.AppendLine("CINEOPS · BAKSI v1.1.0  |  https://www.cineops.com.tr");
+            txt.AppendLine("CINEOPS · BAKSI v1.2.0  |  https://www.cineops.com.tr");
 
             return new ReportPreviewResponse
             {

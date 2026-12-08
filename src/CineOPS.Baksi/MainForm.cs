@@ -18,13 +18,14 @@ namespace CineOPS.Baksi
 {
     public class MainForm : Form
     {
-        public const string APP_VERSION = "1.1.0";
+        public const string APP_VERSION = "1.2.0";
         public const string GITHUB_REPO_URL = "https://github.com/cineops/baksi";
         public const string GITHUB_API_LATEST = "https://api.github.com/repos/cineops/baksi/releases/latest";
         public const string CINEOPS_WEB_URL = "https://www.cineops.com.tr";
 
         private readonly string[] _initialArgs;
         private readonly WebView2 _webView;
+        private readonly ScreenPemVault _screenVault = new ScreenPemVault();
         private readonly SimpleAnalyzer _simpleAnalyzer = new SimpleAnalyzer();
         private readonly JsonSerializerOptions _jsonOpts = new JsonSerializerOptions
         {
@@ -49,8 +50,9 @@ namespace CineOPS.Baksi
         public MainForm(string[] initialArgs)
         {
             _initialArgs = initialArgs;
+            _simpleAnalyzer.SetVault(_screenVault);
 
-            Text = "CINEOPS · BAKSI v1 — DCP Analyzer";
+            Text = "CINEOPS · BAKSI v" + APP_VERSION + " — DCP Analyzer";
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.CenterScreen;
             Size = new Size(1320, 900);
@@ -61,6 +63,17 @@ namespace CineOPS.Baksi
             if (File.Exists(icoPath))
             {
                 try { Icon = new Icon(icoPath); } catch { }
+            }
+            else
+            {
+                try
+                {
+                    using (Stream s = typeof(MainForm).Assembly.GetManifestResourceStream("Baksi.Assets.baksi.ico"))
+                    {
+                        if (s != null) Icon = new Icon(s);
+                    }
+                }
+                catch { }
             }
 
             _webView = new WebView2
@@ -100,7 +113,8 @@ namespace CineOPS.Baksi
         {
             try
             {
-                string svgPath = Path.Combine(AppContext.BaseDirectory, "UI", "cineops-logo.svg");
+                string uiDir = EnsureUiDirectory();
+                string svgPath = Path.Combine(uiDir, "cineops-logo.svg");
                 if (File.Exists(svgPath))
                 {
                     string b64 = Convert.ToBase64String(File.ReadAllBytes(svgPath));
@@ -121,9 +135,21 @@ namespace CineOPS.Baksi
                 settings.IsStatusBarEnabled = false;
                 settings.IsZoomControlEnabled = false;
 
+                // Keep standard Cut/Copy/Paste/SelectAll on text while stripping browser Reload/ViewSource/SaveAs items
+                _webView.CoreWebView2.ContextMenuRequested += (s, ce) =>
+                {
+                    var items = ce.MenuItems;
+                    for (int i = items.Count - 1; i >= 0; i--)
+                    {
+                        string nm = (items[i].Name ?? "").ToLowerInvariant();
+                        bool allowEdit = nm == "cut" || nm == "copy" || nm == "paste" || nm == "pasteandmatchstyle" || nm == "selectall";
+                        if (!allowEdit) items.RemoveAt(i);
+                    }
+                    if (items.Count == 0) ce.Handled = true;
+                };
+
                 _webView.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;
 
-                string uiDir = Path.Combine(AppContext.BaseDirectory, "UI");
                 _webView.CoreWebView2.SetVirtualHostNameToFolderMapping(
                     "baksi.local",
                     uiDir,
@@ -135,10 +161,48 @@ namespace CineOPS.Baksi
             {
                 MessageBox.Show(
                     "Microsoft Edge WebView2 runtime error:\n\n" + ex.Message,
-                    "CINEOPS · BAKSI v1",
+                    "CINEOPS · BAKSI v" + APP_VERSION,
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
+        }
+
+        private static string EnsureUiDirectory()
+        {
+            string localUi = Path.Combine(AppContext.BaseDirectory, "UI");
+            if (File.Exists(Path.Combine(localUi, "index.html")))
+                return localUi;
+
+            string extractedUi = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "CINEOPS", "BAKSI", "UI_" + APP_VERSION);
+            Directory.CreateDirectory(extractedUi);
+
+            string[] uiFiles = new[]
+            {
+                "index.html",
+                "styles.css",
+                "i18n.js",
+                "app.js",
+                "cineops-logo.svg",
+                "cineops-app-icon-256.svg"
+            };
+
+            var asm = typeof(MainForm).Assembly;
+            foreach (string file in uiFiles)
+            {
+                string resName = "Baksi.UI." + file;
+                string outPath = Path.Combine(extractedUi, file);
+                using (Stream s = asm.GetManifestResourceStream(resName))
+                {
+                    if (s != null)
+                    {
+                        using (FileStream fs = new FileStream(outPath, FileMode.Create, FileAccess.Write))
+                            s.CopyTo(fs);
+                    }
+                }
+            }
+            return extractedUi;
         }
 
         private async void CoreWebView2_WebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -155,6 +219,8 @@ namespace CineOPS.Baksi
                     switch (action)
                     {
                         case "ui_ready":
+                            PostToUi("app_init", new { appVersion = "v" + APP_VERSION });
+                            PostToUi("vault_result", _screenVault.BuildResponse(_uiLang));
                             if (_initialArgs != null && _initialArgs.Length > 0)
                                 PostToUi("simple_result", _simpleAnalyzer.AddPaths(_initialArgs, _uiLang));
                             else
@@ -162,6 +228,7 @@ namespace CineOPS.Baksi
                             break;
 
                         case "set_lang":
+                            PostToUi("vault_result", _screenVault.BuildResponse(_uiLang));
                             PostToUi("simple_result", _simpleAnalyzer.GetCurrent(_uiLang));
                             break;
 
@@ -197,7 +264,11 @@ namespace CineOPS.Baksi
                                 if (droppedPaths.Count > 0)
                                 {
                                     string mode = root.TryGetProperty("mode", out JsonElement mEl) ? mEl.GetString() : "simple";
-                                    if (mode == "deep")
+                                    if (mode == "vault")
+                                    {
+                                        ImportIntoVaultAndNotify(droppedPaths);
+                                    }
+                                    else if (mode == "deep")
                                     {
                                         string first = droppedPaths[0];
                                         string dir = Directory.Exists(first) ? first : Path.GetDirectoryName(first);
@@ -216,11 +287,11 @@ namespace CineOPS.Baksi
                             using (OpenFileDialog dlg = new OpenFileDialog())
                             {
                                 dlg.Title = Loc.Pick(_uiLang,
-                                    "CPL, KDM veya .PEM Sertifika Dosyalarını Seçin",
-                                    "Select CPL, KDM, or .PEM Certificate Files",
-                                    "CPL-, KDM- oder .PEM-Zertifikatsdateien auswählen",
-                                    "Seleccionar archivos CPL, KDM o certificado .PEM");
-                                dlg.Filter = "Cinema Files (*.xml;*.pem;*.cer;*.crt)|*.xml;*.pem;*.cer;*.crt|All Files (*.*)|*.*";
+                                    "CPL, KDM, .PEM veya .ZIP Sertifika Dosyalarını Seçin",
+                                    "Select CPL, KDM, .PEM, or .ZIP Certificate Files",
+                                    "CPL-, KDM-, .PEM- oder .ZIP-Zertifikatsdateien auswählen",
+                                    "Seleccionar archivos CPL, KDM, .PEM o .ZIP");
+                                dlg.Filter = "Cinema Files & ZIP (*.xml;*.pem;*.cer;*.crt;*.zip)|*.xml;*.pem;*.cer;*.crt;*.zip|All Files (*.*)|*.*";
                                 dlg.Multiselect = true;
                                 if (dlg.ShowDialog(this) == DialogResult.OK)
                                     PostToUi("simple_result", _simpleAnalyzer.AddPaths(dlg.FileNames, _uiLang));
@@ -255,6 +326,122 @@ namespace CineOPS.Baksi
 
                         case "simple_clear":
                             PostToUi("simple_result", _simpleAnalyzer.Clear(_uiLang));
+                            break;
+
+                        case "vault_pick_files":
+                            using (OpenFileDialog dlg = new OpenFileDialog())
+                            {
+                                dlg.Title = Loc.Pick(_uiLang,
+                                    "Salonlarım İçin .PEM / .CER / .CRT veya .ZIP Sertifika Paketlerini Seçin",
+                                    "Select .PEM / .CER / .CRT or .ZIP Certificate Archives for My Screens",
+                                    ".PEM- / .CER- / .CRT- oder .ZIP-Zertifikatspakete für Meine Säle auswählen",
+                                    "Seleccionar certificados .PEM / .CER / .CRT o paquetes .ZIP para Mis Salas");
+                                dlg.Filter = "DCI Certificates & ZIP (*.pem;*.cer;*.crt;*.zip)|*.pem;*.cer;*.crt;*.zip|All Files (*.*)|*.*";
+                                dlg.Multiselect = true;
+                                if (dlg.ShowDialog(this) == DialogResult.OK)
+                                    ImportIntoVaultAndNotify(dlg.FileNames);
+                            }
+                            break;
+
+                        case "vault_pick_folder":
+                            using (FolderBrowserDialog fd = new FolderBrowserDialog())
+                            {
+                                fd.Description = Loc.Pick(_uiLang,
+                                    "Salon .PEM Sertifikalarını İçeren Klasörü Seçin",
+                                    "Select Folder Containing Screen .PEM Certificates",
+                                    "Ordner mit Saal-.PEM-Zertifikaten auswählen",
+                                    "Seleccionar carpeta con certificados .PEM de salas");
+                                if (fd.ShowDialog(this) == DialogResult.OK)
+                                    ImportIntoVaultAndNotify(new[] { fd.SelectedPath });
+                            }
+                            break;
+
+                        case "vault_save_loaded_pem":
+                            {
+                                string pemPath = root.TryGetProperty("path", out JsonElement pp) ? pp.GetString() : "";
+                                if (!string.IsNullOrWhiteSpace(pemPath))
+                                    ImportIntoVaultAndNotify(new[] { pemPath });
+                            }
+                            break;
+
+                        case "vault_rename":
+                            {
+                                string vid = root.TryGetProperty("id", out JsonElement idEl) ? idEl.GetString() : "";
+                                string sName = root.TryGetProperty("screenName", out JsonElement snEl) ? snEl.GetString() : "";
+                                PostToUi("vault_result", _screenVault.RenameScreen(vid, sName, _uiLang));
+                                PostToUi("simple_result", _simpleAnalyzer.GetCurrent(_uiLang));
+                            }
+                            break;
+
+                        case "vault_replace_pem":
+                            {
+                                string vid = root.TryGetProperty("id", out JsonElement idEl) ? idEl.GetString() : "";
+                                using (OpenFileDialog dlg = new OpenFileDialog())
+                                {
+                                    dlg.Title = Loc.Pick(_uiLang,
+                                        "Bu Salon İçin Yeni .PEM veya .ZIP Sertifika Paketini Seçin",
+                                        "Select Replacement .PEM or .ZIP Certificate Archive for This Screen",
+                                        "Neues .PEM-Zertifikat oder .ZIP-Paket für diesen Saal auswählen",
+                                        "Seleccionar nuevo certificado .PEM o paquete .ZIP para esta sala");
+                                    dlg.Filter = "DCI Certificates & ZIP (*.pem;*.cer;*.crt;*.zip)|*.pem;*.cer;*.crt;*.zip|All Files (*.*)|*.*";
+                                    if (dlg.ShowDialog(this) == DialogResult.OK)
+                                    {
+                                        bool replaced;
+                                        var vRes = _screenVault.ReplaceScreenPem(vid, dlg.FileName, _uiLang, out replaced);
+                                        PostToUi("vault_result", vRes);
+                                        PostToUi("simple_result", _simpleAnalyzer.GetCurrent(_uiLang));
+                                        PostToUi("toast", new
+                                        {
+                                            message = replaced
+                                                ? Loc.Pick(_uiLang, "Salon sertifikası güncellendi.", "Screen certificate updated.", "Saal-Zertifikat aktualisiert.", "Certificado de sala actualizado.")
+                                                : Loc.Pick(_uiLang, "Geçerli bir X.509 .PEM sertifikası okunamadı.", "Could not parse a valid X.509 .PEM certificate.", "Kein gültiges X.509-.PEM-Zertifikat erkannt.", "No se pudo leer un certificado X.509 .PEM válido.")
+                                        });
+                                    }
+                                }
+                            }
+                            break;
+
+                        case "vault_remove":
+                            {
+                                string vid = root.TryGetProperty("id", out JsonElement idEl) ? idEl.GetString() : "";
+                                PostToUi("vault_result", _screenVault.RemoveScreen(vid, _uiLang));
+                                PostToUi("simple_result", _simpleAnalyzer.GetCurrent(_uiLang));
+                            }
+                            break;
+
+                        case "vault_clear_all":
+                            PostToUi("vault_result", _screenVault.ClearAll(_uiLang));
+                            PostToUi("simple_result", _simpleAnalyzer.GetCurrent(_uiLang));
+                            PostToUi("toast", new
+                            {
+                                message = Loc.Pick(_uiLang,
+                                    "Kayıtlı tüm salon sertifikaları temizlendi.",
+                                    "All saved screen certificates cleared.",
+                                    "Alle gespeicherten Saal-Zertifikate gelöscht.",
+                                    "Todos los certificados de sala guardados se han eliminado.")
+                            });
+                            break;
+
+                        case "copy_text":
+                            {
+                                string txtCopy = root.TryGetProperty("text", out JsonElement ctEl) ? ctEl.GetString() : "";
+                                if (!string.IsNullOrEmpty(txtCopy))
+                                {
+                                    string plainText = txtCopy.Replace("\r\n", "\n").Replace("\r", "\n").Replace("\n", Environment.NewLine);
+                                    DataObject dataObj = new DataObject();
+                                    dataObj.SetData(DataFormats.UnicodeText, true, plainText);
+                                    dataObj.SetData(DataFormats.Text, true, plainText);
+                                    Clipboard.SetDataObject(dataObj, true);
+                                    PostToUi("toast", new
+                                    {
+                                        message = Loc.Pick(_uiLang,
+                                            "Salon bilgileri düz metin (Text) olarak kopyalandı.",
+                                            "Screen details copied as plain text.",
+                                            "Saaldaten als Klartext kopiert.",
+                                            "Datos de sala copiados como texto sin formato.")
+                                    });
+                                }
+                            }
                             break;
 
                         case "reset_all":
@@ -344,6 +531,7 @@ namespace CineOPS.Baksi
                                         "Iniciando validación detallada del DCP...")
                                 });
 
+                                var vaultSnapshot = _screenVault.GetViews(runLang);
                                 DeepCheckResult dRes = await Task.Run(() => DeepDcpValidator.Validate(
                                     dcpPath,
                                     ovPath,
@@ -351,7 +539,8 @@ namespace CineOPS.Baksi
                                     sha1,
                                     runLang,
                                     (pct, stage) => BeginInvoke(new Action(() => PostToUi("deep_progress", new { pct, stage }))),
-                                    ct));
+                                    ct,
+                                    vaultSnapshot));
 
                                 if (dRes.Ok) _lastDeepResult = dRes;
                                 PostToUi("deep_result", dRes);
@@ -592,6 +781,35 @@ namespace CineOPS.Baksi
                         "Sin conexión a internet (Modo cabina sin conexión).")
                 };
             }
+        }
+
+        private void ImportIntoVaultAndNotify(IEnumerable<string> paths)
+        {
+            int added, updated;
+            var vRes = _screenVault.ImportPaths(paths, _uiLang, out added, out updated);
+            PostToUi("vault_result", vRes);
+            PostToUi("simple_result", _simpleAnalyzer.GetCurrent(_uiLang));
+
+            string msg;
+            if (added == 0 && updated == 0)
+            {
+                msg = Loc.Pick(_uiLang,
+                    "Geçerli bir X.509 .PEM / .CER / .CRT sertifikası bulunamadı.",
+                    "No valid X.509 .PEM / .CER / .CRT certificate found.",
+                    "Kein gültiges X.509-.PEM-/.CER-/.CRT-Zertifikat gefunden.",
+                    "No se encontró ningún certificado X.509 .PEM / .CER / .CRT válido.");
+            }
+            else
+            {
+                msg = string.Format(
+                    Loc.Pick(_uiLang,
+                        "✓ Salonlarım güncellendi ({0} yeni eklendi, {1} güncellendi).",
+                        "✓ My Screens updated ({0} added, {1} updated).",
+                        "✓ Meine Säle aktualisiert ({0} neu, {1} aktualisiert).",
+                        "✓ Mis Salas actualizadas ({0} nuevas, {1} actualizadas)."),
+                    added, updated);
+            }
+            PostToUi("toast", new { message = msg });
         }
 
         private void CancelActiveWork()

@@ -20,7 +20,7 @@
 
 ---
 
-**CINEOPS · BAKSI** (`v1.1.0`) is a zero-telemetry, **100% offline** Windows desktop utility engineered by [**CINEOPS**](https://www.cineops.com.tr) for cinema projectionists, field engineers, post-production laboratories, and theatrical distributors. Built natively in pure C# (`.NET 8 + WebView2`) with instant **4-language switching (`English`, `Türkçe`, `Deutsch`, `Español`)**, it cross-validates Digital Cinema Packages (**DCP**), Composition Playlists (**CPL**), Key Delivery Messages (**KDM**), and X.509 DCI MediaBlock server certificates (**`.pem / .cer / .crt`**) in seconds before showtime.
+**CINEOPS · BAKSI** (`v1.2.0`) is a zero-telemetry, **100% offline** Windows desktop utility engineered by [**CINEOPS**](https://www.cineops.com.tr) for cinema projectionists, field engineers, post-production laboratories, and theatrical distributors. Built natively in pure C# (`.NET 8 + WebView2`) with instant **4-language switching (`English`, `Türkçe`, `Deutsch`, `Español`)**, it cross-validates Digital Cinema Packages (**DCP**), Composition Playlists (**CPL**), Key Delivery Messages (**KDM**), and X.509 DCI MediaBlock server certificates (**`.pem / .cer / .crt / .zip`**) in seconds before showtime—featuring a local **`My Screens (.PEM)`** auditorium vault for automatic KDM-to-screen matching.
 
 ---
 
@@ -60,29 +60,37 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
   <tr>
     <td width="50%">
       <a href="docs/screenshots/en/01-Simple-Check-3Way-Compatibility.png">
-        <img src="docs/screenshots/en/01-Simple-Check-3Way-Compatibility.png" alt="Quick Check — 3-Way CPL, KDM & .PEM Match" />
+        <img src="docs/screenshots/en/01-Simple-Check-3Way-Compatibility.png" alt="Quick Check — Automatic KDM to Screen Match" />
       </a>
-      <p align="center"><sub><strong>01 · Quick Check:</strong> Instant 3-way <code>CPL ↔ KDM ↔ .PEM</code> hardware &amp; <code>dnQualifier</code> verification</sub></p>
+      <p align="center"><sub><strong>01 · Quick Check:</strong> Instant <code>CPL ↔ KDM ↔ My Screens (.PEM)</code> hardware &amp; <code>dnQualifier</code> verification</sub></p>
     </td>
     <td width="50%">
-      <a href="docs/screenshots/en/03-Storage-Speed-Benchmark.png">
-        <img src="docs/screenshots/en/03-Storage-Speed-Benchmark.png" alt="Live MXF Storage Speed Benchmark" />
+      <a href="docs/screenshots/en/05-My-Screens-PEM-Vault.png">
+        <img src="docs/screenshots/en/05-My-Screens-PEM-Vault.png" alt="My Screens (.PEM) Auditorium Vault" />
       </a>
-      <p align="center"><sub><strong>02 · Storage Benchmark:</strong> Real MXF block read + SHA-1 throughput test &amp; USB 2.0 bottleneck detection</sub></p>
+      <p align="center"><sub><strong>02 · My Screens (.PEM):</strong> Local auditorium vault, smart <code>.ZIP</code> chain selection &amp; 1-click plain-text copy</sub></p>
     </td>
   </tr>
   <tr>
     <td width="50%">
+      <a href="docs/screenshots/en/03-Storage-Speed-Benchmark.png">
+        <img src="docs/screenshots/en/03-Storage-Speed-Benchmark.png" alt="Live MXF Storage Speed Benchmark" />
+      </a>
+      <p align="center"><sub><strong>03 · Storage Benchmark:</strong> Real MXF block read + SHA-1 throughput test &amp; USB 2.0 bottleneck detection</sub></p>
+    </td>
+    <td width="50%">
       <a href="docs/screenshots/en/02-Detailed-DCP-Validation-SHA1.png">
         <img src="docs/screenshots/en/02-Detailed-DCP-Validation-SHA1.png" alt="Deep DCP & PKL SHA-1 Validation" />
       </a>
-      <p align="center"><sub><strong>03 · Detailed Check:</strong> SMPTE/Interop schemas, XML-DSig, binary MXF KLV headers &amp; PKL SHA-1 audit</sub></p>
+      <p align="center"><sub><strong>04 · Detailed Check:</strong> SMPTE/Interop schemas, XML-DSig, binary MXF KLV headers &amp; PKL SHA-1 audit</sub></p>
     </td>
-    <td width="50%">
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
       <a href="docs/screenshots/en/04-Live-A4-Technical-Report.png">
-        <img src="docs/screenshots/en/04-Live-A4-Technical-Report.png" alt="Live Multilingual Vector A4 Report" />
+        <img src="docs/screenshots/en/04-Live-A4-Technical-Report.png" width="52%" alt="Live Multilingual Vector A4 Report" />
       </a>
-      <p align="center"><sub><strong>04 · Live A4 Technical Report:</strong> Vector PDF &amp; TXT export in <code>EN · TR · DE · ES</code> + one-click reset</sub></p>
+      <p align="center"><sub><strong>05 · Live A4 Technical Report:</strong> Vector PDF &amp; TXT export in <code>EN · TR · DE · ES</code> + one-click reset</sub></p>
     </td>
   </tr>
 </table>
@@ -91,7 +99,12 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
 
 ## Key Features
 
-### 1. Instant 3-Way Hardware Match (`CPL ↔ KDM ↔ .PEM`)
+### 1. `My Screens (.PEM)` Local Vault & Smart `.ZIP` Certificate Selection (`New in v1.2.0`)
+- **Save Auditorium Certificates Once:** Register each auditorium's MediaBlock certificate (`Screen 1`, `Screen 2`, `IMAX`, `VIP`, etc.) in the local **`My Screens (.PEM)`** vault (`%LocalAppData%\CINEOPS\BAKSI\screens_vault.json`). Whenever you load single or batch KDMs in *Quick Check* or *Detailed Check*, BAKSI automatically highlights which auditorium each KDM belongs to (`✓ Compatible: Screen 2`) and flags saved screens missing a KDM.
+- **Direct Manufacturer `.ZIP` / `.dcicerts.zip` Import (Zero Unzipping Required):** Drop raw certificate `.zip` archives downloaded straight from Dolby (`cert_Dolby256-CAT862-*.zip`), Dolby/Doremi (`*.dcicerts.zip` with 6 files), Barco, or GDC. BAKSI automatically filters out standalone Root/Intermediate CAs, non-KDM `SMS` management certs, and legacy `MPEG-2` certs, selecting the official **SHA-256 full X.509 certificate chain (`.pem`)** automatically.
+- **1-Click Plain-Text Screen Info Copy & Dynamic Localization:** Copy `Screen | Brand | Model | MediaBlock S/N` cleanly as unformatted plain text for distributor KDM requests; standard auditorium names (`Screen 1 ↔ Salon 1 ↔ Saal 1 ↔ Sala 1`) automatically adapt when switching languages.
+
+### 2. Instant 3-Way Hardware Match (`CPL ↔ KDM ↔ .PEM`)
 - **CPL Metadata Inspection:** Parses `SMPTE` / `Interop` packaging standard, edit rate (`24 / 25 / 48 fps`), picture resolution & aspect ratio (`2K / 4K`, `Flat / Scope / Full`), audio channel configuration (`5.1 / 7.1 / Dolby Atmos`), reel count, encryption status, and `CPL UUID`.
 - **Single & Batch KDM Folder Analysis:** Inspects individual KDMs or entire multi-screen distributor folders at once—verifying target `CPL UUID`, exact local/UTC validity windows, target device `dnQualifier`, and server serial numbers.
 - **X.509 DCI MediaBlock Certificate Parser (`.pem / .cer / .crt`):** Native ASN.1 DER chain reader extracting the leaf MediaBlock certificate, device `dnQualifier` (`OID 2.5.4.46`), manufacturer root/CA `dnQualifier`, brand, model, and hardware serial across all major DCI ecosystems:
@@ -102,16 +115,16 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
   - **Christie:** `IMB-S2 / IMB-S3 / IMB-S4`, `CineLife`
   - **Qube & NEC:** `XP-I / XP-D`, `NC-Series`
 
-### 2. Deep DCP Package Validation & Live Storage Speed Benchmark
+### 3. Deep DCP Package Validation & Live Storage Speed Benchmark
 - **Full SMPTE & Interop Compliance:** Audits `ASSETMAP`, `VOLINDEX`, `PKL`, and `CPL` structure, `SMPTE ST 430-2` XML digital signatures (`XML-DSig`), `SMPTE ST 377-1` binary `MXF KLV` essence headers, `ISDCF` naming conventions, and `OV + VF` supplemental package linkage.
 - **PKL SHA-1 Integrity Engine & Fast Structural Mode:** Verifies multi-hundred-GB `.mxf` essence hashes with live `MB/s` throughput telemetry—or uncheck *PKL SHA-1* right before a tight showtime for a 3-second structural & cryptographic audit.
 - **Pre-Ingest Drive Speed Benchmark:** Measures sequential read + SHA-1 speed over an actual `256 MB` MXF slice on external CRU, SSD, USB 3.x, or NAS media, flagging USB 2.0 bottlenecks (`< 45 MB/s`) and predicting exact full-scan duration.
 
-### 3. Live Multilingual A4 Reports (`PDF` & `TXT`)
+### 4. Live Multilingual A4 Reports (`PDF` & `TXT`)
 - Real-time A4 print sheet preview (`Feature Title — MediaBlock_Serial Technical Check`) switchable on the fly between **English, Türkçe, Deutsch, and Español**—ideal for sending standardized technical diagnostics to international distributors and mastering labs.
 - **One-Click Clear Screen:** Resets Quick Check, Detailed Check, and Report workspaces cleanly for the next feature film.
 
-### 4. 100% Offline & Pure C# Architecture
+### 5. 100% Offline & Pure C# Architecture
 - **Zero Data Transmission:** No CPLs, KDM keys, file names, or `.pem` certificates ever leave your machine. Network access occurs *only* if you manually click **"Check for updates"** in *Help / About* to query GitHub Releases.
 - **Zero Bundled Third-Party `.exe` Binaries:** Every XML, ASN.1 DER X.509, XML-DSig, MXF KLV, and SHA-1 parser is implemented natively in managed C# (`.NET 8`).
 
@@ -126,7 +139,7 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
 <summary><strong>🇹🇷 Türkçe Dokümantasyon ve Ekran Görüntüleri (Turkish)</strong></summary>
 <br/>
 
-**CINEOPS · BAKSI (`v1.1.0`)**, sinema makinistleri, teknik operasyon ekipleri, post-prodüksiyon stüdyoları ve dağıtımcılar için [**CINEOPS**](https://www.cineops.com.tr) tarafından geliştirilmiş **%100 çevrimdışı (offline), ücretsiz ve MIT açık kaynak lisanslı** bir DCP, CPL, KDM ve DCI MediaBlock sertifikası (`.pem`) analiz uygulamasıdır.
+**CINEOPS · BAKSI (`v1.2.0`)**, sinema makinistleri, teknik operasyon ekipleri, post-prodüksiyon stüdyoları ve dağıtımcılar için [**CINEOPS**](https://www.cineops.com.tr) tarafından geliştirilmiş **%100 çevrimdışı (offline), ücretsiz ve MIT açık kaynak lisanslı** bir DCP, CPL, KDM ve DCI MediaBlock sertifikası (`.pem / .zip`) analiz uygulamasıdır. `v1.2.0` ile eklenen **Salonlarım (`.PEM`)** yerel sertifika kasası sayesinde üretici `.ZIP` (`.dcicerts.zip`) arşivlerinden doğru zincir sertifikası otomatik seçilir ve yüklenen her KDM'nin hangi salonla uyumlu olduğu (`✓ Salon 2 ile Uyumlu`) anında gösterilir.
 
 - 🟢 [**Microsoft Store'dan İndir (Windows 10 / 11 Resmi Kurulum)**](https://apps.microsoft.com/detail/9NS2619HRM2T)
 - 🎬 [**Sesli 1080p Türkçe Kullanım Videosu ve Adım Adım Rehber (`cineops.com.tr/baksi`)**](https://www.cineops.com.tr/baksi/?lang=tr)
@@ -135,22 +148,28 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
 <table>
   <tr>
     <td width="50%">
-      <a href="docs/screenshots/tr/01-Simple-Check-3Way-Compatibility.png"><img src="docs/screenshots/tr/01-Simple-Check-3Way-Compatibility.png" alt="Basit İnceleme — 3'lü Uyumluluk" /></a>
-      <p align="center"><sub><strong>01 · Basit İnceleme:</strong> <code>CPL ↔ KDM ↔ .PEM</code> 3'lü uyumluluk ve <code>dnQualifier</code> doğrulaması</sub></p>
+      <a href="docs/screenshots/tr/01-Simple-Check-3Way-Compatibility.png"><img src="docs/screenshots/tr/01-Simple-Check-3Way-Compatibility.png" alt="Basit İnceleme — Otomatik Salon Eşleşmesi" /></a>
+      <p align="center"><sub><strong>01 · Basit İnceleme:</strong> <code>CPL ↔ KDM ↔ Salonlarım (.PEM)</code> otomatik salon ve <code>dnQualifier</code> doğrulaması</sub></p>
     </td>
     <td width="50%">
-      <a href="docs/screenshots/tr/03-Storage-Speed-Benchmark.png"><img src="docs/screenshots/tr/03-Storage-Speed-Benchmark.png" alt="Ortam Hız Testi" /></a>
-      <p align="center"><sub><strong>02 · Ortam Hız Testi:</strong> Canlı MXF okuma hızı, tahmini süre ve USB 2.0 darboğaz tespiti</sub></p>
+      <a href="docs/screenshots/tr/05-My-Screens-PEM-Vault.png"><img src="docs/screenshots/tr/05-My-Screens-PEM-Vault.png" alt="Salonlarım (.PEM) Sertifika Kasası" /></a>
+      <p align="center"><sub><strong>02 · Salonlarım (.PEM):</strong> Akıllı <code>.ZIP</code> zincir seçimi ve tek tıkla düz metin salon bilgisi kopyalama</sub></p>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <a href="docs/screenshots/tr/02-Detailed-DCP-Validation-SHA1.png"><img src="docs/screenshots/tr/02-Detailed-DCP-Validation-SHA1.png" alt="Ayrıntılı DCP ve PKL SHA-1 Denetimi" /></a>
-      <p align="center"><sub><strong>03 · Ayrıntılı İnceleme:</strong> SMPTE şemaları, XML imzaları, MXF KLV başlıkları ve PKL SHA-1 bütünlüğü</sub></p>
+      <a href="docs/screenshots/tr/03-Storage-Speed-Benchmark.png"><img src="docs/screenshots/tr/03-Storage-Speed-Benchmark.png" alt="Ortam Hız Testi" /></a>
+      <p align="center"><sub><strong>03 · Ortam Hız Testi:</strong> Canlı MXF okuma hızı, tahmini süre ve USB 2.0 darboğaz tespiti</sub></p>
     </td>
     <td width="50%">
-      <a href="docs/screenshots/tr/04-Live-A4-Technical-Report.png"><img src="docs/screenshots/tr/04-Live-A4-Technical-Report.png" alt="Canlı A4 Teknik Rapor" /></a>
-      <p align="center"><sub><strong>04 · Canlı A4 Rapor:</strong> 4 dilde vektörel PDF / TXT çıktısı ve tek tıkla Ekranı Temizle</sub></p>
+      <a href="docs/screenshots/tr/02-Detailed-DCP-Validation-SHA1.png"><img src="docs/screenshots/tr/02-Detailed-DCP-Validation-SHA1.png" alt="Ayrıntılı DCP ve PKL SHA-1 Denetimi" /></a>
+      <p align="center"><sub><strong>04 · Ayrıntılı İnceleme:</strong> SMPTE şemaları, XML imzaları, MXF KLV başlıkları ve PKL SHA-1 bütünlüğü</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <a href="docs/screenshots/tr/04-Live-A4-Technical-Report.png"><img src="docs/screenshots/tr/04-Live-A4-Technical-Report.png" width="52%" alt="Canlı A4 Teknik Rapor" /></a>
+      <p align="center"><sub><strong>05 · Canlı A4 Rapor:</strong> 4 dilde vektörel PDF / TXT çıktısı ve tek tıkla Ekranı Temizle</sub></p>
     </td>
   </tr>
 </table>
@@ -162,7 +181,7 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
 <summary><strong>🇩🇪 Deutsche Programmoberfläche &amp; Kurzübersicht (German)</strong></summary>
 <br/>
 
-**CINEOPS · BAKSI (`v1.1.0`)** ist ein kostenloses, quelloffenes (`MIT-Lizenz`) und zu **100 % offline** arbeitendes Windows-Prüfwerkzeug für Vorführkabinen, Kinotechniker, Verleiher und Kopierwerke zur schnellen Validierung von **DCPs**, **CPLs**, **KDM-Schlüsseln** und **X.509-MediaBlock-Zertifikaten (`.pem`)**.
+**CINEOPS · BAKSI (`v1.2.0`)** ist ein kostenloses, quelloffenes (`MIT-Lizenz`) und zu **100 % offline** arbeitendes Windows-Prüfwerkzeug für Vorführkabinen, Kinotechniker, Verleiher und Kopierwerke zur schnellen Validierung von **DCPs**, **CPLs**, **KDM-Schlüsseln** und **X.509-MediaBlock-Zertifikaten (`.pem / .zip`)** – inklusive lokalem **`Meine Säle (.PEM)`**-Zertifikatsspeicher für den automatischen KDM-Saalabgleich.
 
 - 🟢 [**Aus dem Microsoft Store laden (Windows 10 / 11)**](https://apps.microsoft.com/detail/9NS2619HRM2T)
 - 🎬 [**Interaktive Schritt-für-Schritt-Anleitung auf Deutsch (`cineops.com.tr/baksi`)**](https://www.cineops.com.tr/baksi/?lang=de)
@@ -170,22 +189,28 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
 <table>
   <tr>
     <td width="50%">
-      <a href="docs/screenshots/de/01-Simple-Check-3Way-Compatibility.png"><img src="docs/screenshots/de/01-Simple-Check-3Way-Compatibility.png" alt="Schnellprüfung — 3-Wege-Kompatibilität" /></a>
-      <p align="center"><sub><strong>01 · Schnellprüfung:</strong> 3-Wege-Abgleich zwischen <code>CPL ↔ KDM ↔ .PEM</code></sub></p>
+      <a href="docs/screenshots/de/01-Simple-Check-3Way-Compatibility.png"><img src="docs/screenshots/de/01-Simple-Check-3Way-Compatibility.png" alt="Schnellprüfung — Automatischer Saalabgleich" /></a>
+      <p align="center"><sub><strong>01 · Schnellprüfung:</strong> Automatischer Abgleich <code>CPL ↔ KDM ↔ Meine Säle (.PEM)</code></sub></p>
     </td>
     <td width="50%">
-      <a href="docs/screenshots/de/03-Storage-Speed-Benchmark.png"><img src="docs/screenshots/de/03-Storage-Speed-Benchmark.png" alt="Laufwerks-Geschwindigkeitstest" /></a>
-      <p align="center"><sub><strong>02 · Geschwindigkeitstest:</strong> Reale MXF-Leserate &amp; Zeitprognose</sub></p>
+      <a href="docs/screenshots/de/05-My-Screens-PEM-Vault.png"><img src="docs/screenshots/de/05-My-Screens-PEM-Vault.png" alt="Meine Säle (.PEM)" /></a>
+      <p align="center"><sub><strong>02 · Meine Säle (.PEM):</strong> Direkter <code>.ZIP</code>-Import &amp; 1-Klick-Klartext-Kopie der Saaldaten</sub></p>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <a href="docs/screenshots/de/02-Detailed-DCP-Validation-SHA1.png"><img src="docs/screenshots/de/02-Detailed-DCP-Validation-SHA1.png" alt="Detailprüfung & PKL-SHA-1" /></a>
-      <p align="center"><sub><strong>03 · Detailprüfung:</strong> SMPTE-Struktur, XML-Signaturen, MXF-Header &amp; PKL-SHA-1</sub></p>
+      <a href="docs/screenshots/de/03-Storage-Speed-Benchmark.png"><img src="docs/screenshots/de/03-Storage-Speed-Benchmark.png" alt="Laufwerks-Geschwindigkeitstest" /></a>
+      <p align="center"><sub><strong>03 · Geschwindigkeitstest:</strong> Reale MXF-Leserate &amp; Zeitprognose</sub></p>
     </td>
     <td width="50%">
-      <a href="docs/screenshots/de/04-Live-A4-Technical-Report.png"><img src="docs/screenshots/de/04-Live-A4-Technical-Report.png" alt="Live-A4-Bericht" /></a>
-      <p align="center"><sub><strong>04 · Live-A4-Bericht:</strong> Druckfertiger PDF- und TXT-Export in 4 Sprachen</sub></p>
+      <a href="docs/screenshots/de/02-Detailed-DCP-Validation-SHA1.png"><img src="docs/screenshots/de/02-Detailed-DCP-Validation-SHA1.png" alt="Detailprüfung & PKL-SHA-1" /></a>
+      <p align="center"><sub><strong>04 · Detailprüfung:</strong> SMPTE-Struktur, XML-Signaturen, MXF-Header &amp; PKL-SHA-1</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <a href="docs/screenshots/de/04-Live-A4-Technical-Report.png"><img src="docs/screenshots/de/04-Live-A4-Technical-Report.png" width="52%" alt="Live-A4-Bericht" /></a>
+      <p align="center"><sub><strong>05 · Live-A4-Bericht:</strong> Druckfertiger PDF- und TXT-Export in 4 Sprachen</sub></p>
     </td>
   </tr>
 </table>
@@ -197,7 +222,7 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
 <summary><strong>🇪🇸 Interfaz en Español y Resumen (Spanish)</strong></summary>
 <br/>
 
-**CINEOPS · BAKSI (`v1.1.0`)** es una herramienta gratuita, de código abierto (`Licencia MIT`) y **100 % sin conexión (offline)** para cabinas de proyección, ingenieros de cine digital, distribuidoras y laboratorios que permite validar paquetes **DCP**, **CPL**, llaves **KDM** y certificados **MediaBlock X.509 (`.pem`)** en segundos.
+**CINEOPS · BAKSI (`v1.2.0`)** es una herramienta gratuita, de código abierto (`Licencia MIT`) y **100 % sin conexión (offline)** para cabinas de proyección, ingenieros de cine digital, distribuidoras y laboratorios que permite validar paquetes **DCP**, **CPL**, llaves **KDM** y certificados **MediaBlock X.509 (`.pem / .zip`)** en segundos — ahora con bóveda local **`Mis Salas (.PEM)`** para coincidencia automática de llaves KDM por sala.
 
 - 🟢 [**Obtener en Microsoft Store (Windows 10 / 11)**](https://apps.microsoft.com/detail/9NS2619HRM2T)
 - 🎬 [**Guía Interactiva Paso a Paso en Español (`cineops.com.tr/baksi`)**](https://www.cineops.com.tr/baksi/?lang=es)
@@ -205,22 +230,28 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
 <table>
   <tr>
     <td width="50%">
-      <a href="docs/screenshots/es/01-Simple-Check-3Way-Compatibility.png"><img src="docs/screenshots/es/01-Simple-Check-3Way-Compatibility.png" alt="Inspección Rápida — Compatibilidad Triple" /></a>
-      <p align="center"><sub><strong>01 · Inspección Rápida:</strong> Validación triple <code>CPL ↔ KDM ↔ .PEM</code></sub></p>
+      <a href="docs/screenshots/es/01-Simple-Check-3Way-Compatibility.png"><img src="docs/screenshots/es/01-Simple-Check-3Way-Compatibility.png" alt="Inspección Rápida — Coincidencia Automática de Sala" /></a>
+      <p align="center"><sub><strong>01 · Inspección Rápida:</strong> Validación automática <code>CPL ↔ KDM ↔ Mis Salas (.PEM)</code></sub></p>
     </td>
     <td width="50%">
-      <a href="docs/screenshots/es/03-Storage-Speed-Benchmark.png"><img src="docs/screenshots/es/03-Storage-Speed-Benchmark.png" alt="Prueba de Velocidad MXF" /></a>
-      <p align="center"><sub><strong>02 · Prueba de Velocidad:</strong> Lectura MXF en vivo y detección USB 2.0</sub></p>
+      <a href="docs/screenshots/es/05-My-Screens-PEM-Vault.png"><img src="docs/screenshots/es/05-My-Screens-PEM-Vault.png" alt="Mis Salas (.PEM)" /></a>
+      <p align="center"><sub><strong>02 · Mis Salas (.PEM):</strong> Selección inteligente desde <code>.ZIP</code> y copia de datos en texto plano</sub></p>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <a href="docs/screenshots/es/02-Detailed-DCP-Validation-SHA1.png"><img src="docs/screenshots/es/02-Detailed-DCP-Validation-SHA1.png" alt="Validación Profunda DCP y PKL SHA-1" /></a>
-      <p align="center"><sub><strong>03 · Inspección Detallada:</strong> Esquemas SMPTE, firmas XML, MXF KLV y PKL SHA-1</sub></p>
+      <a href="docs/screenshots/es/03-Storage-Speed-Benchmark.png"><img src="docs/screenshots/es/03-Storage-Speed-Benchmark.png" alt="Prueba de Velocidad MXF" /></a>
+      <p align="center"><sub><strong>03 · Prueba de Velocidad:</strong> Lectura MXF en vivo y detección USB 2.0</sub></p>
     </td>
     <td width="50%">
-      <a href="docs/screenshots/es/04-Live-A4-Technical-Report.png"><img src="docs/screenshots/es/04-Live-A4-Technical-Report.png" alt="Informe Técnico A4 en Vivo" /></a>
-      <p align="center"><sub><strong>04 · Informe Técnico A4:</strong> Exportación vectorial PDF / TXT en 4 idiomas</sub></p>
+      <a href="docs/screenshots/es/02-Detailed-DCP-Validation-SHA1.png"><img src="docs/screenshots/es/02-Detailed-DCP-Validation-SHA1.png" alt="Validación Profunda DCP y PKL SHA-1" /></a>
+      <p align="center"><sub><strong>04 · Inspección Detallada:</strong> Esquemas SMPTE, firmas XML, MXF KLV y PKL SHA-1</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <a href="docs/screenshots/es/04-Live-A4-Technical-Report.png"><img src="docs/screenshots/es/04-Live-A4-Technical-Report.png" width="52%" alt="Informe Técnico A4 en Vivo" /></a>
+      <p align="center"><sub><strong>05 · Informe Técnico A4:</strong> Exportación vectorial PDF / TXT en 4 idiomas</sub></p>
     </td>
   </tr>
 </table>

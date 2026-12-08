@@ -3,14 +3,15 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <AssemblyName>BAKSI</AssemblyName>
     <RootNamespace>CineOPS.Baksi</RootNamespace>
-    <Version>1.1.0</Version>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
-    <FileVersion>1.1.0.0</FileVersion>
+    <Version>1.2.0</Version>
+    <AssemblyVersion>1.2.0.0</AssemblyVersion>
+    <FileVersion>1.2.0.0</FileVersion>
     <Product>CINEOPS BAKSI — DCP Analiz Aracı</Product>
     <Company>CINEOPS</Company>
     <Authors>CINEOPS (Tuğushan ÖZDENER)</Authors>
@@ -28,10 +29,18 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
-    <PackageReference Include="System.Security.Cryptography.Xml" Version="8.0.2" />
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="8.0.3" />
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="UI\index.html" LogicalName="Baksi.UI.index.html" />
+    <EmbeddedResource Include="UI\styles.css" LogicalName="Baksi.UI.styles.css" />
+    <EmbeddedResource Include="UI\i18n.js" LogicalName="Baksi.UI.i18n.js" />
+    <EmbeddedResource Include="UI\app.js" LogicalName="Baksi.UI.app.js" />
+    <EmbeddedResource Include="UI\cineops-logo.svg" LogicalName="Baksi.UI.cineops-logo.svg" />
+    <EmbeddedResource Include="UI\cineops-app-icon-256.svg" LogicalName="Baksi.UI.cineops-app-icon-256.svg" />
+    <EmbeddedResource Include="Assets\baksi.ico" LogicalName="Baksi.Assets.baksi.ico" />
+
     <Content Include="Assets\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>

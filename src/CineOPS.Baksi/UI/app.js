@@ -20,6 +20,7 @@
     lang: detectInitialLang(),
     activeTab: "simple",
     simpleData: null,
+    vaultData: { screens: [], summaryText: "" },
     deepDcpPath: "",
     deepOvPath: "",
     deepKdmPath: "",
@@ -51,6 +52,12 @@
     const d = document.createElement("div");
     d.textContent = str == null ? "" : String(str);
     return d.innerHTML;
+  }
+
+  function stripHexFromSerial(raw) {
+    return String(raw == null ? "" : raw)
+      .replace(/\s*\((?:H\d+\s*\/\s*)?Hex:\s*[0-9A-Fa-f]+\)/gi, "")
+      .trim() || "-";
   }
 
   function showToast(text, canClear) {
@@ -116,6 +123,8 @@
     } else {
       renderSimple({ files: [], cpls: [], kdms: [], pems: [], totalSummaryText: "0", bottomStatusText: "" });
     }
+
+    renderVault(state.vaultData);
 
     if (notifyBackend) {
       send("set_lang", { lang });
@@ -190,6 +199,24 @@
   }
   wireDropzone(document.getElementById("simpleDropzone"), "simple");
   wireDropzone(document.getElementById("deepDropzone"), "deep");
+  wireDropzone(document.getElementById("vaultDropzone"), "vault");
+
+  // Block accidental browser refresh / view-source / print shortcuts while keeping Ctrl+C/V/X/A/Z
+  document.addEventListener("keydown", e => {
+    const k = (e.key || "").toLowerCase();
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (e.key === "F5" || e.key === "F3" || e.key === "F7" || e.key === "F12") {
+      e.preventDefault();
+      return;
+    }
+    if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+      e.preventDefault();
+      return;
+    }
+    if (ctrl && (k === "r" || k === "u" || k === "p" || k === "g" || k === "f" || k === "j" || (e.shiftKey && k === "i"))) {
+      e.preventDefault();
+    }
+  });
 
   // ---------------- FULL RESET ("EKRANI TEMİZLE") ----------------
   function triggerFullReset() {
@@ -253,12 +280,16 @@
       const c = data.compatibility;
       const lvlCls = c.level === "error" ? "error" : (c.level === "warn" ? "warn" : "");
       const icon = c.level === "error" ? "✗   " : (c.level === "warn" ? "⚠   " : "✓   ");
+      const detailsHtml = (c.details && c.details.length)
+        ? `<div class="compat-details-note selectable">ⓘ  ${c.details.map(d => esc(d)).join("  ·  ")}</div>`
+        : "";
       html += `<div class="compat-banner ${lvlCls}">
         <div class="compat-headline selectable">${icon}${esc(c.headline)}</div>
         <div class="compat-pills">
           ${c.cplKdmPillText ? `<div class="compat-pill ${c.cplKdmState === "error" ? "error" : (c.cplKdmState === "warn" ? "warn" : "")} selectable">${esc(c.cplKdmPillText)}</div>` : ""}
           ${c.kdmPemPillText ? `<div class="compat-pill ${c.kdmPemState === "error" ? "error" : (c.kdmPemState === "warn" ? "warn" : "")} selectable">${esc(c.kdmPemPillText)}</div>` : ""}
         </div>
+        ${detailsHtml}
       </div>`;
     }
 
@@ -287,12 +318,18 @@
     if (data.kdms && data.kdms.length === 1) {
       const k = data.kdms[0];
       const vCls = k.validityState === "active" ? "pill-green" : (k.validityState === "expired" ? "pill-red" : "pill-amber");
+      const hallPill = k.matchedScreenName
+        ? `<span class="pill pill-green">${esc(T("kdm_hall_ok", k.matchedScreenName))}</span>`
+        : ((data.vaultScreenCount > 0 && (!data.pems || data.pems.length === 0))
+            ? `<span class="pill pill-red">${esc(T("kdm_hall_none"))}</span>`
+            : "");
       html += `
         <div class="detail-card">
           <div class="detail-head">
             <div class="detail-head-left">
               <span class="pill pill-kdm">KDM</span>
               <span class="detail-title">${esc(T("kdm_details"))}</span>
+              ${hallPill}
             </div>
             <span class="pill ${vCls}">${esc(k.validityBadgeText)}</span>
           </div>
@@ -321,9 +358,16 @@
               let tagCls = k.validityState === "active" ? "pill-green" : "pill-red";
               let rowCls = "";
               if (k.cplMatchState === "matched" && k.pemMatchState === "matched") {
-                tagTxt = T("tag_cpl_pem_ok");
+                tagTxt = k.matchedScreenName ? `✓ ${k.matchedScreenName} · CPL + PEM` : T("tag_cpl_pem_ok");
                 tagCls = "pill-green";
                 rowCls = "matched-pem";
+              } else if (k.pemMatchState === "matched" && k.cplMatchState === "none") {
+                tagTxt = T("kdm_hall_ok", k.matchedScreenName || "PEM");
+                tagCls = "pill-green";
+                rowCls = "matched-pem";
+              } else if (k.cplMatchState === "matched" && k.pemMatchState === "mismatch") {
+                tagTxt = T("kdm_hall_none");
+                tagCls = "pill-amber";
               } else if (k.cplMatchState === "matched") {
                 tagTxt = T("tag_cpl_ok");
                 tagCls = "pill-blue";
@@ -331,11 +375,18 @@
                 tagTxt = T("tag_cpl_err");
                 tagCls = "pill-red";
                 rowCls = "mismatched";
+              } else if (k.pemMatchState === "mismatch") {
+                tagTxt = T("kdm_hall_none");
+                tagCls = "pill-red";
+                rowCls = "mismatched";
               }
+              const hallPrefix = k.matchedScreenName
+                ? `<span class="pill pill-green" style="margin-right:6px;">${esc(k.matchedScreenName)}</span>`
+                : "";
               return `
                 <div class="kdm-row-card ${rowCls}">
                   <div class="kdm-row-top">
-                    <span class="kv-val selectable">${String(idx + 1).padStart(2, "0")}&nbsp;&nbsp;${esc(k.mediablock.manufacturer)} · ${esc(k.mediablock.modelLabel)} (${esc(k.mediablock.serialDisplay)})</span>
+                    <span class="kv-val selectable">${String(idx + 1).padStart(2, "0")}&nbsp;&nbsp;${hallPrefix}${esc(k.mediablock.manufacturer)} · ${esc(k.mediablock.modelLabel)} (${esc(k.mediablock.serialDisplay)})</span>
                     <span class="pill ${tagCls}">${esc(tagTxt)}</span>
                   </div>
                   <div class="kdm-row-bot">
@@ -350,12 +401,16 @@
 
     (data.pems || []).forEach(pem => {
       const pCls = pem.validityState === "valid" ? "pill-blue" : "pill-red";
+      const vaultActionHtml = pem.matchedScreenName
+        ? `<span class="pill pill-green">${esc(T("v_saved_as", pem.matchedScreenName))}</span>`
+        : `<button class="btn-mini" data-save-loaded-pem="${esc(pem.filePath)}">${esc(T("v_btn_save_here"))}</button>`;
       html += `
         <div class="detail-card">
           <div class="detail-head">
             <div class="detail-head-left">
               <span class="pill pill-pem">PEM</span>
               <span class="detail-title">${esc(T("pem_details"))}</span>
+              ${vaultActionHtml}
             </div>
             <span class="pill ${pCls}">${esc(pem.validityBadgeText)}</span>
           </div>
@@ -371,6 +426,104 @@
     });
 
     rightEl.innerHTML = html;
+
+    rightEl.querySelectorAll("[data-save-loaded-pem]").forEach(btn => {
+      btn.addEventListener("click", () => send("vault_save_loaded_pem", { path: btn.dataset.saveLoadedPem }));
+    });
+  }
+
+  // ---------------- TAB 2B: SALONLARIM (.PEM) ----------------
+  document.getElementById("btnVaultPickFiles").addEventListener("click", () => send("vault_pick_files"));
+  document.getElementById("btnVaultPickFolder").addEventListener("click", () => send("vault_pick_folder"));
+  document.getElementById("btnVaultClearAll").addEventListener("click", () => send("vault_clear_all"));
+
+  function renderVault(vData) {
+    state.vaultData = vData || { screens: [], summaryText: "" };
+    const screens = state.vaultData.screens || [];
+
+    const navBadge = document.getElementById("navHallsCount");
+    if (navBadge) navBadge.textContent = String(screens.length);
+
+    document.getElementById("vaultFooterStatus").textContent = state.vaultData.summaryText || "";
+    document.getElementById("btnVaultClearAll").classList.toggle("hidden", screens.length === 0);
+
+    const emptyEl = document.getElementById("vaultEmptyState");
+    const gridEl = document.getElementById("vaultCardsGrid");
+
+    if (screens.length === 0) {
+      emptyEl.classList.remove("hidden");
+      gridEl.classList.add("hidden");
+      gridEl.innerHTML = "";
+      return;
+    }
+
+    emptyEl.classList.add("hidden");
+    gridEl.classList.remove("hidden");
+
+    gridEl.innerHTML = screens.map(s => {
+      const vCls = s.validityState === "valid" ? "pill-green" : "pill-red";
+      const cleanSn = stripHexFromSerial(s.mediablock.serialDisplay);
+      const fileTip = s.originalFileName + (s.addedAtText ? " · " + s.addedAtText : "");
+      return `
+        <div class="vault-card">
+          <div class="vault-card-head">
+            <div class="vault-name-wrap">
+              <input type="text" class="vault-name-inp" data-vault-rename="${esc(s.id)}" value="${esc(s.screenName)}" title="${esc(T("v_name_tip"))}" />
+            </div>
+            <span class="pill ${vCls}">${esc(s.validityBadgeText)}</span>
+          </div>
+
+          <div class="vault-meta-grid">
+            <div><div class="kv-lbl">${esc(T("lbl_brand"))}</div><div class="kv-val selectable">${esc(s.mediablock.manufacturer)}</div></div>
+            <div><div class="kv-lbl">${esc(T("lbl_model"))}</div><div class="kv-val selectable">${esc(s.mediablock.modelLabel)}</div></div>
+            <div><div class="kv-lbl">${esc(T("lbl_mediablock"))}</div><div class="kv-val vault-sn-val selectable">${esc(cleanSn)}</div></div>
+          </div>
+
+          <div class="vault-copy-row">
+            <button class="btn-mini btn-copy-hall" data-copy-hall="${esc(s.id)}" data-screen="${esc(s.screenName)}" data-brand="${esc(s.mediablock.manufacturer)}" data-model="${esc(s.mediablock.modelLabel)}" data-sn="${esc(cleanSn)}">${esc(T("v_btn_copy_info"))}</button>
+          </div>
+
+          <div class="vault-card-foot">
+            <div class="mono-line vault-dnq-foot selectable" title="${esc(s.mediablock.deviceDnQualifier)}"><strong>${esc(T("lbl_dev_dnq"))}</strong> ${esc(s.mediablock.deviceDnQualifier)}</div>
+            <div class="vault-foot-btns">
+              <button class="btn-mini" data-vault-replace="${esc(s.id)}" title="${esc(fileTip)}">${esc(T("v_btn_replace"))}</button>
+              <button class="btn-mini btn-mini-danger" data-vault-remove="${esc(s.id)}">${esc(T("v_btn_delete"))}</button>
+            </div>
+          </div>
+        </div>`;
+    }).join("");
+
+    gridEl.querySelectorAll("[data-vault-rename]").forEach(inp => {
+      inp.addEventListener("change", () => {
+        const val = inp.value.trim();
+        if (val) send("vault_rename", { id: inp.dataset.vaultRename, screenName: val });
+      });
+      inp.addEventListener("keydown", e => {
+        if (e.key === "Enter") inp.blur();
+      });
+    });
+
+    gridEl.querySelectorAll("[data-copy-hall]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const card = btn.closest(".vault-card");
+        const nameInp = card ? card.querySelector("[data-vault-rename]") : null;
+        const screenLabel = (nameInp && nameInp.value.trim()) ? nameInp.value.trim() : (btn.dataset.screen || "");
+        const copyLine = T("v_copy_tpl")
+          .replace("{0}", screenLabel)
+          .replace("{1}", btn.dataset.brand || "-")
+          .replace("{2}", btn.dataset.model || "-")
+          .replace("{3}", btn.dataset.sn || "-");
+        send("copy_text", { text: copyLine });
+      });
+    });
+
+    gridEl.querySelectorAll("[data-vault-replace]").forEach(btn => {
+      btn.addEventListener("click", () => send("vault_replace_pem", { id: btn.dataset.vaultReplace }));
+    });
+
+    gridEl.querySelectorAll("[data-vault-remove]").forEach(btn => {
+      btn.addEventListener("click", () => send("vault_remove", { id: btn.dataset.vaultRemove }));
+    });
   }
 
   // ---------------- TAB 2: AYRINTILI İNCELEME & HIZ TESTİ ----------------
@@ -779,6 +932,23 @@
       const p = msg.payload || {};
 
       switch (msg.type) {
+        case "app_init":
+          if (p.appVersion) {
+            const verLbl = "BAKSI " + p.appVersion;
+            const topTitle = document.getElementById("topAppTitle");
+            const aboutBadge = document.getElementById("aboutVerBadge");
+            const helpFooter = document.getElementById("helpFooterVer");
+            if (topTitle) topTitle.textContent = verLbl;
+            if (aboutBadge) aboutBadge.textContent = verLbl;
+            if (helpFooter) helpFooter.textContent = `CINEOPS · ${verLbl}  ·  Open-Source Digital Cinema Analyzer`;
+            document.title = "CINEOPS · " + verLbl;
+          }
+          break;
+
+        case "vault_result":
+          renderVault(p);
+          break;
+
         case "simple_result":
           renderSimple(p);
           if (state.activeTab === "report") requestReportPreview();

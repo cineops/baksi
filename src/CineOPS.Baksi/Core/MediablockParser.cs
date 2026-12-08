@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
+using System.Linq;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -10,6 +12,14 @@ namespace CineOPS.Baksi.Core
 {
     public static class MediablockParser
     {
+        private static readonly Regex SmpteRolePrefixRx = new Regex(
+            @"^(SM|SMS|LE|MD|FM|SPB|CS|LS|LD|MDI|MDA|MDE|MDS|MDF|FMI|FMA|FME|LDI|LDO|PR|PROJ|TDL|ICMP|IMB|\s)+$",
+            RegexOptions.IgnoreCase);
+
+        private static readonly Regex SmpteKdmTargetRoleRx = new Regex(
+            @"\b(SM|IMB|ICMP|MD|MDI|MDA|MDE|MDS|MDF|SPB)\b",
+            RegexOptions.IgnoreCase);
+
         public static string CleanUuid(string val)
         {
             if (string.IsNullOrEmpty(val)) return "";
@@ -92,13 +102,13 @@ namespace CineOPS.Baksi.Core
             if (dotIdx > 0)
             {
                 string prefix = cn.Substring(0, dotIdx).Trim();
-                if (Regex.IsMatch(prefix, @"^(SM|LE|MD|FM|SPB|CS|LS|LD|MDI|MDA|MDE|PR|PROJ|TDL|ICMP|IMB|\s)+$", RegexOptions.IgnoreCase))
+                if (SmpteRolePrefixRx.IsMatch(prefix))
                     entity = cn.Substring(dotIdx + 1).Trim();
             }
 
             string entityClean = Regex.Replace(
                 entity,
-                @"\.(?:DC\.DOLPHIN\.DC\d+\.SMPTE.*|DC\.DOREMILABS\.COM.*|SERVERS\.PRODUCTS\.CA\.GDC-TECH\.COM.*|SERVERS\.CA\.GDC-TECH\.COM.*|PRODUCTS\.CA\.GDC-TECH\.COM.*|CA\.GDC-TECH\.COM.*|XP\.CA(?:256)?\.QUBE\.IN.*|QXI\.CA(?:256)?\.QUBE\.IN.*|CA(?:256)?\.QUBE\.IN.*|DC\..*|BARCO\.COM.*|CINIONIC\.COM.*|CHRISTIEDIGITAL\.COM.*)$",
+                @"\.(?:(?:DC|SMS|MXFi)\.DOLPHIN\.DC\d+\.(?:SMPTE|INTEROP).*|DC\.DOLPHIN\.DC\d+\.SMPTE.*|DC\.DOREMILABS\.COM.*|SERVERS\.PRODUCTS\.CA\.GDC-TECH\.COM.*|SERVERS\.CA\.GDC-TECH\.COM.*|PRODUCTS\.CA\.GDC-TECH\.COM.*|CA\.GDC-TECH\.COM.*|XP\.CA(?:256)?\.QUBE\.IN.*|QXI\.CA(?:256)?\.QUBE\.IN.*|CA(?:256)?\.QUBE\.IN.*|DC\..*|BARCO\.COM.*|CINIONIC\.COM.*|CHRISTIEDIGITAL\.COM.*)$",
                 "",
                 RegexOptions.IgnoreCase).Trim();
 
@@ -107,7 +117,7 @@ namespace CineOPS.Baksi.Core
             if (metaUp.Contains("DOREMI") || metaUp.Contains("DOLPHIN"))
             {
                 mb.Manufacturer = "Dolby / Doremi";
-                Match m = Regex.Match(entityClean, @"^([A-Za-z0-9]+)-(\d+)(?:-([A-Za-z0-9]+))?$");
+                Match m = Regex.Match(entityClean, @"^([A-Za-z0-9_]+)-(\d+)(?:-([A-Za-z0-9]+))?$");
                 if (m.Success)
                 {
                     string baseMod = m.Groups[1].Value;
@@ -163,8 +173,8 @@ namespace CineOPS.Baksi.Core
                     else if (parts.Length == 1) { rawMod = !string.IsNullOrEmpty(ou) ? ou : "IMB"; rawSn = parts[0]; }
                 }
 
-                if (rawMod == "CAT862") mb.ModelLabel = "CAT862 (IMS3000)";
-                else if (rawMod == "CAT745") mb.ModelLabel = "CAT745 (IMB)";
+                if (rawMod == "CAT862" || rawMod == "CAT862Z") mb.ModelLabel = "CAT862";
+                else if (rawMod == "CAT745" || rawMod == "CAT745Z") mb.ModelLabel = "CAT745";
                 else mb.ModelLabel = rawMod;
 
                 bool isCinea8Hex = Regex.IsMatch(rawSn, @"^[0-9A-Fa-f]{8}$") &&
@@ -174,8 +184,8 @@ namespace CineOPS.Baksi.Core
                 ulong decVal;
                 if (isCinea8Hex && ulong.TryParse(rawSn, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out decVal))
                 {
-                    mb.SerialDisplay = rawMod == "CAT745"
-                        ? string.Format("H{0:D7} / {0} (Hex: {1})", decVal, rawSn.ToUpperInvariant())
+                    mb.SerialDisplay = mb.ModelLabel == "CAT745"
+                        ? string.Format("{0} (H{0:D6} / Hex: {1})", decVal, rawSn.ToUpperInvariant())
                         : string.Format("{0} (Hex: {1})", decVal, rawSn.ToUpperInvariant());
                 }
                 else if (Regex.IsMatch(rawSn, @"[A-Fa-f]") && Regex.IsMatch(rawSn, @"^[0-9A-Fa-f]+$") &&
@@ -208,7 +218,7 @@ namespace CineOPS.Baksi.Core
                     }
                     else
                     {
-                        mb.ModelLabel = (!string.IsNullOrEmpty(ou) && ou.ToUpperInvariant() != "PRO") ? ou : "MediaBlock";
+                        mb.ModelLabel = (!string.IsNullOrEmpty(ou) && ou.ToUpperInvariant() != "PRO") ? ou : "XCT-M10";
                         mb.SerialDisplay = entNoSony;
                     }
                 }
@@ -386,6 +396,7 @@ namespace CineOPS.Baksi.Core
                                     else if (subId == 0x0B) key = "OU";
                                     else if (subId == 0x0A) key = "O";
                                     else if (subId == 0x06) key = "C";
+                                    else if (subId == 0x05) key = "SERIALNUMBER";
 
                                     if (key != null)
                                     {
@@ -437,17 +448,244 @@ namespace CineOPS.Baksi.Core
             return false;
         }
 
+        public static string NormalizePureSerial(string serialDisplay)
+        {
+            if (string.IsNullOrWhiteSpace(serialDisplay) || serialDisplay == "-") return "";
+            string s = serialDisplay.Trim();
+            int paren = s.IndexOf('(');
+            if (paren > 0) s = s.Substring(0, paren).Trim();
+            int slash = s.LastIndexOf('/');
+            if (slash >= 0 && slash + 1 < s.Length) s = s.Substring(slash + 1).Trim();
+            return Regex.Replace(s, @"[^A-Za-z0-9-]", "").ToUpperInvariant();
+        }
+
+        public class ExtractedCertCandidate
+        {
+            public string FileName { get; set; } = "";
+            public string NamingHint { get; set; } = "";
+            public string SourceDiskPath { get; set; }
+            public byte[] RawBytes { get; set; }
+            public PemAnalysisItem Parsed { get; set; }
+            public int Score { get; set; }
+        }
+
+        public static bool IsCertFileExtension(string ext)
+        {
+            if (string.IsNullOrEmpty(ext)) return false;
+            string e = ext.ToLowerInvariant();
+            return e == ".pem" || e == ".cer" || e == ".crt";
+        }
+
+        public static int ScoreCertificateCandidate(PemAnalysisItem item, string fileName)
+        {
+            if (item == null) return -1;
+            int score = 0;
+            if (item.ValidityState == "valid") score += 1000;
+            if (item.IsPemText) score += 500;
+            score += Math.Min(Math.Max(item.ChainCount, 1), 4) * 100;
+            if (item.IsSha256) score += 250;
+
+            string fn = fileName ?? "";
+            if (fn.IndexOf("chain", StringComparison.OrdinalIgnoreCase) >= 0) score += 120;
+            if (fn.EndsWith(".pem", StringComparison.OrdinalIgnoreCase)) score += 50;
+            if (item.IsSecurityManagerRole) score += 30;
+            if (item.IsAuxiliaryNonKdmRole) score -= 800;
+            score += Math.Max(0, Math.Min(item.ExpiryYear - 2000, 99));
+            return score;
+        }
+
+        public static bool IsSameDevice(MediablockInfo a, MediablockInfo b)
+        {
+            if (a == null || b == null) return false;
+            if (!string.IsNullOrWhiteSpace(a.DeviceDnQualifier) && a.DeviceDnQualifier != "-" &&
+                !string.IsNullOrWhiteSpace(b.DeviceDnQualifier) && b.DeviceDnQualifier != "-" &&
+                string.Equals(a.DeviceDnQualifier, b.DeviceDnQualifier, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            string snA = NormalizePureSerial(a.SerialDisplay);
+            string snB = NormalizePureSerial(b.SerialDisplay);
+            if (!string.IsNullOrEmpty(snA) && snA.Length >= 3 && snA == snB)
+                return true;
+
+            return false;
+        }
+
+        public static List<ExtractedCertCandidate> CollectBestCertificates(IEnumerable<string> rawPaths, string lang = "tr")
+        {
+            List<ExtractedCertCandidate> rawList = new List<ExtractedCertCandidate>();
+            if (rawPaths == null) return rawList;
+
+            foreach (string p in rawPaths)
+            {
+                if (string.IsNullOrWhiteSpace(p)) continue;
+                if (File.Exists(p))
+                {
+                    string full = Path.GetFullPath(p);
+                    string ext = Path.GetExtension(full).ToLowerInvariant();
+                    if (ext == ".zip")
+                        CollectFromZipFile(full, Path.GetFileNameWithoutExtension(full), lang, rawList);
+                    else if (IsCertFileExtension(ext))
+                        TryAddDiskCertCandidate(full, Path.GetFileNameWithoutExtension(full), lang, rawList);
+                }
+                else if (Directory.Exists(p))
+                {
+                    try
+                    {
+                        string dirHint = Path.GetFileName(p.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                        foreach (string f in Directory.GetFiles(p, "*.*", SearchOption.AllDirectories))
+                        {
+                            string ext = Path.GetExtension(f).ToLowerInvariant();
+                            if (ext == ".zip")
+                                CollectFromZipFile(f, dirHint + " " + Path.GetFileNameWithoutExtension(f), lang, rawList);
+                            else if (IsCertFileExtension(ext))
+                                TryAddDiskCertCandidate(f, dirHint + " " + Path.GetFileNameWithoutExtension(f), lang, rawList);
+                        }
+                    }
+                    catch { }
+                }
+            }
+
+            if (rawList.Count == 0) return rawList;
+
+            bool hasPrimaryRole = rawList.Any(c => !c.Parsed.IsAuxiliaryNonKdmRole);
+            IEnumerable<ExtractedCertCandidate> filtered = hasPrimaryRole
+                ? rawList.Where(c => !c.Parsed.IsAuxiliaryNonKdmRole)
+                : rawList;
+
+            List<ExtractedCertCandidate> winners = new List<ExtractedCertCandidate>();
+            foreach (ExtractedCertCandidate cand in filtered.OrderByDescending(c => c.Score))
+            {
+                ExtractedCertCandidate existing = winners.FirstOrDefault(w => IsSameDevice(w.Parsed.Mediablock, cand.Parsed.Mediablock));
+                if (existing == null)
+                {
+                    winners.Add(cand);
+                }
+                else if (string.IsNullOrWhiteSpace(existing.NamingHint) && !string.IsNullOrWhiteSpace(cand.NamingHint))
+                {
+                    existing.NamingHint = cand.NamingHint;
+                }
+            }
+
+            return winners;
+        }
+
+        private static void TryAddDiskCertCandidate(string fullPath, string hint, string lang, List<ExtractedCertCandidate> sink)
+        {
+            try
+            {
+                FileInfo fi = new FileInfo(fullPath);
+                if (fi.Length <= 0 || fi.Length > 5 * 1024 * 1024) return;
+                byte[] bytes = File.ReadAllBytes(fullPath);
+                string fName = fi.Name;
+                PemAnalysisItem parsed = TryParseCertificateBytes(bytes, fName, fullPath, lang);
+                if (parsed == null) return;
+                sink.Add(new ExtractedCertCandidate
+                {
+                    FileName = fName,
+                    NamingHint = (Path.GetFileNameWithoutExtension(fName) + " " + (hint ?? "")).Trim(),
+                    SourceDiskPath = fullPath,
+                    RawBytes = bytes,
+                    Parsed = parsed,
+                    Score = ScoreCertificateCandidate(parsed, fName)
+                });
+            }
+            catch { }
+        }
+
+        private static void CollectFromZipFile(string zipPath, string parentHint, string lang, List<ExtractedCertCandidate> sink)
+        {
+            try
+            {
+                using (FileStream fs = new FileStream(zipPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    CollectFromZipStream(fs, parentHint, lang, sink, 0);
+                }
+            }
+            catch { }
+        }
+
+        private static void CollectFromZipStream(Stream zipStream, string parentHint, string lang, List<ExtractedCertCandidate> sink, int depth)
+        {
+            if (depth > 2) return;
+            try
+            {
+                using (ZipArchive archive = new ZipArchive(zipStream, ZipArchiveMode.Read, true))
+                {
+                    foreach (ZipArchiveEntry entry in archive.Entries)
+                    {
+                        if (string.IsNullOrEmpty(entry.Name)) continue;
+                        if (entry.FullName.Contains("__MACOSX") || entry.Name.StartsWith("._")) continue;
+
+                        string ext = Path.GetExtension(entry.Name).ToLowerInvariant();
+                        if (ext == ".zip" && entry.Length > 0 && entry.Length <= 30 * 1024 * 1024)
+                        {
+                            using (Stream es = entry.Open())
+                            using (MemoryStream ms = new MemoryStream())
+                            {
+                                es.CopyTo(ms);
+                                ms.Position = 0;
+                                string subHint = (parentHint ?? "") + " " + Path.GetFileNameWithoutExtension(entry.Name);
+                                CollectFromZipStream(ms, subHint, lang, sink, depth + 1);
+                            }
+                        }
+                        else if (IsCertFileExtension(ext) && entry.Length > 0 && entry.Length <= 5 * 1024 * 1024)
+                        {
+                            byte[] bytes;
+                            using (Stream es = entry.Open())
+                            using (MemoryStream ms = new MemoryStream())
+                            {
+                                es.CopyTo(ms);
+                                bytes = ms.ToArray();
+                            }
+
+                            PemAnalysisItem parsed = TryParseCertificateBytes(bytes, entry.Name, null, lang);
+                            if (parsed == null) continue;
+
+                            string folderPart = Path.GetDirectoryName(entry.FullName) ?? "";
+                            sink.Add(new ExtractedCertCandidate
+                            {
+                                FileName = entry.Name,
+                                NamingHint = string.Format("{0} {1} {2}", Path.GetFileNameWithoutExtension(entry.Name), parentHint, folderPart).Trim(),
+                                SourceDiskPath = null,
+                                RawBytes = bytes,
+                                Parsed = parsed,
+                                Score = ScoreCertificateCandidate(parsed, entry.Name)
+                            });
+                        }
+                    }
+                }
+            }
+            catch { }
+        }
+
         public static PemAnalysisItem TryParseCertificateFile(string filepath, string lang = "tr")
         {
             if (string.IsNullOrEmpty(filepath) || !File.Exists(filepath)) return null;
-
-            List<X509Certificate2> certs = new List<X509Certificate2>();
             try
             {
                 byte[] rawBytes = File.ReadAllBytes(filepath);
+                return TryParseCertificateBytes(rawBytes, Path.GetFileName(filepath), filepath, lang);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        public static PemAnalysisItem TryParseCertificateBytes(byte[] rawBytes, string fileName, string filePath = null, string lang = "tr")
+        {
+            if (rawBytes == null || rawBytes.Length == 0) return null;
+
+            bool isPemText = false;
+            List<X509Certificate2> certs = new List<X509Certificate2>();
+            try
+            {
                 string asText = Encoding.ASCII.GetString(rawBytes);
                 if (asText.Contains("-----BEGIN CERTIFICATE-----"))
                 {
+                    isPemText = true;
                     MatchCollection matches = Regex.Matches(
                         asText,
                         @"-----BEGIN CERTIFICATE-----\s*([A-Za-z0-9+/=\r\n\s]+?)\s*-----END CERTIFICATE-----");
@@ -479,13 +717,57 @@ namespace CineOPS.Baksi.Core
                     break;
                 }
             }
-            if (leaf == null) leaf = certs[0];
+            if (leaf == null)
+            {
+                // Pure Root / Intermediate CA file without a device leaf certificate
+                return null;
+            }
 
             string subjStr = BuildDnFromX500Name(leaf.SubjectName);
             string issStr = BuildDnFromX500Name(leaf.IssuerName);
             MediablockInfo mb = ParseRecipient(subjStr, issStr);
+            if ((mb.ModelLabel == "IMS" || mb.ModelLabel == "IMS-01") && !string.IsNullOrEmpty(fileName))
+            {
+                Match mIms = Regex.Match(fileName, @"(?:^|[^A-Za-z0-9])(IMS(?:1000|2000|3000))(?:[^A-Za-z0-9]|$)", RegexOptions.IgnoreCase);
+                if (mIms.Success)
+                    mb.ModelLabel = mIms.Groups[1].Value.ToUpperInvariant();
+            }
             if (mb.Manufacturer == "Bilinmiyor")
                 mb.Manufacturer = Loc.Pick(lang, "Bilinmiyor", "Unknown", "Unbekannt", "Desconocido");
+
+            bool isSmRole = true;
+            bool isAuxNonKdmRole = false;
+            string cnRaw = ExtractDnField(subjStr, "CN");
+            int dotIdx = cnRaw.IndexOf('.');
+            if (dotIdx > 0)
+            {
+                string rolePrefix = cnRaw.Substring(0, dotIdx).Trim();
+                if (SmpteRolePrefixRx.IsMatch(rolePrefix))
+                {
+                    bool hasKdmTargetRole = SmpteKdmTargetRoleRx.IsMatch(rolePrefix);
+                    isSmRole = hasKdmTargetRole;
+                    isAuxNonKdmRole = !hasKdmTargetRole;
+                }
+            }
+
+            string fnLow = (fileName ?? "").ToLowerInvariant();
+            string cnUp = cnRaw.ToUpperInvariant();
+            if (cnUp.Contains(".SMS.DOLPHIN.") || cnUp.Contains(".MXFI.DOLPHIN.") || cnUp.Contains("_MPEG-") ||
+                fnLow.Contains(".sms.") || fnLow.Contains(".mpeg.") || fnLow.Contains(".tls.") ||
+                string.IsNullOrWhiteSpace(mb.DeviceDnQualifier) || mb.DeviceDnQualifier == "-")
+            {
+                isSmRole = false;
+                isAuxNonKdmRole = true;
+            }
+
+            string sigOid = (leaf.SignatureAlgorithm != null && leaf.SignatureAlgorithm.Value != null)
+                ? leaf.SignatureAlgorithm.Value
+                : "";
+            bool isSha256 = sigOid == "1.2.840.113549.1.1.11" ||
+                            sigOid == "1.2.840.113549.1.1.12" ||
+                            sigOid == "1.2.840.113549.1.1.13" ||
+                            sigOid == "1.2.840.113549.1.1.10" ||
+                            ((fileName ?? "").IndexOf("sha256", StringComparison.OrdinalIgnoreCase) >= 0);
 
             DateTime nbUtc = leaf.NotBefore.ToUniversalTime();
             DateTime naUtc = leaf.NotAfter.ToUniversalTime();
@@ -517,9 +799,13 @@ namespace CineOPS.Baksi.Core
 
             return new PemAnalysisItem
             {
-                FilePath = filepath,
-                FileName = Path.GetFileName(filepath),
+                FilePath = filePath ?? fileName ?? "",
+                FileName = !string.IsNullOrEmpty(fileName) ? fileName : Path.GetFileName(filePath ?? "Certificate.pem"),
                 ChainCount = certs.Count,
+                IsPemText = isPemText,
+                IsSha256 = isSha256,
+                IsSecurityManagerRole = isSmRole,
+                IsAuxiliaryNonKdmRole = isAuxNonKdmRole,
                 NotBeforeText = nbUtc.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
                 NotAfterText = naUtc.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture),
                 ExpiryYear = naUtc.Year,

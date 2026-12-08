@@ -31,7 +31,8 @@ namespace CineOPS.Baksi.Core
             bool verifySha1,
             string lang,
             Action<double, string> onProgress,
-            CancellationToken ct)
+            CancellationToken ct,
+            List<SavedScreenPemView> vaultScreens = null)
         {
             lang = Loc.Normalize(lang);
             Stopwatch totalSw = Stopwatch.StartNew();
@@ -336,6 +337,34 @@ namespace CineOPS.Baksi.Core
                         KdmAnalysisItem kdm = SimpleAnalyzer.TryParseKdmXml(kDoc, kdmFile, lang);
                         if (kdm != null)
                         {
+                            SavedScreenPemView hitVault = ScreenPemVault.FindMatchingScreen(kdm.Mediablock, vaultScreens);
+                            if (hitVault != null)
+                            {
+                                kdm.MatchedScreenId = hitVault.Id;
+                                kdm.MatchedScreenName = hitVault.ScreenName;
+                                kdm.PemMatchState = "matched";
+                                kdm.PemMatchSource = "vault";
+                            }
+                            else if (vaultScreens != null && vaultScreens.Count > 0)
+                            {
+                                kdm.PemMatchState = "mismatch";
+                                kdm.PemMatchSource = "vault";
+                                AddIssue(res, "WARNING", "check_kdm_vault_screen",
+                                    Loc.Pick(lang, "KDM Kayıtlı Salonlarınızla (.PEM) Eşleşmedi", "KDM Does Not Match Saved Screens (.PEM)", "KDM passt zu keinem gespeicherten Saal (.PEM)", "El KDM no coincide con sus salas guardadas (.PEM)"),
+                                    string.Format(
+                                        Loc.Pick(lang,
+                                            "Seçilen KDM ({0} · {1}) Salonlarım (.PEM) listenizdeki hiçbir sunucu sertifikasına ait değil.",
+                                            "Selected KDM ({0} · {1}) does not match any certificate in My Screens (.PEM).",
+                                            "Ausgewähltes KDM ({0} · {1}) gehört zu keinem Zertifikat unter Meine Säle (.PEM).",
+                                            "El KDM seleccionado ({0} · {1}) no corresponde a ningún certificado en Mis Salas (.PEM)."),
+                                        kdm.Mediablock.ModelLabel, kdm.Mediablock.SerialDisplay),
+                                    kdm.FileName,
+                                    kdm.Mediablock.SerialDisplay,
+                                    string.Join(", ", vaultScreens.Select(v => v.ScreenName)),
+                                    Loc.Pick(lang, "Başka bir sinema veya kayıtlı olmayan bir salon için üretilmiş olabilir.", "May target a different cinema or an unregistered screen.", "Möglicherweise für ein anderes Kino oder einen nicht gespeicherten Saal erstellt.", "Puede pertenecer a otro cine o a una sala no registrada."),
+                                    false);
+                            }
+
                             res.KdmInfo = kdm;
                             var matchedCpl = res.Cpls.FirstOrDefault(c => string.Equals(c.CplId, kdm.TargetCplId, StringComparison.OrdinalIgnoreCase));
                             if (matchedCpl == null)
@@ -361,9 +390,12 @@ namespace CineOPS.Baksi.Core
                                 }
                                 else
                                 {
+                                    string kdmDesc = !string.IsNullOrEmpty(kdm.MatchedScreenName)
+                                        ? string.Format("✓ {0} · {1} ({2})", kdm.MatchedScreenName, kdm.Mediablock.ModelLabel, kdm.Mediablock.SerialDisplay)
+                                        : string.Format("{0} ({1})", kdm.Mediablock.ModelLabel, kdm.Mediablock.SerialDisplay);
                                     AddPassed(res, "check_kdm_match",
                                         Loc.Pick(lang, "Şifreli DCP ↔ KDM Anahtar Doğrulaması", "Encrypted DCP ↔ KDM Key Verification", "Verschlüsseltes DCP ↔ KDM-Schlüsselprüfung", "Verificación de claves DCP cifrado ↔ KDM"),
-                                        string.Format("{0} ({1})", kdm.Mediablock.ModelLabel, kdm.Mediablock.SerialDisplay),
+                                        kdmDesc,
                                         kdm.FileName, 0.01);
                                 }
                             }

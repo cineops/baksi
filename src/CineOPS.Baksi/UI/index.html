@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CINEOPS · BAKSI v1</title>
+  <title>CINEOPS · BAKSI v1.2.0</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
         <img src="cineops-logo.svg" alt="CINEOPS" class="brand-logo" draggable="false" />
       </div>
       <div class="topbar-main">
-        <span class="app-title">BAKSI v1</span>
+        <span class="app-title" id="topAppTitle">BAKSI v1.2.0</span>
         <div class="topbar-right" id="winControls">
           <div class="lang-switcher" id="langSwitcher">
             <button class="lang-btn active" data-lang="tr">TR</button>
@@ -40,6 +40,10 @@
         <nav class="sidebar-nav">
           <button class="nav-pill active" data-tab="simple" data-i18n="nav_simple">Basit inceleme</button>
           <button class="nav-pill" data-tab="deep" data-i18n="nav_deep">Ayrıntılı İnceleme</button>
+          <button class="nav-pill nav-pill-flex" data-tab="halls">
+            <span data-i18n="nav_halls">Salonlarım (.PEM)</span>
+            <span class="nav-count-badge" id="navHallsCount">0</span>
+          </button>
           <button class="nav-pill" data-tab="report" data-i18n="nav_report">Rapor</button>
         </nav>
 
@@ -186,6 +190,42 @@
         </footer>
       </main>
 
+      <!-- ==================== TAB 2B: SALONLARIM (.PEM) ==================== -->
+      <main class="workspace" id="tab-halls">
+        <div class="ws-content">
+          <div class="eyebrow" data-i18n="v_eyebrow">SALON SERTİFİKALARI</div>
+          <h1 class="ws-h1" data-i18n-html="v_h1"><strong>Salonlarım (.PEM) :</strong> Salon sunucu sertifikalarını kaydedin ve KDM'leri otomatik eşleştirin</h1>
+          <p class="ws-lead ws-lead-compact" data-i18n="v_lead"></p>
+
+          <div class="card vault-toolbar-card" id="vaultDropzone">
+            <div class="vault-toolbar-left">
+              <div class="dz-title" data-i18n="v_dz_title">.PEM / .CER / .CRT sertifikalarını buraya sürükleyin veya seçin</div>
+              <div class="dz-sub" data-i18n="v_dz_sub">Eklediğiniz salon sertifikaları yerel olarak saklanır; KDM kontrolünde hangi salonla uyumlu olduğu otomatik gösterilir.</div>
+            </div>
+            <div class="vault-toolbar-actions">
+              <button class="btn-primary" id="btnVaultPickFiles" data-i18n="v_btn_add_files">+ .PEM Ekle</button>
+              <button class="btn-soft" id="btnVaultPickFolder" data-i18n="v_btn_add_folder">Klasörden Ekle</button>
+              <button class="btn-secondary hidden" id="btnVaultClearAll" data-i18n="v_btn_clear_all">Tümünü Sil</button>
+            </div>
+          </div>
+
+          <div class="vault-scroll-wrap">
+            <div class="empty-results-card" id="vaultEmptyState">
+              <div class="empty-results-title" data-i18n="v_empty_title">Henüz Kayıtlı Salon (.PEM) Sertifikası Yok</div>
+              <div class="empty-results-sub" data-i18n-html="v_empty_sub"></div>
+            </div>
+            <div class="vault-cards-grid hidden" id="vaultCardsGrid"></div>
+          </div>
+        </div>
+
+        <footer class="ws-footer">
+          <span class="footer-status" id="vaultFooterStatus"></span>
+          <div class="footer-actions">
+            <button class="btn-primary btn-wide" data-goto="simple" data-i18n="v_btn_goto_simple">Basit incelemeye geç</button>
+          </div>
+        </footer>
+      </main>
+
       <!-- ==================== TAB 3: RAPOR ==================== -->
       <main class="workspace" id="tab-report">
         <div class="ws-content">
@@ -306,7 +346,7 @@
               <div class="card about-brand-card">
                 <div class="about-black-banner">
                   <img src="cineops-logo.svg" alt="CINEOPS" class="about-logo" />
-                  <span class="ver-badge">BAKSI v1.1.0</span>
+                  <span class="ver-badge" id="aboutVerBadge">BAKSI v1.2.0</span>
                 </div>
                 <div class="about-sub" data-i18n="h_about_sub"></div>
                 <div class="about-desc" data-i18n="h_about_desc"></div>
@@ -344,7 +384,7 @@
         </div>
 
         <footer class="ws-footer">
-          <span class="footer-status">CINEOPS · BAKSI v1.1.0  ·  Open-Source Digital Cinema Analyzer</span>
+          <span class="footer-status" id="helpFooterVer">CINEOPS · BAKSI v1.2.0  ·  Open-Source Digital Cinema Analyzer</span>
           <div class="footer-actions">
             <button class="btn-primary btn-wide ext-link" data-url="https://www.cineops.com.tr">www.cineops.com.tr</button>
           </div>

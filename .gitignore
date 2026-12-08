@@ -20,4 +20,9 @@ Thumbs.db
 *.log
 WebView2Data/
 *.WebView2/
+__pycache__/
+/*.pem
+/*.cer
+/*.crt
+/*.zip
 BAKSI_CONTEXT.md
