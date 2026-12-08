@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AssemblyName>baksi-engine</AssemblyName>
+    <RootNamespace>CineOPS.Baksi.Mac</RootNamespace>
+    <Version>1.2.0</Version>
+    <AssemblyVersion>1.2.0.0</AssemblyVersion>
+    <FileVersion>1.2.0.0</FileVersion>
+    <Product>CINEOPS BAKSI — DCP Analyzer (macOS)</Product>
+    <Company>CINEOPS</Company>
+    <Authors>CINEOPS (Tuğushan ÖZDENER)</Authors>
+    <Copyright>Copyright (c) 2026 CINEOPS (www.cineops.com.tr)</Copyright>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="8.0.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\CineOPS.Baksi\Core\**\*.cs" Link="Core\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

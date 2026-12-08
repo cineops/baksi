@@ -11,6 +11,7 @@
 [![Latest Release](https://img.shields.io/github/v/release/cineops/baksi?label=Release&color=2563eb)](https://github.com/cineops/baksi/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows 10 / 11 x64](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D4.svg)](https://apps.microsoft.com/detail/9NS2619HRM2T)
+[![Platform: macOS 11+ (Apple Silicon & Intel)](https://img.shields.io/badge/macOS-Apple%20Silicon%20%26%20Intel-111111.svg?logo=apple&logoColor=white)](https://github.com/cineops/baksi/releases/latest)
 [![Languages: EN · TR · DE · ES](https://img.shields.io/badge/Languages-EN%20%C2%B7%20TR%20%C2%B7%20DE%20%C2%B7%20ES-FF2800.svg)](#localized-documentation--screenshots)
 [![Privacy: 100% Offline](https://img.shields.io/badge/Booth%20Safe-100%25%20Offline-16a34a.svg)](PRIVACY.md)
 
@@ -20,7 +21,7 @@
 
 ---
 
-**CINEOPS · BAKSI** (`v1.2.0`) is a zero-telemetry, **100% offline** Windows desktop utility engineered by [**CINEOPS**](https://www.cineops.com.tr) for cinema projectionists, field engineers, post-production laboratories, and theatrical distributors. Built natively in pure C# (`.NET 8 + WebView2`) with instant **4-language switching (`English`, `Türkçe`, `Deutsch`, `Español`)**, it cross-validates Digital Cinema Packages (**DCP**), Composition Playlists (**CPL**), Key Delivery Messages (**KDM**), and X.509 DCI MediaBlock server certificates (**`.pem / .cer / .crt / .zip`**) in seconds before showtime—featuring a local **`My Screens (.PEM)`** auditorium vault for automatic KDM-to-screen matching.
+**CINEOPS · BAKSI** (`v1.2.0`) is a zero-telemetry, **100% offline** desktop utility for **Windows 10 / 11** and **macOS 11+ (`Apple Silicon` & `Intel`)** engineered by [**CINEOPS**](https://www.cineops.com.tr) for cinema projectionists, field engineers, post-production laboratories, and theatrical distributors. Built natively in pure C# (`.NET 8`, `WebView2` on Windows, native `AppKit + WKWebView` on macOS) with instant **4-language switching (`English`, `Türkçe`, `Deutsch`, `Español`)**, it cross-validates Digital Cinema Packages (**DCP**), Composition Playlists (**CPL**), Key Delivery Messages (**KDM**), and X.509 DCI MediaBlock server certificates (**`.pem / .cer / .crt / .zip`**) in seconds before showtime—featuring a local **`My Screens (.PEM)`** auditorium vault for automatic KDM-to-screen matching.
 
 ---
 
@@ -30,10 +31,17 @@ Install with one click via the official **Microsoft Store** on Windows 10 & Wind
 
 | Edition | Best For | Link |
 | :--- | :--- | :--- |
-| 🟢 **Microsoft Store (Recommended)** | Official 1-click install on Windows 10/11 — zero SmartScreen prompts & automatic updates | [**Get it on Microsoft Store →**](https://apps.microsoft.com/detail/9NS2619HRM2T) |
+| 🟢 **Microsoft Store (Windows Recommended)** | Official 1-click install on Windows 10/11 — zero SmartScreen prompts & automatic updates | [**Get it on Microsoft Store →**](https://apps.microsoft.com/detail/9NS2619HRM2T) |
+| 🍎 **macOS Apple Silicon (`.dmg`)** | Modern Macs (`M1 / M2 / M3 / M4`, macOS 11+) — self-contained native `WKWebView` bundle | [**Download `macos-arm64.dmg` →**](https://github.com/cineops/baksi/releases/latest) |
+| 🍎 **macOS Intel (`.dmg`)** | Intel-based MacBook Pro, iMac & booth Mac mini (`x86_64`, macOS 11+) | [**Download `macos-x64.dmg` →**](https://github.com/cineops/baksi/releases/latest) |
 | 📦 **Portable Windows x64 (`.zip`)** | USB flash drives & isolated booth PCs — self-contained, no `.NET` installation required | [**Download Portable `.zip` →**](https://github.com/cineops/baksi/releases/latest) |
 | ⚡ **Standard Windows x64 (`.zip`)** | Lightweight package using the system `.NET 8 Desktop Runtime` | [**Download Standard `.zip` →**](https://github.com/cineops/baksi/releases/latest) |
 | 🪟 **Direct `.MSIX` Package** | Offline enterprise / sideload deployment of the signed Store package layout | [**Download `.msix` →**](https://github.com/cineops/baksi/releases/latest) |
+
+> **macOS First-Launch Note (Unsigned Open-Source Build):** After dragging **CineOPS BAKSI** into `/Applications`, clear the download quarantine flag once in Terminal before opening:
+> ```bash
+> xattr -cr "/Applications/CineOPS BAKSI.app"
+> ```
 
 **Quick CLI Install via Windows Package Manager (`winget`):**
 
@@ -142,8 +150,9 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
 **CINEOPS · BAKSI (`v1.2.0`)**, sinema makinistleri, teknik operasyon ekipleri, post-prodüksiyon stüdyoları ve dağıtımcılar için [**CINEOPS**](https://www.cineops.com.tr) tarafından geliştirilmiş **%100 çevrimdışı (offline), ücretsiz ve MIT açık kaynak lisanslı** bir DCP, CPL, KDM ve DCI MediaBlock sertifikası (`.pem / .zip`) analiz uygulamasıdır. `v1.2.0` ile eklenen **Salonlarım (`.PEM`)** yerel sertifika kasası sayesinde üretici `.ZIP` (`.dcicerts.zip`) arşivlerinden doğru zincir sertifikası otomatik seçilir ve yüklenen her KDM'nin hangi salonla uyumlu olduğu (`✓ Salon 2 ile Uyumlu`) anında gösterilir.
 
 - 🟢 [**Microsoft Store'dan İndir (Windows 10 / 11 Resmi Kurulum)**](https://apps.microsoft.com/detail/9NS2619HRM2T)
+- 🍎 [**macOS İndir (`.DMG` — Apple Silicon M1–M4 & Intel Mac)**](https://github.com/cineops/baksi/releases/latest) *(İlk açılışta Terminal'de bir kez `xattr -cr "/Applications/CineOPS BAKSI.app"` çalıştırın)*
 - 🎬 [**Sesli 1080p Türkçe Kullanım Videosu ve Adım Adım Rehber (`cineops.com.tr/baksi`)**](https://www.cineops.com.tr/baksi/?lang=tr)
-- 📦 [**Taşınabilir (`Portable .zip`) İndir — USB Bellek & Çevrimdışı Kabinler İçin**](https://github.com/cineops/baksi/releases/latest)
+- 📦 [**Taşınabilir Windows (`Portable .zip`) İndir — USB Bellek & Çevrimdışı Kabinler İçin**](https://github.com/cineops/baksi/releases/latest)
 
 <table>
   <tr>
@@ -260,19 +269,23 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
 
 ---
 
-## Building from Source (Windows 10 / 11 x64)
+## Building from Source (Windows 10/11 & macOS 11+)
 
-Requires the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0):
+Requires the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (plus Xcode Command Line Tools on macOS):
 
 ```powershell
+# Windows 10 / 11 (x64 + MSIX)
 git clone https://github.com/cineops/baksi.git
 cd baksi
 .\build_windows.ps1
+.\packaging\msix\build_msix.ps1
 ```
 
-- Framework-dependent build: `publish\BAKSI-win-x64\BAKSI.exe`
-- Self-contained portable build: `publish\BAKSI-win-x64-standalone\BAKSI.exe`
-- Microsoft Store `.msix` bundle: `.\packaging\msix\build_msix.ps1`
+```bash
+# macOS 11+ (Apple Silicon arm64 or Intel x64 .app + .dmg)
+./packaging/macos/build_macos_dmg.sh v1.2.0 arm64
+./packaging/macos/build_macos_dmg.sh v1.2.0 x64
+```
 
 ---
 

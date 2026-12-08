@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key>
+  <string>CineOPS BAKSI</string>
+  <key>CFBundleDisplayName</key>
+  <string>CineOPS BAKSI</string>
+  <key>CFBundleIdentifier</key>
+  <string>tr.com.cineops.baksi</string>
+  <key>CFBundleVersion</key>
+  <string>__APP_VERSION__</string>
+  <key>CFBundleShortVersionString</key>
+  <string>__APP_VERSION__</string>
+  <key>CFBundlePackageType</key>
+  <string>APPL</string>
+  <key>CFBundleExecutable</key>
+  <string>BaksiMac</string>
+  <key>CFBundleIconFile</key>
+  <string>Baksi</string>
+  <key>LSMinimumSystemVersion</key>
+  <string>11.0</string>
+  <key>NSHighResolutionCapable</key>
+  <true/>
+  <key>NSSupportsAutomaticGraphicsSwitching</key>
+  <true/>
+  <key>NSHumanReadableCopyright</key>
+  <string>Copyright © 2026 CineOPS (www.cineops.com.tr). MIT License.</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>tr</string>
+    <string>de</string>
+    <string>es</string>
+  </array>
+</dict>
+</plist>
