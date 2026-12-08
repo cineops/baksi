@@ -17,7 +17,7 @@ permissions:
 jobs:
   build-macos:
     name: Build macOS .app & .DMG (arm64 + x64)
-    runs-on: macos-latest
+    runs-on: macos-15-intel
 
     steps:
       - name: Checkout source repository
@@ -50,14 +50,18 @@ jobs:
             echo "RELEASE_EXISTS=false" >> "$GITHUB_ENV"
           fi
 
-      - name: Smoke-Test Native Apple Silicon App Bundle & Engine on macOS Runner
+      - name: Smoke-Test Both macOS App Bundles (arm64 & x64) on Runner
         run: |
-          APP_DIR="publish/macos-arm64/dmg-stage/CineOPS BAKSI.app"
-          file "$APP_DIR/Contents/MacOS/BaksiMac"
-          file "$APP_DIR/Contents/MacOS/baksi-engine"
-          codesign --verify --deep --strict "$APP_DIR"
-          OUT=$(printf '{"action":"ui_ready","lang":"en"}\n' | "$APP_DIR/Contents/MacOS/baksi-engine" | head -n 1)
-          echo "Engine handshake: $OUT"
+          for A in arm64 x64; do
+            APP_DIR="publish/macos-${A}/dmg-stage/CineOPS BAKSI.app"
+            file "$APP_DIR/Contents/MacOS/BaksiMac"
+            file "$APP_DIR/Contents/MacOS/baksi-engine"
+            codesign --verify --deep --strict "$APP_DIR"
+          done
+          HOST_ARCH=$(uname -m)
+          if [[ "$HOST_ARCH" == "arm64" ]]; then TEST_A="arm64"; else TEST_A="x64"; fi
+          OUT=$(printf '{"action":"ui_ready","lang":"en"}\n' | "publish/macos-${TEST_A}/dmg-stage/CineOPS BAKSI.app/Contents/MacOS/baksi-engine" | head -n 1)
+          echo "Engine handshake ($TEST_A): $OUT"
           echo "$OUT" | grep -q '"app_init"'
 
       - name: Upload macOS DMG Artifacts
