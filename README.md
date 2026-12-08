@@ -8,12 +8,13 @@
 
 [![Get it from Microsoft Store](https://get.microsoft.com/images/en-us%20dark.svg)](https://apps.microsoft.com/detail/9NS2619HRM2T)
 
+[![Latest Release](https://img.shields.io/github/v/release/cineops/baksi?label=Release&color=2563eb)](https://github.com/cineops/baksi/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform: Windows 10 / 11 x64](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20(x64)-0078D4.svg)](https://apps.microsoft.com/detail/9NS2619HRM2T)
 [![Languages: EN · TR · DE · ES](https://img.shields.io/badge/Languages-EN%20%C2%B7%20TR%20%C2%B7%20DE%20%C2%B7%20ES-FF2800.svg)](#localized-documentation--screenshots)
 [![Privacy: 100% Offline](https://img.shields.io/badge/Booth%20Safe-100%25%20Offline-16a34a.svg)](PRIVACY.md)
 
-[**Download**](#download) · [**Video Walkthrough**](#video-walkthrough) · [**Screenshots**](#screenshots) · [**Key Features**](#key-features) · [**🇹🇷 Türkçe**](#localized-documentation--screenshots) · [**🇩🇪 Deutsch**](#localized-documentation--screenshots) · [**🇪🇸 Español**](#localized-documentation--screenshots) · [**cineops.com.tr**](https://www.cineops.com.tr/baksi/?lang=en)
+[**Download**](#download) · [**Video Walkthrough**](#video-walkthrough) · [**Screenshots**](#screenshots) · [**Key Features**](#key-features) · [**🇹🇷 Türkçe**](#turkce) · [**🇩🇪 Deutsch**](#deutsch) · [**🇪🇸 Español**](#espanol) · [**cineops.com.tr**](https://www.cineops.com.tr/baksi/?lang=en)
 
 </div>
 
@@ -33,6 +34,12 @@ Install with one click via the official **Microsoft Store** on Windows 10 & Wind
 | 📦 **Portable Windows x64 (`.zip`)** | USB flash drives & isolated booth PCs — self-contained, no `.NET` installation required | [**Download Portable `.zip` →**](https://github.com/cineops/baksi/releases/latest) |
 | ⚡ **Standard Windows x64 (`.zip`)** | Lightweight package using the system `.NET 8 Desktop Runtime` | [**Download Standard `.zip` →**](https://github.com/cineops/baksi/releases/latest) |
 | 🪟 **Direct `.MSIX` Package** | Offline enterprise / sideload deployment of the signed Store package layout | [**Download `.msix` →**](https://github.com/cineops/baksi/releases/latest) |
+
+**Quick CLI Install via Windows Package Manager (`winget`):**
+
+```powershell
+winget install 9NS2619HRM2T --source msstore
+```
 
 ---
 
@@ -117,6 +124,9 @@ Install with one click via the official **Microsoft Store** on Windows 10 & Wind
 
 ## Localized Documentation & Screenshots
 
+> *Click a language below to expand localized guides and full UI screenshots:*
+
+<a id="turkce"></a>
 <details>
 <summary><strong>🇹🇷 Türkçe Dokümantasyon ve Ekran Görüntüleri (Turkish)</strong></summary>
 <br/>
@@ -152,6 +162,7 @@ Install with one click via the official **Microsoft Store** on Windows 10 & Wind
 
 </details>
 
+<a id="deutsch"></a>
 <details>
 <summary><strong>🇩🇪 Deutsche Programmoberfläche &amp; Kurzübersicht (German)</strong></summary>
 <br/>
@@ -186,6 +197,7 @@ Install with one click via the official **Microsoft Store** on Windows 10 & Wind
 
 </details>
 
+<a id="espanol"></a>
 <details>
 <summary><strong>🇪🇸 Interfaz en Español y Resumen (Spanish)</strong></summary>
 <br/>
