@@ -47,6 +47,10 @@ winget install 9NS2619HRM2T --source msstore
 
 <!-- Optional: To embed an inline GitHub native video player as well, drag baksi-kullanim-rehberi.mp4 onto the line below in GitHub's Web Editor -->
 
+
+https://github.com/user-attachments/assets/39ed2d56-077b-4393-a44e-551ea380d926
+
+
 <div align="center">
   <a href="https://www.cineops.com.tr/baksi/?lang=en" target="_blank" rel="noopener">
     <img src="docs/screenshots/video-walkthrough-poster.png" alt="Watch CINEOPS BAKSI 1080p Interactive Video Walkthrough" width="100%" />
