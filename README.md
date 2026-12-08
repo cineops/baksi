@@ -45,21 +45,12 @@ winget install 9NS2619HRM2T --source msstore
 
 ## Video Walkthrough
 
-<!-- Optional: To embed an inline GitHub native video player as well, drag baksi-kullanim-rehberi.mp4 onto the line below in GitHub's Web Editor -->
-
-
 https://github.com/user-attachments/assets/39ed2d56-077b-4393-a44e-551ea380d926
 
-
-<div align="center">
-  <a href="https://www.cineops.com.tr/baksi/?lang=en" target="_blank" rel="noopener">
-    <img src="docs/screenshots/video-walkthrough-poster.png" alt="Watch CINEOPS BAKSI 1080p Interactive Video Walkthrough" width="100%" />
-  </a>
-  <p>
-    <strong>▶ <a href="https://www.cineops.com.tr/baksi/?lang=en">Watch the 1080p Studio Walkthrough &amp; Interactive Chapter Guide (01:44)</a></strong><br/>
-    <sub>Available with localized step-by-step guides in <a href="https://www.cineops.com.tr/baksi/?lang=en">English</a> · <a href="https://www.cineops.com.tr/baksi/?lang=de">Deutsch</a> · <a href="https://www.cineops.com.tr/baksi/?lang=es">Español</a> · <a href="https://www.cineops.com.tr/baksi/?lang=tr">Türkçe</a></sub>
-  </p>
-</div>
+<p align="center">
+  <strong>🎬 <a href="https://www.cineops.com.tr/baksi/?lang=en">Open Interactive Chapter Guide on cineops.com.tr/baksi (01:44 · 1080p)</a></strong><br/>
+  <sub>Localized step-by-step guides: <a href="https://www.cineops.com.tr/baksi/?lang=en">English</a> · <a href="https://www.cineops.com.tr/baksi/?lang=de">Deutsch</a> · <a href="https://www.cineops.com.tr/baksi/?lang=es">Español</a> · <a href="https://www.cineops.com.tr/baksi/?lang=tr">Türkçe</a></sub>
+</p>
 
 ---
 
