@@ -45,7 +45,7 @@ winget install 9NS2619HRM2T --source msstore
 
 ## Video Walkthrough
 
-https://github.com/user-attachments/assets/39ed2d56-077b-4393-a44e-551ea380d926
+https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
 
 <p align="center">
   <strong>🎬 <a href="https://www.cineops.com.tr/baksi/?lang=en">Open Interactive Chapter Guide on cineops.com.tr/baksi (01:44 · 1080p)</a></strong><br/>
