@@ -15,13 +15,13 @@
 [![Languages: EN · TR · DE · ES](https://img.shields.io/badge/Languages-EN%20%C2%B7%20TR%20%C2%B7%20DE%20%C2%B7%20ES-FF2800.svg)](#localized-documentation--screenshots)
 [![Privacy: 100% Offline](https://img.shields.io/badge/Booth%20Safe-100%25%20Offline-16a34a.svg)](PRIVACY.md)
 
-[**Download**](#download) · [**Video Walkthrough**](#video-walkthrough) · [**Screenshots**](#screenshots) · [**Key Features**](#key-features) · [**🇹🇷 Türkçe**](#turkce) · [**🇩🇪 Deutsch**](#deutsch) · [**🇪🇸 Español**](#espanol) · [**cineops.com.tr**](https://www.cineops.com.tr/baksi/?lang=en)
+[**Download**](#download) · [**Video Walkthrough**](#video-walkthrough) · [**Screenshots**](#screenshots) · [**Key Features**](#key-features) · [**🇹🇷 Türkçe**](#turkce) · [**🇩🇪 Deutsch**](#deutsch) · [**🇪🇸 Español**](#espanol) · [**cineops.com.tr/baksi**](https://www.cineops.com.tr/baksi/en/)
 
 </div>
 
 ---
 
-**CINEOPS · BAKSI** (`v1.2.0`) is a zero-telemetry, **100% offline** desktop utility for **Windows 10 / 11** and **macOS 11+ (`Apple Silicon` & `Intel`)** engineered by [**CINEOPS**](https://www.cineops.com.tr) for cinema projectionists, field engineers, post-production laboratories, and theatrical distributors. Built natively in pure C# (`.NET 8`, `WebView2` on Windows, native `AppKit + WKWebView` on macOS) with instant **4-language switching (`English`, `Türkçe`, `Deutsch`, `Español`)**, it cross-validates Digital Cinema Packages (**DCP**), Composition Playlists (**CPL**), Key Delivery Messages (**KDM**), and X.509 DCI MediaBlock server certificates (**`.pem / .cer / .crt / .zip`**) in seconds before showtime—featuring a local **`My Screens (.PEM)`** auditorium vault for automatic KDM-to-screen matching.
+**CINEOPS · BAKSI** (`v1.2.0`) is a zero-telemetry, **100% offline** desktop utility for **Windows 10 / 11** and **macOS 11+ (`Apple Silicon` & `Intel`)** engineered by [**CINEOPS**](https://www.cineops.com.tr/baksi/en/) for cinema projectionists, field engineers, post-production laboratories, and theatrical distributors. Built natively in pure C# (`.NET 8`, `WebView2` on Windows, native `AppKit + WKWebView` on macOS) with instant **4-language switching (`English`, `Türkçe`, `Deutsch`, `Español`)**, it cross-validates Digital Cinema Packages (**DCP**), Composition Playlists (**CPL**), Key Delivery Messages (**KDM**), and X.509 DCI MediaBlock server certificates (**`.pem / .cer / .crt / .zip`**) in seconds before showtime—featuring a local **`My Screens (.PEM)`** auditorium vault for automatic KDM-to-screen matching.
 
 ---
 
@@ -56,8 +56,8 @@ winget install 9NS2619HRM2T --source msstore
 https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
 
 <p align="center">
-  <strong>🎬 <a href="https://www.cineops.com.tr/baksi/?lang=en">Open Interactive Chapter Guide on cineops.com.tr/baksi (01:44 · 1080p)</a></strong><br/>
-  <sub>Localized step-by-step guides: <a href="https://www.cineops.com.tr/baksi/?lang=en">English</a> · <a href="https://www.cineops.com.tr/baksi/?lang=de">Deutsch</a> · <a href="https://www.cineops.com.tr/baksi/?lang=es">Español</a> · <a href="https://www.cineops.com.tr/baksi/?lang=tr">Türkçe</a></sub>
+  <strong>🎬 <a href="https://www.cineops.com.tr/baksi/en/">Open Interactive Chapter Guide on cineops.com.tr/baksi (01:44 · 1080p)</a></strong><br/>
+  <sub>Localized step-by-step guides: <a href="https://www.cineops.com.tr/baksi/en/">English</a> · <a href="https://www.cineops.com.tr/baksi/de/">Deutsch</a> · <a href="https://www.cineops.com.tr/baksi/es/">Español</a> · <a href="https://www.cineops.com.tr/baksi/">Türkçe</a></sub>
 </p>
 
 ---
@@ -147,11 +147,11 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
 <summary><strong>🇹🇷 Türkçe Dokümantasyon ve Ekran Görüntüleri (Turkish)</strong></summary>
 <br/>
 
-**CINEOPS · BAKSI (`v1.2.0`)**, sinema makinistleri, teknik operasyon ekipleri, post-prodüksiyon stüdyoları ve dağıtımcılar için [**CINEOPS**](https://www.cineops.com.tr) tarafından geliştirilmiş **%100 çevrimdışı (offline), ücretsiz ve MIT açık kaynak lisanslı** bir DCP, CPL, KDM ve DCI MediaBlock sertifikası (`.pem / .zip`) analiz uygulamasıdır. `v1.2.0` ile eklenen **Salonlarım (`.PEM`)** yerel sertifika kasası sayesinde üretici `.ZIP` (`.dcicerts.zip`) arşivlerinden doğru zincir sertifikası otomatik seçilir ve yüklenen her KDM'nin hangi salonla uyumlu olduğu (`✓ Salon 2 ile Uyumlu`) anında gösterilir.
+**CINEOPS · BAKSI (`v1.2.0`)**, sinema makinistleri, teknik operasyon ekipleri, post-prodüksiyon stüdyoları ve dağıtımcılar için [**CINEOPS**](https://www.cineops.com.tr/baksi/) tarafından geliştirilmiş **%100 çevrimdışı (offline), ücretsiz ve MIT açık kaynak lisanslı** bir DCP, CPL, KDM ve DCI MediaBlock sertifikası (`.pem / .zip`) analiz uygulamasıdır. `v1.2.0` ile eklenen **Salonlarım (`.PEM`)** yerel sertifika kasası sayesinde üretici `.ZIP` (`.dcicerts.zip`) arşivlerinden doğru zincir sertifikası otomatik seçilir ve yüklenen her KDM'nin hangi salonla uyumlu olduğu (`✓ Salon 2 ile Uyumlu`) anında gösterilir.
 
 - 🟢 [**Microsoft Store'dan İndir (Windows 10 / 11 Resmi Kurulum)**](https://apps.microsoft.com/detail/9NS2619HRM2T)
 - 🍎 [**macOS İndir (`.DMG` — Apple Silicon M1–M4 & Intel Mac)**](https://github.com/cineops/baksi/releases/latest) *(İlk açılışta Terminal'de bir kez `xattr -cr "/Applications/CineOPS BAKSI.app"` çalıştırın)*
-- 🎬 [**Sesli 1080p Türkçe Kullanım Videosu ve Adım Adım Rehber (`cineops.com.tr/baksi`)**](https://www.cineops.com.tr/baksi/?lang=tr)
+- 🎬 [**Sesli 1080p Türkçe Kullanım Videosu ve Adım Adım Rehber (`cineops.com.tr/baksi`)**](https://www.cineops.com.tr/baksi/)
 - 📦 [**Taşınabilir Windows (`Portable .zip`) İndir — USB Bellek & Çevrimdışı Kabinler İçin**](https://github.com/cineops/baksi/releases/latest)
 
 <table>
@@ -193,7 +193,7 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
 **CINEOPS · BAKSI (`v1.2.0`)** ist ein kostenloses, quelloffenes (`MIT-Lizenz`) und zu **100 % offline** arbeitendes Windows-Prüfwerkzeug für Vorführkabinen, Kinotechniker, Verleiher und Kopierwerke zur schnellen Validierung von **DCPs**, **CPLs**, **KDM-Schlüsseln** und **X.509-MediaBlock-Zertifikaten (`.pem / .zip`)** – inklusive lokalem **`Meine Säle (.PEM)`**-Zertifikatsspeicher für den automatischen KDM-Saalabgleich.
 
 - 🟢 [**Aus dem Microsoft Store laden (Windows 10 / 11)**](https://apps.microsoft.com/detail/9NS2619HRM2T)
-- 🎬 [**Interaktive Schritt-für-Schritt-Anleitung auf Deutsch (`cineops.com.tr/baksi`)**](https://www.cineops.com.tr/baksi/?lang=de)
+- 🎬 [**Interaktive Schritt-für-Schritt-Anleitung auf Deutsch (`cineops.com.tr/baksi/de`)**](https://www.cineops.com.tr/baksi/de/)
 
 <table>
   <tr>
@@ -234,7 +234,7 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
 **CINEOPS · BAKSI (`v1.2.0`)** es una herramienta gratuita, de código abierto (`Licencia MIT`) y **100 % sin conexión (offline)** para cabinas de proyección, ingenieros de cine digital, distribuidoras y laboratorios que permite validar paquetes **DCP**, **CPL**, llaves **KDM** y certificados **MediaBlock X.509 (`.pem / .zip`)** en segundos — ahora con bóveda local **`Mis Salas (.PEM)`** para coincidencia automática de llaves KDM por sala.
 
 - 🟢 [**Obtener en Microsoft Store (Windows 10 / 11)**](https://apps.microsoft.com/detail/9NS2619HRM2T)
-- 🎬 [**Guía Interactiva Paso a Paso en Español (`cineops.com.tr/baksi`)**](https://www.cineops.com.tr/baksi/?lang=es)
+- 🎬 [**Guía Interactiva Paso a Paso en Español (`cineops.com.tr/baksi/es`)**](https://www.cineops.com.tr/baksi/es/)
 
 <table>
   <tr>

@@ -1,7 +1,7 @@
 # Privacy Policy — CineOPS BAKSI (Gizlilik Politikası)
 
 **Last Updated:** December 2026  
-**Publisher:** CineOPS ([https://www.cineops.com.tr](https://www.cineops.com.tr))
+**Publisher:** CineOPS ([https://www.cineops.com.tr/baksi/](https://www.cineops.com.tr/baksi/))
 
 ## English
 
@@ -12,7 +12,7 @@
 - **No Background Network Activity:** This program does **not** transfer any information to networked systems unless explicitly initiated by the user:
   1. Clicking **"Check for updates"** performs a single read-only `HTTPS GET` request to GitHub's public Releases API (`https://api.github.com/repos/cineops/baksi/releases/latest`) to check the latest release version (standard HTTP request metadata such as IP address is processed by GitHub under GitHub's Privacy Statement).
   2. Clicking external website links opens them in the user's default browser.
-- **Contact:** For any privacy questions, please visit [https://www.cineops.com.tr](https://www.cineops.com.tr) or open an issue at [https://github.com/cineops/baksi/issues](https://github.com/cineops/baksi/issues).
+- **Contact:** For any privacy questions, please visit [https://www.cineops.com.tr/baksi/en/](https://www.cineops.com.tr/baksi/en/) or open an issue at [https://github.com/cineops/baksi/issues](https://github.com/cineops/baksi/issues).
 
 ---
 
@@ -22,4 +22,4 @@
 
 - **Kişisel Veri Toplama veya Telemetri Yoktur:** Uygulama hiçbir kişisel veriyi, kullanım istatistiğini, DCP içeriğini, KDM anahtarını veya `.pem` sertifikasını toplamaz, saklamaz ve hiçbir uzak sunucuya göndermez; tüm dosya kontrolleri yalnızca kullanıcının kendi bilgisayarında yerel olarak yürütülür.
 - **Arka Plan Ağ Bağlantısı Yoktur:** Kullanıcı açıkça talep etmedikçe başka hiçbir ağ sistemine bilgi aktarılmaz. Yalnızca kullanıcı kendi isteğiyle *"Güncellemeleri kontrol et"* butonuna tıkladığında GitHub Releases API üzerinden son sürüm numarası sorgulanır.
-- **İletişim:** Gizlilik politikasıyla ilgili sorularınız için [https://www.cineops.com.tr](https://www.cineops.com.tr) adresini ziyaret edebilirsiniz.
+- **İletişim:** Gizlilik politikasıyla ilgili sorularınız için [https://www.cineops.com.tr/baksi/](https://www.cineops.com.tr/baksi/) adresini ziyaret edebilirsiniz.
