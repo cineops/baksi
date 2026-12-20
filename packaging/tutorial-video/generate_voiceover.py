@@ -27,101 +27,124 @@ VOICE = "tr-TR-AhmetNeural"
 FALLBACK_VOICE = "tr-TR-EmelNeural"
 RATE = "+4%"
 
-# Updated 7-scene storyboard with explicit file/folder selection dialogs
-# and selecting the DCP folder BEFORE running Storage Speed Test.
+# Updated v1.3.0 8-scene storyboard covering:
+# 1. Intro & 1-click Desktop Shortcut
+# 2. My Screens (.PEM) & Smart .ZIP (.dcicerts.zip) Auto-Chain Selection + Plain-Text Copy
+# 3. Quick Check (+ OV Seç / + VF Seç + KDM -> 4-Way Auto-Match with Saved Screen)
+# 4. Multi-KDM Folder Analysis (Valid, Wrong-Version/OV-KDM Warning, Missing Screen)
+# 5. Detailed Check: Selecting OV + 1st VF (Sub) + 2nd VF (Dub) & Live Storage Speed Test
+# 6. Single-Pass OV + 2 VF Deep Validation & PKL SHA-1 (Shared OV MXFs Hashed Once + Fast Mode)
+# 7. Instant Diskless 4-Language Live A4 Technical Report (TR / EN / DE / ES PDF & TXT)
+# 8. Clear Screen (Preserving Saved Screens) & Outro (Windows + macOS)
 SCENES = [
     {
         "id": "intro",
-        "step": "01 / 07",
-        "chapterTitle": "Giriş ve Genel Bakış",
-        "captionTitle": "CINEOPS · BAKSI v1.1",
-        "captionSub": "%100 çevrimdışı, ücretsiz ve açık kaynaklı DCP · CPL · KDM · .PEM doğrulama aracı",
-        "leadIn": 1.60,
+        "step": "01 / 08",
+        "chapterTitle": "Giriş ve Masaüstü Kısayolu",
+        "captionTitle": "CINEOPS · BAKSI v1.3.0",
+        "captionSub": "%100 çevrimdışı, ücretsiz ve açık kaynaklı DCP (OV + 2 VF) · KDM · .PEM doğrulama aracı",
+        "leadIn": 1.50,
         "tailOut": 0.65,
         "narration": (
             "Merhaba. Sineops Baksı; sinema makinistleri ve teknik ekipler için geliştirilmiş, "
-            "tamamen çevrimdışı çalışan ücretsiz bir DCP, KDM ve sertifika doğrulama aracıdır."
+            "tamamen çevrimdışı çalışan ücretsiz bir DCP, KDM ve sertifika doğrulama aracıdır. "
+            "Sol alttaki butonla masaüstünüze tek tıkla kısayol da ekleyebilirsiniz."
         ),
     },
     {
-        "id": "simple_3way",
-        "step": "02 / 07",
-        "chapterTitle": "Dosya Seçimi ve 3'lü Uyumluluk",
-        "captionTitle": "Basit İnceleme · CPL, KDM ve .PEM Dosya Seçimi",
-        "captionSub": "Dosya Seç penceresinden CPL (.xml), KDM (.xml) ve .PEM sertifikasını seçip 3'lü uyumu doğrulayın",
-        "leadIn": 0.50,
-        "tailOut": 0.75,
+        "id": "vault_pem_zip",
+        "step": "02 / 08",
+        "chapterTitle": "Salonlarım (.PEM) ve Akıllı .ZIP Seçimi",
+        "captionTitle": "Salonlarım (.PEM) · Otomatik .ZIP Zincir Seçimi",
+        "captionSub": "Dolby / IMS .dcicerts.zip arşivlerini açmadan yükleyin; salon bilgilerini düz metin kopyalayın",
+        "leadIn": 0.45,
+        "tailOut": 0.70,
         "narration": (
-            "Basit İnceleme ekranında Dosya Seç butonuna tıklayarak filmin CPL dosyasını, "
-            "KDM anahtarını ve sunucunuzun pem sertifikasını seçin. Baksı; anahtarın hem bu filme "
-            "hem de doğru MediaBlock seri numarasına ait olduğunu saniyeler içinde doğrular."
+            "Salonlarım sekmesine her salonun sunucu sertifikasını veya üretici zip paketini açmadan doğrudan ekleyin. "
+            "Baksı, çoklu zip içinden doğru sertifika zincirini otomatik seçip kaydeder; "
+            "Salon Bilgilerini Kopyala butonuyla marka, model ve seri numarasını düz metin olarak kopyalar."
+        ),
+    },
+    {
+        "id": "simple_4way",
+        "step": "03 / 08",
+        "chapterTitle": "Basit İnceleme: OV + VF ve Salon Eşleşmesi",
+        "captionTitle": "Basit İnceleme · + OV Seç, + VF Seç ve KDM Uyumu",
+        "captionSub": "Ayrıca .PEM seçmeden OV ↔ VF ↔ KDM ↔ Kayıtlı Salon 4'lü uyumluluğunu saniyeler içinde doğrulayın",
+        "leadIn": 0.45,
+        "tailOut": 0.70,
+        "narration": (
+            "Basit İnceleme ekranında OV Seç ve VF Seç butonlarıyla filmin ana ve ek versiyonlarını, "
+            "ardından KDM anahtarını yükleyin. Baksı; ayrıca pem seçmenize gerek kalmadan paketlerin birbirleriyle uyumunu, "
+            "tarih aralığını ve anahtarın hangi kayıtlı salonunuza ait olduğunu anında doğrular."
         ),
     },
     {
         "id": "multi_kdm",
-        "step": "03 / 07",
-        "chapterTitle": "Çoklu KDM Klasörü Seçimi",
-        "captionTitle": "Çoklu KDM Klasörü · Salon Bazlı Eşleşme",
-        "captionSub": "Klasörden Ekle ile dağıtımcı KDM klasörünü seçin; geçerli ve uyumsuz anahtarları tek listede görün",
-        "leadIn": 0.50,
+        "step": "04 / 08",
+        "chapterTitle": "Çoklu KDM Klasörü Analizi",
+        "captionTitle": "Çoklu KDM Klasörü · Salon ve Versiyon Kontrolü",
+        "captionSub": "Dağıtımcı KDM klasörünü tek seferde tarayın; uyumlu, yanlış versiyon ve eksik salonları görün",
+        "leadIn": 0.45,
         "tailOut": 0.70,
         "narration": (
-            "Klasörden Ekle seçeneğiyle çoklu KDM klasörünü de tek seferde seçebilir; "
-            "hangi salon anahtarının geçerli, hangisinin farklı bir filme veya cihaza ait olduğunu tek listede görebilirsiniz."
+            "Toplu klasör seçeneğiyle dağıtımcıdan gelen tüm salon anahtarlarını tek seferde tarayabilir; "
+            "uyumlu salonları, yanlış versiyona kesilmiş anahtarları veya anahtarı eksik kalan salonları tek listede görebilirsiniz."
         ),
     },
     {
         "id": "speed_test",
-        "step": "04 / 07",
-        "chapterTitle": "DCP Klasörü Seçimi ve Ortam Hız Testi",
-        "captionTitle": "Ayrıntılı İnceleme · DCP Seçimi ve Canlı Hız Ölçümü",
-        "captionSub": "Önce harici diskteki DCP klasörünü seçin, ardından Hız Testi ile canlı okuma ölçümünü başlatın",
-        "leadIn": 0.50,
-        "tailOut": 0.90,
+        "step": "05 / 08",
+        "chapterTitle": "OV + 2 VF Seçimi ve Ortam Hız Testi",
+        "captionTitle": "Ayrıntılı İnceleme · OV + 1. VF + 2. VF ve Hız Testi",
+        "captionSub": "Ana OV ile altyazı ve dublaj VF klasörlerini birlikte seçip gerçek MXF disk hızını ölçün",
+        "leadIn": 0.45,
+        "tailOut": 0.80,
         "narration": (
-            "Ayrıntılı İnceleme sekmesinde önce DCP Klasörü Seç butonuyla filmin bulunduğu diski ve klasörü belirleyin. "
-            "Ardından Hız Testi butonuna tıkladığınızda, Baksı örnek MXF bloğu üzerinden okuma testi yapar; "
-            "diskin gerçek hızını ve doğrulamanın kaç dakika süreceğini ekrana getirir."
+            "Ayrıntılı İnceleme sekmesinde ana OV klasörüyle birlikte hem altyazı hem de dublaj olmak üzere "
+            "iki ayrı VF klasörünü aynı anda seçebilirsiniz. Başlamadan önce Hız Testi butonuna tıkladığınızda, "
+            "Baksı gerçek MXF okuma hızını ölçer ve doğrulamanın kaç dakika süreceğini hesaplar."
         ),
     },
     {
         "id": "deep_sha1",
-        "step": "05 / 07",
-        "chapterTitle": "Tam DCP ve PKL SHA-1 Denetimi",
-        "captionTitle": "Tam Paket Doğrulama · SMPTE & PKL SHA-1",
-        "captionSub": "XML dijital imzalar, MXF başlıkları ve SHA-1 bütünlük kontrolü (veya hızlı yapısal mod)",
+        "step": "06 / 08",
+        "chapterTitle": "Tek Geçişte OV + 2 VF ve PKL SHA-1 Denetimi",
+        "captionTitle": "Tek Geçişte OV + 2 VF Doğrulama · SMPTE & PKL SHA-1",
+        "captionSub": "Ortak OV MXF dosyaları tek kez okunur; üç paketin tüm imzaları ve SHA-1 bütünlüğü doğrulanır",
         "leadIn": 0.45,
         "tailOut": 0.70,
         "narration": (
-            "Doğrulamayı başlattığınızda tüm SMPTE şemaları, dijital imzalar, MXF başlıkları ve "
-            "PKL SHA bir dosya bütünlüğü tek tek denetlenir. Acil durumlarda SHA bir kutusunu kapatarak "
-            "birkaç saniyede hızlı yapısal kontrol de yapabilirsiniz."
+            "Doğrulamayı başlattığınızda ortak büyük OV dosyaları yalnızca bir kez okunur; "
+            "üç paketin de tüm SMPTE şemaları, dijital imzaları, MXF başlıkları ve PKL SHA bir bütünlüğü tek geçişte denetlenir. "
+            "Seans öncesi acil durumlarda SHA bir kutusunu kapatarak birkaç saniyede hızlı yapısal kontrol de yapabilirsiniz."
         ),
     },
     {
         "id": "live_report",
-        "step": "06 / 07",
-        "chapterTitle": "Canlı A4 Rapor ve 4 Dil Desteği",
-        "captionTitle": "Canlı A4 Teknik Rapor · PDF & TXT Çıktısı",
-        "captionSub": "Türkçe, İngilizce, Almanca veya İspanyolca A4 PDF ve metin raporu oluşturun",
+        "step": "07 / 08",
+        "chapterTitle": "Tarama Tekrarlamadan 4 Dilde A4 Rapor",
+        "captionTitle": "Anında 4 Dilde Canlı A4 Rapor · PDF & TXT",
+        "captionSub": "Diski yeniden okumadan tek tıkla Türkçe, İngilizce, Almanca veya İspanyolca A4 rapor alın",
         "leadIn": 0.45,
         "tailOut": 0.70,
         "narration": (
-            "Rapor ekranında sonuçları A4 sayfa düzeninde canlı önizleyebilir; "
-            "Türkçe, İngilizce, Almanca veya İspanyolca dillerinde tek tıkla PDF ya da metin raporu olarak kaydedebilirsiniz."
+            "Rapor ekranında tüm sonuçları A4 sayfa düzeninde canlı önizleyebilir; "
+            "diski yeniden taramaya gerek kalmadan raporu anında Türkçe, İngilizce, Almanca veya İspanyolca dillerine çevirip "
+            "PDF ya da metin olarak kaydedebilirsiniz."
         ),
     },
     {
         "id": "reset_outro",
-        "step": "07 / 07",
+        "step": "08 / 08",
         "chapterTitle": "Ekranı Temizle ve Yeni Filme Geçiş",
-        "captionTitle": "Tek Tıkla Sıfırlama · Yeni Filme Hazır",
-        "captionSub": "Ekranı Temizle ile tüm oturumu sıfırlayın — www.cineops.com.tr · github.com/cineops/baksi",
+        "captionTitle": "Tek Tıkla Sıfırlama · Windows & macOS",
+        "captionSub": "Kayıtlı salonlarınız korunarak oturumu sıfırlayın — www.cineops.com.tr/baksi",
         "leadIn": 0.45,
         "tailOut": 2.20,
         "narration": (
-            "Raporu aldıktan sonra Ekranı Temizle butonuyla tüm alanları tek tıkla sıfırlayıp "
-            "hemen bir sonraki filme geçebilirsiniz. Sineops Baksı, ücretsiz ve açık kaynak olarak hizmetinizde."
+            "İşleminiz bittiğinde Ekranı Temizle butonuyla kayıtlı salonlarınız silinmeden tüm çalışma alanını sıfırlayıp "
+            "hemen yeni filme geçebilirsiniz. Sineops Baksı, Windows ve Mac için ücretsiz ve açık kaynak olarak hizmetinizde."
         ),
     },
 ]
@@ -221,25 +244,26 @@ async def main() -> None:
 
         if custom_clip is not None:
             used_custom = True
-            print(f"[AUDIO] Using custom clip for scene {idx + 1}/7: {custom_clip.name}")
+            print(f"[AUDIO] Using custom clip for scene {idx + 1}/{len(SCENES)}: {custom_clip.name}")
             to_clean_pcm_wav(custom_clip, wav_path)
         else:
             mp3_path = CLIPS_DIR / f"scene_{idx:02d}.mp3"
-            print(f"[TTS] Synthesizing scene {idx + 1}/7 ({sc['id']})...")
+            print(f"[TTS] Synthesizing scene {idx + 1}/{len(SCENES)} ({sc['id']})...")
             await synth_one(idx, sc["narration"], mp3_path)
             to_clean_pcm_wav(mp3_path, wav_path)
 
         voice_dur = probe_duration(wav_path)
         # Ensure each scene has enough minimum visual time for its dialog choreography
         min_scene_sec = {
-            "intro": 9.0,
-            "simple_3way": 11.5,
-            "multi_kdm": 9.5,
+            "intro": 10.0,
+            "vault_pem_zip": 12.5,
+            "simple_4way": 12.5,
+            "multi_kdm": 10.0,
             "speed_test": 15.0,
-            "deep_sha1": 11.5,
-            "live_report": 11.0,
-            "reset_outro": 10.0,
-        }.get(sc["id"], 8.0)
+            "deep_sha1": 13.0,
+            "live_report": 11.5,
+            "reset_outro": 11.0,
+        }.get(sc["id"], 9.0)
 
         raw_dur = max(min_scene_sec, sc["leadIn"] + voice_dur + sc["tailOut"])
         frame_count = int(math.ceil(raw_dur * FPS))

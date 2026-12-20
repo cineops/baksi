@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Splits a single continuous 7-paragraph Turkish voiceover audio file (.mp3/.wav/.m4a)
-into packaging/tutorial-video/custom-audio/scene_00.wav .. scene_06.wav by detecting
-the 6 longest inter-paragraph silence gaps, and trims leading/trailing silence cleanly.
+Splits a single continuous 8-paragraph Turkish voiceover audio file (.mp3/.wav/.m4a)
+into packaging/tutorial-video/custom-audio/scene_00.wav .. scene_07.wav by detecting
+the 7 longest inter-paragraph silence gaps, and trims leading/trailing silence cleanly.
 """
 
 import math
@@ -13,7 +13,7 @@ import wave
 from pathlib import Path
 
 SAMPLE_RATE = 48000
-EXPECTED_SCENES = 7
+EXPECTED_SCENES = 8
 
 
 def decode_to_wav(src: Path, dst: Path) -> None:

@@ -1,0 +1,53 @@
+================================================================================
+CINEOPS · BAKSI v1.3.0 — TÜRKÇE SESLENDİRME METNİ (8 SAHNE · ~1 DK 50 SN)
+================================================================================
+Kayıt Notları:
+• Tek parça ses dosyası (.wav / .mp3 / .m4a) olarak kaydedilebilir; her paragraf
+  (sahne) arasında yaklaşık 1 saniye temiz sessizlik bırakılması yeterlidir
+  (split_custom_voiceover.py otomatik olarak 8 sahneye böler).
+• Dilerseniz scene_00.wav .. scene_07.wav şeklinde 8 ayrı dosya olarak da
+  iletilebilir.
+• Telaffuz İpuçları:
+  - CineOPS BAKSI -> "Sineops Baksı"
+  - DCP -> "Di-Si-Pi"   |   KDM -> "Key-Di-Em"   |   PEM -> "Pem"
+  - OV  -> "O-Vi"       |   VF  -> "Vi-Ef"       |   MXF -> "Em-İks-Ef"
+  - SMPTE -> "Simpti"   |   PKL SHA-1 -> "Pi-Key-El Şa Bir"
+================================================================================
+
+[01 / 08 — Giriş ve Masaüstü Kısayolu]
+Merhaba. CineOPS BAKSI; sinema makinistleri ve teknik ekipler için geliştirilmiş, tamamen çevrimdışı çalışan ücretsiz bir DCP, KDM ve sertifika doğrulama aracıdır. Sol alttaki butonla masaüstünüze tek tıkla kısayol da ekleyebilirsiniz.
+
+(1 saniye es)
+
+[02 / 08 — Salonlarım (.PEM) ve Akıllı .ZIP Seçimi]
+Salonlarım sekmesine her salonun sunucu sertifikasını veya üretici zip paketini açmadan doğrudan ekleyin. BAKSI, çoklu zip içinden doğru sertifika zincirini otomatik seçip kaydeder; Salon Bilgilerini Kopyala butonuyla marka, model ve seri numarasını düz metin olarak kopyalar.
+
+(1 saniye es)
+
+[03 / 08 — Basit İnceleme: OV + VF ve Otomatik Salon Eşleşmesi]
+Basit İnceleme ekranında OV Seç ve VF Seç butonlarıyla filmin ana ve ek versiyonlarını, ardından KDM anahtarını yükleyin. BAKSI; ayrıca pem seçmenize gerek kalmadan paketlerin birbirleriyle uyumunu, tarih aralığını ve anahtarın hangi kayıtlı salonunuza ait olduğunu anında doğrular.
+
+(1 saniye es)
+
+[04 / 08 — Çoklu KDM Klasörü Analizi]
+Toplu klasör seçeneğiyle dağıtımcıdan gelen tüm salon anahtarlarını tek seferde tarayabilir; uyumlu salonları, yanlış versiyona kesilmiş anahtarları veya anahtarı eksik kalan salonları tek listede görebilirsiniz.
+
+(1 saniye es)
+
+[05 / 08 — Ayrıntılı İnceleme: OV + 2 VF Seçimi ve Ortam Hız Testi]
+Ayrıntılı İnceleme sekmesinde ana OV klasörüyle birlikte hem altyazı hem de dublaj olmak üzere iki ayrı VF klasörünü aynı anda seçebilirsiniz. Başlamadan önce Hız Testi butonuna tıkladığınızda, BAKSI gerçek MXF okuma hızını ölçer ve doğrulamanın kaç dakika süreceğini hesaplar.
+
+(1 saniye es)
+
+[06 / 08 — Tek Geçişte OV + 2 VF ve PKL SHA-1 Denetimi]
+Doğrulamayı başlattığınızda ortak büyük OV dosyaları yalnızca bir kez okunur; üç paketin de tüm SMPTE şemaları, dijital imzaları, MXF başlıkları ve PKL SHA-1 bütünlüğü tek geçişte denetlenir. Seans öncesi acil durumlarda SHA-1 kutusunu kapatarak birkaç saniyede hızlı yapısal kontrol de yapabilirsiniz.
+
+(1 saniye es)
+
+[07 / 08 — Tarama Tekrarlamadan 4 Dilde Canlı A4 Rapor]
+Rapor ekranında tüm sonuçları A4 sayfa düzeninde canlı önizleyebilir; diski yeniden taramaya gerek kalmadan raporu anında Türkçe, İngilizce, Almanca veya İspanyolca dillerine çevirip PDF ya da metin olarak kaydedebilirsiniz.
+
+(1 saniye es)
+
+[08 / 08 — Ekranı Temizle ve Kapanış]
+İşleminiz bittiğinde Ekranı Temizle butonuyla kayıtlı salonlarınız silinmeden tüm çalışma alanını sıfırlayıp hemen yeni filme geçebilirsiniz. CineOPS BAKSI, Windows ve Mac için ücretsiz ve açık kaynak olarak hizmetinizde.
