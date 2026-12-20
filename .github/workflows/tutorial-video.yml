@@ -1,10 +1,6 @@
 name: Render BAKSI 1080p Turkish Tutorial Video
 
 on:
-  push:
-    paths:
-      - "packaging/tutorial-video/**"
-      - ".github/workflows/tutorial-video.yml"
   workflow_dispatch:
 
 concurrency:
@@ -86,9 +82,9 @@ jobs:
           path: artifacts/CINEOPS-BAKSI-Tutorial-Video-TR.zip
           if-no-files-found: error
 
-      - name: Attach Tutorial Video Bundle to v1.1.0 Release
+      - name: Attach Tutorial Video Bundle to v1.3.0 Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0
+          tag_name: v1.3.0
           files: artifacts/CINEOPS-BAKSI-Tutorial-Video-TR.zip
           overwrite_files: true

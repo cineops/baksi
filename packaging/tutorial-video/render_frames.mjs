@@ -23,21 +23,54 @@ const reelOnlySvg = iconSvgRaw
   .replace(/<rect[^>]*\/>/, "")
   .replace('width="256" height="256"', 'width="100%" height="100%"');
 
-// ---------------- MOCK PAYLOADS FOR ALL TUTORIAL STAGES ----------------
+// ---------------- MOCK PAYLOADS FOR ALL 8 v1.3.0 TUTORIAL STAGES ----------------
 function buildPayloads() {
-  const cplItem = {
-    fileName: "CPL_ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV.xml",
+  const cplOvItem = {
+    fileName: "CPL_ANATOLIA_FTR-1_S_EN-XX_51_2K_20261128_SMPTE_OV.xml",
     cplId: "4f92a8c0-71e4-4b29-9c12-08a41d77b901",
-    contentTitle: "ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV",
+    contentTitle: "ANATOLIA_FTR-1_S_EN-XX_51_2K_20261128_SMPTE_OV",
     contentKind: "feature",
+    packageType: "OV",
     standard: "SMPTE",
-    frameRateText: "24 fps",
+    frameRateText: "24 kare/sn",
     resolutionText: "2K Scope (2048×858)",
     soundText: "5.1 Surround (6ch)",
     durationText: "02:14:18",
     reelCount: 6,
     encrypted: true,
     signed: true
+  };
+
+  const cplVf1Item = {
+    fileName: "CPL_ANATOLIA_FTR-1_S_EN-TR_51_2K_20261130_SMPTE_VF.xml",
+    cplId: "624cac5c-2212-48a6-8759-f06b371d20e7",
+    contentTitle: "ANATOLIA_FTR-1_S_EN-TR_51_2K_20261130_SMPTE_VF",
+    contentKind: "feature",
+    packageType: "VF",
+    standard: "SMPTE",
+    frameRateText: "24 kare/sn",
+    resolutionText: "2K Scope (2048×858)",
+    soundText: "5.1 Surround (6ch)",
+    durationText: "02:14:18",
+    reelCount: 6,
+    encrypted: true,
+    signed: true,
+    ovLinkState: "ok",
+    ovLinkNote: "✓ Ana OV ile uyumlu: ANATOLIA_FTR-1_S_EN-XX_51_2K_20261128_SMPTE_OV (6/6 dış varlık eşleşti)"
+  };
+
+  const cplVf2DeepItem = {
+    ...cplVf1Item,
+    cplId: "74133e00-db74-42de-ac25-14cd0f54a2e5",
+    contentTitle: "ANATOLIA_FTR-1_S_TR-XX_51_2K_20261201_SMPTE_VF2",
+    packageType: "VF 2"
+  };
+
+  const mbCat862 = {
+    manufacturer: "Dolby",
+    modelLabel: "CAT862",
+    serialDisplay: "623132",
+    deviceDnQualifier: "76Orfc3tcYrlSwaSe7V2WP3xvqM="
   };
 
   const mbDolby = {
@@ -48,116 +81,185 @@ function buildPayloads() {
     issuerDnQualifier: "DolbyRootCA-DCI-G2-88A1F4="
   };
 
+  const mbSony = {
+    manufacturer: "Sony",
+    modelLabel: "XCT-M10",
+    serialDisplay: "2400238",
+    deviceDnQualifier: "uZlLRzrqX2Vyo9vAIeRryCkUQ9k="
+  };
+
+  const mbBarco = {
+    manufacturer: "Barco",
+    modelLabel: "ICMP",
+    serialDisplay: "1894022",
+    deviceDnQualifier: "kP9mW4xR2tY7vL5nQ1zC8bF3jH0="
+  };
+
+  const screen1 = {
+    id: "s1",
+    screenName: "Salon 1",
+    originalFileName: "cert_chain_Dolby256-CAT862-623132.pem",
+    addedAtText: "20.12.2026 14:10",
+    validityState: "valid",
+    validityBadgeText: "Sertifika Geçerli · Bitiş: 2035",
+    mediablock: mbCat862
+  };
+  const screen2 = {
+    id: "s2",
+    screenName: "Salon 2",
+    originalFileName: "Dolby-IMS3000-332183-01.chain.sha256.pem",
+    addedAtText: "20.12.2026 14:12",
+    validityState: "valid",
+    validityBadgeText: "Sertifika Geçerli · Bitiş: 2038",
+    mediablock: mbDolby
+  };
+  const screen3 = {
+    id: "s3",
+    screenName: "Salon 3",
+    originalFileName: "Salon03_Sony_XCT-M10_2400238.pem",
+    addedAtText: "20.12.2026 14:13",
+    validityState: "valid",
+    validityBadgeText: "Sertifika Geçerli · Bitiş: 2044",
+    mediablock: mbSony
+  };
+  const screen4 = {
+    id: "s4",
+    screenName: "Salon 4",
+    originalFileName: "Barco-ICMP-1894022.chain.sha256.pem",
+    addedAtText: "20.12.2026 14:15",
+    validityState: "valid",
+    validityBadgeText: "Sertifika Geçerli · Bitiş: 2038",
+    mediablock: mbBarco
+  };
+
+  const vaultInitial = {
+    summaryText: "3 salon sertifikası kayıtlı · KDM kontrollerinde otomatik eşleştirilir",
+    screens: [screen1, screen3, screen4]
+  };
+
+  const vaultFull = {
+    summaryText: "4 salon sertifikası kayıtlı · KDM kontrollerinde otomatik eşleştirilir",
+    screens: [screen1, screen2, screen3, screen4]
+  };
+
   const simpleEmpty = {
     totalSummaryText: "0 dosya",
-    bottomStatusText: "Dosya veya klasör seçerek incelemeye başlayın",
+    bottomStatusText: "Dosya veya OV / VF klasörü seçerek incelemeye başlayın",
+    vaultScreenCount: 4,
     files: [],
     cpls: [],
     kdms: [],
     pems: []
   };
 
-  const simple3Way = {
-    totalSummaryText: "3 dosya  ·  1 CPL  ·  1 KDM  ·  1 PEM",
-    bottomStatusText: "✓ 3'lü uyumluluk doğrulandı (CPL + KDM + MediaBlock .PEM)",
+  const simple4Way = {
+    totalSummaryText: "3 dosya  ·  2 CPL (OV+VF)  ·  1 KDM",
+    bottomStatusText: "✓ OV + VF + KDM seti kayıtlı Salon 2 sertifikası ile eşleşti (Salonlarım .PEM)",
+    vaultScreenCount: 4,
     files: [
-      { kind: "CPL", fileName: cplItem.fileName, filePath: "D:\\DCP\\CPL.xml", metaSummary: "SMPTE · 2K Scope · 24 fps · 02:14:18", statusText: "Geçerli" },
-      { kind: "KDM", fileName: "KDM_ANATOLIA_FTR-1_IMS3000_332183-01.xml", filePath: "D:\\KDM\\KDM.xml", metaSummary: "Dolby IMS3000 (332183-01) · 01.12.2026 – 15.12.2026", statusText: "Geçerli" },
-      { kind: "PEM", fileName: "Dolby_IMS3000_332183-01_chain.pem", filePath: "D:\\PEM\\IMS.pem", metaSummary: "Dolby / Doremi · IMS3000 · S/N: 332183-01", statusText: "Geçerli" }
+      { kind: "CPL", fileName: cplOvItem.fileName, filePath: "D:\\DCP\\OV\\CPL_OV.xml", metaSummary: "OV · SMPTE · 2K Scope · 24 kare/sn", statusText: "Geçerli" },
+      { kind: "CPL", fileName: cplVf1Item.fileName, filePath: "D:\\DCP\\VF\\CPL_VF.xml", metaSummary: "VF · SMPTE · 2K Scope · 24 kare/sn", statusText: "Geçerli" },
+      { kind: "KDM", fileName: "KDM_ANATOLIA_VF_IMS3000_332183-01.xml", filePath: "D:\\KDM\\KDM_VF.xml", metaSummary: "Salon 2 · Dolby IMS3000 (332183-01)", statusText: "Geçerli" }
     ],
     compatibility: {
       visible: true,
       level: "ok",
-      headline: "3'lü Uyumluluk Doğrulandı: CPL, KDM ve MediaBlock .PEM Sertifikası Tam Uyumlu",
+      headline: "4'lü Uyumluluk Doğrulandı: OV + VF CPL, KDM ve Kayıtlı Salon .PEM Tam Uyumlu",
+      ovVfState: "ok",
+      ovVfPillText: "✓  OV ↔ VF : Paket Varlık Bağlantıları Uyumlu",
       cplKdmState: "ok",
-      cplKdmPillText: "✓  CPL ↔ KDM UUID ve Anahtarlar Eşleşti",
+      cplKdmPillText: "✓  VF CPL ↔ KDM UUID ve Anahtarlar Eşleşti",
       kdmPemState: "ok",
-      kdmPemPillText: "✓  KDM ↔ PEM Cihaz dnQualifier Eşleşti"
+      kdmPemPillText: "✓  KDM ↔ Salon 2 (332183-01) dnQualifier Eşleşti"
     },
-    cpls: [cplItem],
+    cpls: [cplVf1Item, cplOvItem],
     kdms: [{
-      fileName: "KDM_ANATOLIA_FTR-1_IMS3000_332183-01.xml",
-      targetCplId: cplItem.cplId,
+      fileName: "KDM_ANATOLIA_VF_IMS3000_332183-01.xml",
+      targetCplId: cplVf1Item.cplId,
       validityState: "active",
       validityBadgeText: "GEÇERLİ · 14 gün kaldı",
       windowCompactText: "01.12.2026 00:00  →  15.12.2026 23:59",
       cplMatchState: "matched",
       pemMatchState: "matched",
+      pemMatchSource: "vault",
+      matchedScreenId: "s2",
+      matchedScreenName: "Salon 2",
       mediablock: mbDolby
     }],
-    pems: [{
-      fileName: "Dolby_IMS3000_332183-01_chain.pem",
-      validityState: "valid",
-      validityBadgeText: "GEÇERLİ X.509 ZİNCİRİ",
-      mediablock: mbDolby
-    }]
+    pems: []
   };
 
   const simpleMultiKdm = {
-    totalSummaryText: "5 dosya  ·  1 CPL  ·  3 KDM  ·  1 PEM",
-    bottomStatusText: "⚠ 3 KDM incelendi: 1 tam eşleşme (CPL+PEM), 1 diğer salon CPL uyumlu, 1 uyumsuz",
+    totalSummaryText: "5 dosya  ·  2 CPL (OV+VF)  ·  3 KDM",
+    bottomStatusText: "⚠ 3 KDM incelendi: Salon 2 ve Salon 1 VF uyumlu · Salon 3 yanlış versiyon · Salon 4 KDM eksik!",
+    vaultScreenCount: 4,
     files: [
-      { kind: "CPL", fileName: cplItem.fileName, filePath: "D:\\DCP\\CPL.xml", metaSummary: "SMPTE · 2K Scope · 24 fps · 02:14:18", statusText: "Geçerli" },
-      { kind: "KDM", fileName: "KDM_Salon01_Dolby_IMS3000_332183-01.xml", filePath: "D:\\KDM\\S1.xml", metaSummary: "Salon 1 · Dolby IMS3000 (332183-01)", statusText: "Tam Uyumlu" },
-      { kind: "KDM", fileName: "KDM_Salon02_Sony_XCT-M10_2400007.xml", filePath: "D:\\KDM\\S2.xml", metaSummary: "Salon 2 · Sony XCT-M10 (2400007)", statusText: "CPL Uyumlu" },
-      { kind: "KDM", fileName: "KDM_Salon03_GDC_SR1000_YANLIS_CPL.xml", filePath: "D:\\KDM\\S3.xml", metaSummary: "Salon 3 · GDC SR-1000 (512098)", statusText: "CPL Uyumsuz" },
-      { kind: "PEM", fileName: "Dolby_IMS3000_332183-01_chain.pem", filePath: "D:\\PEM\\IMS.pem", metaSummary: "Dolby / Doremi · IMS3000 · S/N: 332183-01", statusText: "Geçerli" }
+      { kind: "CPL", fileName: cplOvItem.fileName, filePath: "D:\\DCP\\OV\\CPL_OV.xml", metaSummary: "OV · SMPTE · 2K Scope · 24 kare/sn", statusText: "Geçerli" },
+      { kind: "CPL", fileName: cplVf1Item.fileName, filePath: "D:\\DCP\\VF\\CPL_VF.xml", metaSummary: "VF · SMPTE · 2K Scope · 24 kare/sn", statusText: "Geçerli" },
+      { kind: "KDM", fileName: "KDM_Salon02_VF_IMS3000_332183-01.xml", filePath: "D:\\KDM\\S2.xml", metaSummary: "Salon 2 · Dolby IMS3000 (332183-01)", statusText: "Tam Uyumlu" },
+      { kind: "KDM", fileName: "KDM_Salon01_VF_CAT862_623132.xml", filePath: "D:\\KDM\\S1.xml", metaSummary: "Salon 1 · Dolby CAT862 (623132)", statusText: "Tam Uyumlu" },
+      { kind: "KDM", fileName: "KDM_Salon03_YANLIS_CPL_Sony_2400238.xml", filePath: "D:\\KDM\\S3.xml", metaSummary: "Salon 3 · Sony XCT-M10 (2400238)", statusText: "CPL Uyumsuz" }
     ],
     compatibility: {
       visible: true,
       level: "warn",
-      headline: "Çoklu KDM Analizi: Salon 1 (332183-01) Tam Uyumlu · 1 Anahtar Farklı CPL'e Ait",
+      headline: "Çoklu KDM Analizi: 2 Salon Tam Uyumlu · Salon 3 Yanlış Versiyon · Salon 4 Anahtarı Eksik",
+      ovVfState: "ok",
+      ovVfPillText: "✓  OV ↔ VF : Paket Bağlantıları Uyumlu",
       cplKdmState: "warn",
-      cplKdmPillText: "⚠  2 / 3 KDM Bu Film (CPL) İle Eşleşti",
-      kdmPemState: "ok",
-      kdmPemPillText: "✓  Salon 1 (IMS3000 · 332183-01) .PEM Doğrulandı"
+      cplKdmPillText: "⚠  2 / 3 KDM Seçili VF Kurgusu İle Eşleşti",
+      kdmPemState: "warn",
+      kdmPemPillText: "⚠  KDM Çıkmayan Kayıtlı Salon: Salon 4 (Barco ICMP)"
     },
-    cpls: [cplItem],
+    cpls: [cplVf1Item],
     kdms: [
       {
-        fileName: "KDM_Salon01_Dolby_IMS3000_332183-01.xml",
-        targetCplId: cplItem.cplId,
+        fileName: "KDM_Salon02_VF_IMS3000_332183-01.xml",
+        targetCplId: cplVf1Item.cplId,
         validityState: "active",
         validityBadgeText: "GEÇERLİ",
         windowCompactText: "01.12.2026 00:00  →  15.12.2026 23:59",
         cplMatchState: "matched",
         pemMatchState: "matched",
+        matchedScreenName: "Salon 2",
         mediablock: mbDolby
       },
       {
-        fileName: "KDM_Salon02_Sony_XCT-M10_2400007.xml",
-        targetCplId: cplItem.cplId,
+        fileName: "KDM_Salon01_VF_CAT862_623132.xml",
+        targetCplId: cplVf1Item.cplId,
         validityState: "active",
         validityBadgeText: "GEÇERLİ",
         windowCompactText: "01.12.2026 00:00  →  15.12.2026 23:59",
         cplMatchState: "matched",
-        pemMatchState: "unmatched",
-        mediablock: { manufacturer: "Sony", modelLabel: "XCT-M10", serialDisplay: "2400007", deviceDnQualifier: "sNy9X2mK4vR7qW1pZ8cT3bH6nF0=" }
+        pemMatchState: "matched",
+        matchedScreenName: "Salon 1",
+        mediablock: mbCat862
       },
       {
-        fileName: "KDM_Salon03_GDC_SR1000_YANLIS_CPL.xml",
+        fileName: "KDM_Salon03_YANLIS_CPL_Sony_2400238.xml",
         targetCplId: "99999999-dead-beef-0000-111122223333",
         validityState: "expired",
-        validityBadgeText: "UYUMSUZ",
-        windowCompactText: "Farklı CPL UUID (TRL fragman anahtarı)",
+        validityBadgeText: "YANLIŞ VERSİYON",
+        windowCompactText: "Farklı CPL UUID (Fragman / Yanlış Versiyon KDM)",
         cplMatchState: "mismatch",
-        pemMatchState: "mismatch",
-        mediablock: { manufacturer: "GDC", modelLabel: "SR-1000 IMB", serialDisplay: "512098", deviceDnQualifier: "gDc7Q1nB5mW8xP2rK4vL9zF3tH0=" }
+        pemMatchState: "matched",
+        matchedScreenName: "Salon 3",
+        mediablock: mbSony
       }
     ],
-    pems: simple3Way.pems
+    pems: []
   };
 
   const speed = {
     ok: true,
-    folderName: "D:\\ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV",
-    totalPackageHuman: "164.2 GB",
-    fileCount: 11,
+    folderName: "ANATOLIA (OV + 2 VF · 3 Paket)",
+    totalPackageHuman: "172.6 GB",
+    fileCount: 21,
     readSpeedMBps: "342.8",
     isSlowBottleneck: false,
     connectionHint: "Harici_DCP_Disk (D:) · USB 3.2 Gen 1 / Yüksek Hızlı SSD — İdeal hız",
-    estimatedFullText: "~8 dk 10 sn",
-    estimatedRangeText: "7 – 9 dakika",
+    estimatedFullText: "~8 dk 35 sn",
+    estimatedRangeText: "8 – 9 dakika",
     fastModeRangeText: "2 – 4 saniye",
     sampleFileName: "ANATOLIA_r1_pic.mxf"
   };
@@ -166,96 +268,170 @@ function buildPayloads() {
     ok: true,
     valid: true,
     standard: "SMPTE",
-    packageType: "OV",
-    folderName: "ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV",
-    totalSizeHuman: "164.2 GB",
-    fileCount: "11",
-    totalChecks: 12,
-    passedCount: 12,
+    packageType: "OV + 2 VF",
+    folderName: "ANATOLIA_FTR-1_S_EN-TR_51_2K_20261130_SMPTE_VF + VF2",
+    ovFolderName: "ANATOLIA_FTR-1_S_EN-XX_51_2K_20261128_SMPTE_OV",
+    totalSizeHuman: "172.6 GB",
+    fileCount: "21",
+    totalChecks: 14,
+    passedCount: 14,
     warningCount: 0,
     errorCount: 0,
     hashVerified: true,
     averageSpeedMBps: "342.8",
-    durationSeconds: "490.4",
-    cpls: [cplItem],
-    kdmInfo: simple3Way.kdms[0],
+    durationSeconds: "515.2",
+    cpls: [
+      { ...cplVf1Item, packageType: "VF 1" },
+      cplVf2DeepItem,
+      { ...cplOvItem, packageType: "OV" }
+    ],
+    kdmInfo: simple4Way.kdms[0],
     issues: [],
     passedChecks: [
-      { code: "SMPTE-01", title: "SMPTE ST 429-9 ASSETMAP ve VOLINDEX", description: "XML şeması, dosya yolları ve bölüm indeksleri doğrulandı.", asset: "ASSETMAP.xml" },
-      { code: "SMPTE-02", title: "SMPTE ST 429-8 PKL Varlık ve Boyut Kontrolü", description: "Paketteki 11 dosyanın tamamı diskte mevcut ve bayt boyutları birebir eşleşiyor.", asset: "PKL_4f92a8c0.xml" },
-      { code: "SMPTE-03", title: "SMPTE ST 430-2 Dijital XML İmzaları", description: "RSA-SHA256 XML-DSig imzası ve 3 katmanlı DCI X.509 sertifika zinciri geçerli.", asset: "CPL_4f92a8c0.xml" },
-      { code: "SMPTE-04", title: "SMPTE ST 377-1 MXF KLV Başlık Denetimi", description: "JPEG 2000 2K Scope 24fps ve 24-bit 48kHz PCM Partition Pack başlıkları doğrulandı.", asset: "ANATOLIA_r1_pic.mxf" },
-      { code: "SMPTE-05", title: "PKL SHA-1 Kriptografik Özet Taraması", description: "11 / 11 varlık 342.8 MB/s hızla sıfır bozulma ile doğrulandı.", asset: "Tüm MXF ve XML Dosyaları" }
+      { code: "SMPTE-01", title: "SMPTE ST 429-9 ASSETMAP ve VOLINDEX (OV + 2 VF)", description: "Üç paketin de XML şeması, dosya yolları ve bölüm indeksleri doğrulandı.", asset: "ASSETMAP.xml" },
+      { code: "SMPTE-02", title: "OV ↔ 1. VF ve 2. VF Paket Varlık Bağlantıları", description: "Altyazı (1. VF) ve Dublaj (2. VF) paketlerinin tüm dış makara referansları Ana OV'de doğrulandı.", asset: "CPL_VF1 & CPL_VF2" },
+      { code: "SMPTE-03", title: "SMPTE ST 430-2 Dijital XML İmzaları", description: "6 imzalı CPL/PKL dosyasının RSA-SHA256 XML-DSig imzaları ve DCI X.509 zincirleri geçerli.", asset: "Tüm CPL & PKL XML" },
+      { code: "SMPTE-04", title: "SMPTE ST 377-1 MXF KLV Başlık Denetimi", description: "JPEG 2000 2K Scope 24 kare/sn, 24-bit 48kHz PCM ve Altyazı MXF başlıkları doğrulandı.", asset: "ANATOLIA_r1_pic.mxf" },
+      { code: "SMPTE-05", title: "Tek Geçişli PKL SHA-1 Kriptografik Özet Taraması", description: "15 / 15 benzersiz varlık (172.6 GB) 342.8 MB/s hızla doğrulandı — ortak OV MXF'leri tek kez tarandı.", asset: "OV + VF1 + VF2 Varlıkları" }
     ],
-    assets: [
-      { ok: true, kind: "PICTURE", fileName: "ANATOLIA_r1_pic.mxf", sizeHuman: "28.4 GB", details: "JPEG 2000 · 2048×858 · 24 fps", hashStatus: "SHA-1 OK", id: "91a4b210-1122-4c33-8899-aa0011223344" },
-      { ok: true, kind: "SOUND", fileName: "ANATOLIA_r1_snd.mxf", sizeHuman: "3.9 GB", details: "PCM 24-bit · 48 kHz · 6ch (5.1)", hashStatus: "SHA-1 OK", id: "91a4b210-5566-4c33-8899-bb0011223344" }
-    ]
+    assets: Array.from({ length: 15 }, (_, i) => ({
+      ok: true,
+      kind: i < 6 ? "PICTURE" : (i < 12 ? "SOUND" : "SUBTITLE"),
+      sourcePackage: i < 12 ? "OV" : (i < 14 ? "VF 1" : "VF 2"),
+      fileName: `ANATOLIA_r${(i % 6) + 1}_${i < 6 ? "pic" : (i < 12 ? "snd" : "sub")}.mxf`,
+      sizeHuman: i < 6 ? "24.8 GB" : "3.9 GB",
+      details: "JPEG 2000 · 2048×858 · 24 kare/sn",
+      hashStatus: "SHA-1 OK",
+      id: `91a4b210-1122-4c33-8899-aa00112233${String(i).padStart(2, "0")}`
+    }))
   };
 
-  function makeRptHtml(isEn) {
-    const hdr = isEn ? "DCP TECHNICAL VALIDATION REPORT" : "DCP TEKNİK DOĞRULAMA RAPORU";
-    const title = isEn ? "ANATOLIA — 332183-01 Technical Check" : "ANATOLIA — 332183-01 Teknik Kontrol";
-    const badge = isEn ? "✓ VALID & COMPATIBLE" : "✓ GEÇERLİ VE UYUMLU";
-    const s1 = isEn ? "01   Package & CPL Technical Summary" : "01   Paket ve CPL Teknik Özeti";
-    const c1 = isEn ? ["PICTURE / RATE", "2K Scope (2048×858) · 24 fps"] : ["GÖRÜNTÜ / KARE", "2K Scope (2048×858) · 24 fps"];
-    const c2 = isEn ? ["SOUND / DURATION", "5.1 Surround (6ch) · 02:14:18"] : ["SES / SÜRE", "5.1 Surround (6ch) · 02:14:18"];
-    const c3 = isEn ? ["PKL SHA-1 HASH", "11/11 Verified"] : ["PKL SHA-1 HASH", "11/11 Doğrulandı"];
-    const c4 = isEn ? ["ENCRYPTION", "Encrypted (KDM)"] : ["ŞİFRELEME", "Şifreli (KDM Gerekli)"];
-    const s2 = isEn ? "02   CPL ↔ KDM ↔ PEM Compatibility & Certificates" : "02   CPL ↔ KDM ↔ PEM Uyumluluk ve Sertifika Bilgileri";
-    const s3 = isEn ? "03   Detailed DCP Inspection Findings  (12 Checks · 0 Errors · 0 Warnings)" : "03   Ayrıntılı Denetim Bulguları  (12 Kontrol · 0 Hata · 0 Uyarı)";
-    const okLine = isEn
-      ? "✓ All SMPTE/Interop structural, MXF wrapper, XML-DSig, and PKL SHA-1 checks passed with zero issues."
-      : "✓ Tüm SMPTE/Interop yapısal, MXF başlık, XML-DSig ve PKL SHA-1 bütünlük kontrolleri sıfır hata/uyarı ile geçti.";
-    const ftr = isEn ? "Generated by CINEOPS · BAKSI v1.1 DCP Analyzer." : "CINEOPS · BAKSI v1.1 DCP Analiz Aracı ile oluşturulmuştur.";
+  const RPT_LANGS = {
+    tr: {
+      suggested: "ANATOLIA (OV + 2 VF) — Salon 2 (332183-01) Teknik Kontrol",
+      hdr: "DCP TEKNİK DOĞRULAMA RAPORU",
+      badge: "✓ GEÇERLİ VE UYUMLU",
+      s1: "01   Paket ve CPL Teknik Özeti (OV + 2 VF)",
+      c1: ["GÖRÜNTÜ / KARE", "2K Scope (2048×858) · 24 kare/sn"],
+      c2: ["SES / SÜRE", "5.1 Surround (6ch) · 02:14:18"],
+      c3: ["PKL SHA-1 HASH", "15/15 Doğrulandı"],
+      c4: ["ŞİFRELEME", "Şifreli (KDM Gerekli)"],
+      fps: "24 kare/sn",
+      s2: "02   OV ↔ VF ↔ KDM ↔ PEM Uyumluluk ve Sertifika Bilgileri",
+      hall: "Salon 2",
+      s3: "03   Ayrıntılı Denetim Bulguları  (14 Kontrol · 0 Hata · 0 Uyarı)",
+      ok: "✓ Tüm SMPTE/Interop yapısal, OV + 2 VF paket bağlantıları, MXF başlık, XML-DSig ve PKL SHA-1 kontrolleri sıfır hata ile geçti.",
+      ftr: "CINEOPS · BAKSI v1.3.0 DCP Analiz Aracı ile oluşturulmuştur."
+    },
+    en: {
+      suggested: "ANATOLIA (OV + 2 VF) — Screen 2 (332183-01) Technical Check",
+      hdr: "DCP TECHNICAL VALIDATION REPORT",
+      badge: "✓ VALID & COMPATIBLE",
+      s1: "01   Package & CPL Technical Summary (OV + 2 VF)",
+      c1: ["PICTURE / RATE", "2K Scope (2048×858) · 24 fps"],
+      c2: ["SOUND / DURATION", "5.1 Surround (6ch) · 02:14:18"],
+      c3: ["PKL SHA-1 HASH", "15/15 Verified"],
+      c4: ["ENCRYPTION", "Encrypted (KDM)"],
+      fps: "24 fps",
+      s2: "02   OV ↔ VF ↔ KDM ↔ PEM Compatibility & Certificates",
+      hall: "Screen 2",
+      s3: "03   Detailed DCP Inspection Findings  (14 Checks · 0 Errors · 0 Warnings)",
+      ok: "✓ All SMPTE/Interop structural, OV + 2 VF cross-package links, MXF wrapper, XML-DSig, and PKL SHA-1 checks passed with zero issues.",
+      ftr: "Generated by CINEOPS · BAKSI v1.3.0 DCP Analyzer."
+    },
+    de: {
+      suggested: "ANATOLIA (OV + 2 VF) — Saal 2 (332183-01) Technische Prüfung",
+      hdr: "TECHNISCHER DCP-PRÜFBERICHT",
+      badge: "✓ GÜLTIG & KOMPATIBEL",
+      s1: "01   Paket- und CPL-Übersicht (OV + 2 VF)",
+      c1: ["BILD / RATE", "2K Scope (2048×858) · 24 BpS"],
+      c2: ["TON / DAUER", "5.1 Surround (6ch) · 02:14:18"],
+      c3: ["PKL SHA-1 HASH", "15/15 Geprüft"],
+      c4: ["VERSCHLÜSSELUNG", "Verschlüsselt (KDM)"],
+      fps: "24 BpS",
+      s2: "02   OV ↔ VF ↔ KDM ↔ PEM Kompatibilität & Zertifikate",
+      hall: "Saal 2",
+      s3: "03   Detaillierte DCP-Prüfergebnisse  (14 Prüfungen · 0 Fehler · 0 Warnungen)",
+      ok: "✓ Alle SMPTE/Interop-Struktur-, OV + 2 VF-Verknüpfungs-, MXF-Header-, XML-DSig- und PKL-SHA-1-Prüfungen fehlerfrei bestanden.",
+      ftr: "Erstellt mit CINEOPS · BAKSI v1.3.0 DCP-Analysewerkzeug."
+    },
+    es: {
+      suggested: "ANATOLIA (OV + 2 VF) — Sala 2 (332183-01) Control Técnico",
+      hdr: "INFORME DE VALIDACIÓN TÉCNICA DCP",
+      badge: "✓ VÁLIDO Y COMPATIBLE",
+      s1: "01   Resumen Técnico del Paquete y CPL (OV + 2 VF)",
+      c1: ["IMAGEN / FPS", "2K Scope (2048×858) · 24 fps"],
+      c2: ["SONIDO / DURACIÓN", "5.1 Surround (6ch) · 02:14:18"],
+      c3: ["PKL SHA-1 HASH", "15/15 Verificado"],
+      c4: ["CIFRADO", "Cifrado (KDM)"],
+      fps: "24 fps",
+      s2: "02   Compatibilidad OV ↔ VF ↔ KDM ↔ PEM y Certificados",
+      hall: "Sala 2",
+      s3: "03   Resultados Detallados de DCP  (14 Controles · 0 Errores · 0 Avisos)",
+      ok: "✓ Todas las comprobaciones estructurales SMPTE/Interop, enlaces OV + 2 VF, cabeceras MXF, XML-DSig y PKL SHA-1 superadas sin errores.",
+      ftr: "Generado con CINEOPS · BAKSI v1.3.0 Analizador DCP."
+    }
+  };
 
-    return `
+  function makeRpt(code) {
+    const L = RPT_LANGS[code];
+    const htmlPreview = `
       <div class='a4-sheet'>
         <div class='a4-top'>
           <div class='a4-brand'>
             <span class='a4-logo-pill'><img src='${logoDataUri}' alt='CINEOPS'/></span>
-            <span class='a4-ver'>BAKSI v1.1</span>
+            <span class='a4-ver'>BAKSI v1.3.0</span>
           </div>
-          <div class='a4-meta'>${hdr}  ·  02.12.2026 15:45</div>
+          <div class='a4-meta'>${L.hdr}  ·  20.12.2026 16:45</div>
         </div>
         <div class='a4-hr'></div>
         <div class='a4-title-row'>
           <div>
-            <div class='a4-h1'>${title}</div>
-            <div class='a4-sub'>${cplItem.contentTitle}  ·  164.2 GB  ·  SMPTE OV</div>
+            <div class='a4-h1'>${L.suggested}</div>
+            <div class='a4-sub'>${cplVf1Item.contentTitle} + VF2 + OV  ·  172.6 GB  ·  SMPTE OV + 2 VF</div>
           </div>
-          <span class='a4-status rpt-badge-ok'>${badge}</span>
+          <span class='a4-status rpt-badge-ok'>${L.badge}</span>
         </div>
-        <div class='a4-sec-title'>${s1}</div>
+        <div class='a4-sec-title'>${L.s1}</div>
         <div class='a4-grid4'>
-          <div class='a4-cell'><div class='a4-cell-k'>${c1[0]}</div><div class='a4-cell-v'>${c1[1]}</div></div>
-          <div class='a4-cell'><div class='a4-cell-k'>${c2[0]}</div><div class='a4-cell-v'>${c2[1]}</div></div>
-          <div class='a4-cell'><div class='a4-cell-k'>${c3[0]}</div><div class='a4-cell-v'>${c3[1]}</div></div>
-          <div class='a4-cell'><div class='a4-cell-k'>${c4[0]}</div><div class='a4-cell-v'>${c4[1]}</div></div>
+          <div class='a4-cell'><div class='a4-cell-k'>${L.c1[0]}</div><div class='a4-cell-v'>${L.c1[1]}</div></div>
+          <div class='a4-cell'><div class='a4-cell-k'>${L.c2[0]}</div><div class='a4-cell-v'>${L.c2[1]}</div></div>
+          <div class='a4-cell'><div class='a4-cell-k'>${L.c3[0]}</div><div class='a4-cell-v'>${L.c3[1]}</div></div>
+          <div class='a4-cell'><div class='a4-cell-k'>${L.c4[0]}</div><div class='a4-cell-v'>${L.c4[1]}</div></div>
         </div>
-        <div class='a4-sec-title'>${s2}</div>
+        <div class='a4-box' style='margin-bottom:8px; padding:7px 10px;'>
+          <div class='a4-kv-row'><span class='a4-k'>[VF 1]</span><span class='a4-v'>ANATOLIA_FTR-1_S_EN-TR_51_2K_20261130_SMPTE_VF  (2K Scope · ${L.fps} · 5.1)</span></div>
+          <div class='a4-kv-row'><span class='a4-k'>[VF 2]</span><span class='a4-v'>ANATOLIA_FTR-1_S_TR-XX_51_2K_20261201_SMPTE_VF2  (2K Scope · ${L.fps} · 5.1)</span></div>
+          <div class='a4-kv-row'><span class='a4-k'>[OV]</span><span class='a4-v'>ANATOLIA_FTR-1_S_EN-XX_51_2K_20261128_SMPTE_OV  (2K Scope · ${L.fps} · 5.1)</span></div>
+        </div>
+        <div class='a4-sec-title'>${L.s2}</div>
         <div class='a4-box-ok'>
-          <div class='a4-kv-row'><span class='a4-k'>KDM:</span><span class='a4-v'>Dolby / Doremi · IMS3000 (332183-01) · dnQ: ${mbDolby.deviceDnQualifier}</span></div>
-          <div class='a4-kv-row'><span class='a4-k'>CPL UUID:</span><span class='a4-v'>01.12.2026 00:00 → 15.12.2026 23:59  |  ✓ ${cplItem.cplId}</span></div>
-          <div class='a4-kv-row'><span class='a4-k'>PEM:</span><span class='a4-v'>Dolby / Doremi · IMS3000 · MediaBlock: 332183-01 · dnQ: ${mbDolby.deviceDnQualifier}</span></div>
+          <div class='a4-kv-row'><span class='a4-k'>KDM:</span><span class='a4-v'>Dolby / Doremi · IMS3000 (332183-01) · ${L.hall} · dnQ: ${mbDolby.deviceDnQualifier}</span></div>
+          <div class='a4-kv-row'><span class='a4-k'>CPL UUID:</span><span class='a4-v'>01.12.2026 00:00 → 15.12.2026 23:59  |  ✓ ${cplVf1Item.cplId}</span></div>
+          <div class='a4-kv-row'><span class='a4-k'>PEM (${L.hall}):</span><span class='a4-v'>Dolby / Doremi · IMS3000 · MediaBlock: 332183-01 · dnQ: ${mbDolby.deviceDnQualifier}</span></div>
         </div>
-        <div class='a4-sec-title'>${s3}</div>
-        <div class='a4-box-ok'><div class='a4-ok-line'>${okLine}</div></div>
+        <div class='a4-sec-title'>${L.s3}</div>
+        <div class='a4-box-ok'><div class='a4-ok-line'>${L.ok}</div></div>
         <div class='a4-footer'>
-          <span>${ftr}</span>
+          <span>${L.ftr}</span>
           <a class='a4-link' href='https://www.cineops.com.tr'>www.cineops.com.tr</a>
         </div>
       </div>`;
+    return { suggestedTitle: L.suggested, htmlPreview };
   }
 
   return {
+    vaultInitial,
+    vaultFull,
     simpleEmpty,
-    simple3Way,
+    simple4Way,
     simpleMultiKdm,
     speed,
     deepResult,
-    reportTr: { suggestedTitle: "ANATOLIA — 332183-01 Teknik Kontrol", htmlPreview: makeRptHtml(false) },
-    reportEn: { suggestedTitle: "ANATOLIA — 332183-01 Technical Check", htmlPreview: makeRptHtml(true) }
+    reportTr: makeRpt("tr"),
+    reportEn: makeRpt("en"),
+    reportDe: makeRpt("de"),
+    reportEs: makeRpt("es")
   };
 }
 
@@ -320,8 +496,8 @@ function buildStudioHtml() {
         display: flex;
       }
       .wp-window {
-        width: 900px;
-        height: 536px;
+        width: 920px;
+        height: 540px;
         background: #ffffff;
         border-radius: 10px;
         border: 1px solid #cbd5e1;
@@ -450,7 +626,7 @@ function buildStudioHtml() {
         border-bottom: 1px solid #e2e8f0;
         padding: 0 16px;
         display: grid;
-        grid-template-columns: 1fr 175px 95px;
+        grid-template-columns: 1fr 185px 95px;
         align-items: center;
         font-size: 11.5px;
         font-weight: 700;
@@ -469,7 +645,7 @@ function buildStudioHtml() {
         border-radius: 7px;
         border: 1px solid transparent;
         display: grid;
-        grid-template-columns: 1fr 175px 95px;
+        grid-template-columns: 1fr 185px 95px;
         align-items: center;
         font-size: 13px;
         color: #0f172a;
@@ -570,7 +746,7 @@ function buildStudioHtml() {
         white-space: nowrap;
       }
       .wp-filter {
-        width: 215px;
+        width: 225px;
         height: 30px;
         background: #ffffff;
         border: 1px solid #cbd5e1;
@@ -778,7 +954,7 @@ function buildStudioHtml() {
         font-size: 21px;
         font-weight: 500;
         color: #b5bfd4;
-        max-width: 820px;
+        max-width: 860px;
         line-height: 1.5;
         margin-bottom: 28px;
       }
@@ -861,7 +1037,7 @@ function buildStudioHtml() {
           <div class="wp-foot-top">
             <span class="wp-lbl" id="wpInputLbl">Dosya adı:</span>
             <div class="wp-input" id="wpInputVal"></div>
-            <div class="wp-filter" id="wpFilterVal">Sinema Dosyaları (*.xml; *.pem)</div>
+            <div class="wp-filter" id="wpFilterVal">Sinema Dosyaları (*.xml; *.pem; *.zip)</div>
           </div>
           <div class="wp-foot-btns">
             <div class="wp-btn-primary" id="wpConfirmBtn">Aç</div>
@@ -872,10 +1048,10 @@ function buildStudioHtml() {
     </div>
 
     <div id="tutCaptionBar">
-      <div id="tutStepPill"><span id="tutStepDot"></span><span id="tutStepNum">ADIM 01 / 07</span></div>
+      <div id="tutStepPill"><span id="tutStepDot"></span><span id="tutStepNum">ADIM 01 / 08</span></div>
       <div class="tut-cap-texts">
-        <div id="tutCapTitle">CINEOPS · BAKSI v1.1</div>
-        <div id="tutCapSub">%100 çevrimdışı DCP, CPL, KDM ve .PEM doğrulama aracı</div>
+        <div id="tutCapTitle">CINEOPS · BAKSI v1.3.0</div>
+        <div id="tutCapSub">%100 çevrimdışı DCP (OV + 2 VF), KDM ve .PEM doğrulama aracı</div>
       </div>
     </div>
 
@@ -895,14 +1071,14 @@ function buildStudioHtml() {
       <div class="slate-logo"><img src="${logoDataUri}" alt="CINEOPS" /></div>
       <div class="slate-title-row">
         <span class="slate-baksi">BAKSI</span>
-        <span class="slate-ver">KULLANIM REHBERİ</span>
+        <span class="slate-ver">v1.3.0 · KULLANIM REHBERİ</span>
       </div>
-      <div class="slate-desc">Sinema Makinistleri ve Teknik Ekipler İçin Ücretsiz, %100 Çevrimdışı DCP · CPL · KDM · .PEM Doğrulama Aracı</div>
+      <div class="slate-desc">Sinema Makinistleri ve Teknik Ekipler İçin Ücretsiz, %100 Çevrimdışı DCP (OV + 2 VF) · KDM · .PEM Doğrulama Aracı</div>
       <div class="slate-badges">
-        <span class="slate-pill">3'lü CPL + KDM + .PEM Eşleşme</span>
-        <span class="slate-pill">Ortam Hız Testi</span>
-        <span class="slate-pill">SMPTE &amp; PKL SHA-1 Denetimi</span>
-        <span class="slate-pill">Canlı A4 PDF / TXT Rapor</span>
+        <span class="slate-pill">Salonlarım (.PEM) &amp; Akıllı .ZIP</span>
+        <span class="slate-pill">OV + VF + KDM 4'lü Uyumluluk</span>
+        <span class="slate-pill">Tek Geçişte OV + 2 VF &amp; SHA-1</span>
+        <span class="slate-pill">Tarama Tekrarlamadan 4 Dilde A4 Rapor</span>
       </div>
     </div>
 
@@ -911,18 +1087,16 @@ function buildStudioHtml() {
       <div class="slate-logo"><img src="${logoDataUri}" alt="CINEOPS" /></div>
       <div class="slate-title-row">
         <span class="slate-baksi">BAKSI</span>
-        <span class="slate-ver">v1.1.0 · AÇIK KAYNAK</span>
+        <span class="slate-ver">v1.3.0 · WINDOWS &amp; macOS</span>
       </div>
-      <div class="slate-desc">Ücretsiz, %100 Çevrimdışı ve Veri Toplamayan Dijital Sinema Kontrol Aracı</div>
+      <div class="slate-desc">Ücretsiz, Açık Kaynaklı ve %100 Çevrimdışı Dijital Sinema Kontrol Aracı</div>
       <div class="slate-badges">
-        <span class="slate-pill">Dolby / Doremi</span>
-        <span class="slate-pill">Sony XCT</span>
-        <span class="slate-pill">Barco Alchemy</span>
-        <span class="slate-pill">GDC</span>
-        <span class="slate-pill">Christie</span>
-        <span class="slate-pill">Qube &amp; NEC</span>
+        <span class="slate-pill">Microsoft Store (Windows 10/11)</span>
+        <span class="slate-pill">macOS .DMG (Apple Silicon &amp; Intel)</span>
+        <span class="slate-pill">Windows Portable (.ZIP)</span>
+        <span class="slate-pill">Dolby · Sony · Barco · GDC · Christie</span>
       </div>
-      <div class="slate-links">www.cineops.com.tr &nbsp;·&nbsp; github.com/cineops/baksi</div>
+      <div class="slate-links">www.cineops.com.tr/baksi &nbsp;·&nbsp; github.com/cineops/baksi</div>
     </div>
 
     <script>
@@ -951,31 +1125,56 @@ function buildStudioHtml() {
         }
         bd.classList.add("open");
 
-        document.getElementById("wpSideDesktop").classList.toggle("active", cfg.mode === "files_3way");
-        document.getElementById("wpSideDownloads").classList.toggle("active", cfg.mode === "folder_multikdm");
+        document.getElementById("wpSideDesktop").classList.toggle("active", cfg.mode === "simple_4way");
+        document.getElementById("wpSideDownloads").classList.toggle("active", cfg.mode === "vault_zip" || cfg.mode === "folder_multikdm");
         document.getElementById("wpSideC").classList.remove("active");
-        document.getElementById("wpSideD").classList.toggle("active", cfg.mode === "folder_dcp");
+        document.getElementById("wpSideD").classList.toggle("active", cfg.mode === "folder_ov_2vf");
 
         const rowsEl = document.getElementById("wpRowsContainer");
         const sel = cfg.sel || 0;
 
-        if (cfg.mode === "files_3way") {
-          document.getElementById("wpTitle").textContent = "Dosya Aç — CPL, KDM ve .PEM Seçin";
-          document.getElementById("wpBreadcrumb").textContent = "Bu Bilgisayar  ›  Masaüstü  ›  Seans_Kontrol";
+        if (cfg.mode === "vault_zip") {
+          document.getElementById("wpTitle").textContent = "Sunucu Sertifikası veya Üretici .ZIP Seç — Salonlarım (.PEM)";
+          document.getElementById("wpBreadcrumb").textContent = "Bu Bilgisayar  ›  İndirilenler  ›  Sunucu_Sertifikalari";
           document.getElementById("wpInputLbl").textContent = "Dosya adı:";
-          document.getElementById("wpFilterVal").textContent = "Sinema Dosyaları (*.xml; *.pem)";
+          document.getElementById("wpFilterVal").textContent = "Sertifika & ZIP (*.pem; *.zip)";
+          document.getElementById("wpConfirmBtn").textContent = "Aç";
+          document.getElementById("wpInputVal").textContent = sel >= 1 ? '"Dolby-IMS3000-332183-01.dcicerts.zip"' : "";
+
+          rowsEl.innerHTML = \`
+            <div class="wp-row \${sel >= 1 ? "selected" : ""}" id="wpRow1">
+              <div class="wp-name-cell"><span class="wp-chk">✓</span><span class="wp-badge wp-b-pem">ZIP</span><span>Dolby-IMS3000-332183-01.dcicerts.zip</span></div>
+              <div class="wp-type-cell">IMS Sertifika Arşivi (6 dosya)</div>
+              <div class="wp-size-cell">28 KB</div>
+            </div>
+            <div class="wp-row muted-sub" id="wpRow2">
+              <div class="wp-name-cell"><span>↳ BAKSI otomatik seçer: Dolby-IMS3000-332183-01.chain.sha256.pem (SMS / MPEG / CA elenir)</span></div>
+              <div class="wp-type-cell">SHA-256 X.509 Zinciri</div>
+              <div class="wp-size-cell">Otomatik</div>
+            </div>
+            <div class="wp-row" id="wpRow3">
+              <div class="wp-name-cell"><span class="wp-chk">✓</span><span class="wp-badge wp-b-pem">ZIP</span><span>cert_Dolby256-CAT862-623132.zip</span></div>
+              <div class="wp-type-cell">Dolby Sertifika Arşivi (3 dosya)</div>
+              <div class="wp-size-cell">16 KB</div>
+            </div>
+          \`;
+        } else if (cfg.mode === "simple_4way") {
+          document.getElementById("wpTitle").textContent = "OV, VF ve KDM Seç — Basit İnceleme";
+          document.getElementById("wpBreadcrumb").textContent = "Bu Bilgisayar  ›  Masaüstü  ›  Seans_Kontrol";
+          document.getElementById("wpInputLbl").textContent = "Seçilenler:";
+          document.getElementById("wpFilterVal").textContent = "CPL, KDM & Klasörler (*.xml; *.zip)";
           document.getElementById("wpConfirmBtn").textContent = "Aç";
 
           const names = [];
-          if (sel >= 1) names.push('"CPL_ANATOLIA_FTR-1.xml"');
-          if (sel >= 2) names.push('"KDM_ANATOLIA_IMS3000.xml"');
-          if (sel >= 3) names.push('"Dolby_IMS3000_332183-01.pem"');
+          if (sel >= 1) names.push('"CPL_ANATOLIA_OV.xml"');
+          if (sel >= 2) names.push('"CPL_ANATOLIA_TR_VF.xml"');
+          if (sel >= 3) names.push('"KDM_ANATOLIA_VF_IMS3000.xml"');
           document.getElementById("wpInputVal").textContent = names.join(" ");
 
           rowsEl.innerHTML = [
-            { id: "wpRow1", on: sel >= 1, bCls: "wp-b-cpl", bTxt: "CPL", name: "CPL_ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV.xml", type: "SMPTE CPL (.xml)", size: "48 KB" },
-            { id: "wpRow2", on: sel >= 2, bCls: "wp-b-kdm", bTxt: "KDM", name: "KDM_ANATOLIA_FTR-1_IMS3000_332183-01.xml", type: "SMPTE KDM Anahtarı (.xml)", size: "14 KB" },
-            { id: "wpRow3", on: sel >= 3, bCls: "wp-b-pem", bTxt: "PEM", name: "Dolby_IMS3000_332183-01_chain.pem", type: "X.509 Cihaz Sertifikası (.pem)", size: "6 KB" }
+            { id: "wpRow1", on: sel >= 1, bCls: "wp-b-cpl", bTxt: "OV CPL", name: "CPL_ANATOLIA_FTR-1_S_EN-XX_51_2K_20261128_SMPTE_OV.xml", type: "Ana OV CPL (.xml)", size: "48 KB" },
+            { id: "wpRow2", on: sel >= 2, bCls: "wp-b-cpl", bTxt: "VF CPL", name: "CPL_ANATOLIA_FTR-1_S_EN-TR_51_2K_20261130_SMPTE_VF.xml", type: "TR Altyazı VF CPL (.xml)", size: "52 KB" },
+            { id: "wpRow3", on: sel >= 3, bCls: "wp-b-kdm", bTxt: "KDM", name: "KDM_ANATOLIA_VF_IMS3000_332183-01.xml", type: "SMPTE KDM Anahtarı (.xml)", size: "14 KB" }
           ].map(r => \`
             <div class="wp-row \${r.on ? "selected" : ""}" id="\${r.id}">
               <div class="wp-name-cell"><span class="wp-chk">✓</span><span class="wp-badge \${r.bCls}">\${r.bTxt}</span><span>\${r.name}</span></div>
@@ -984,10 +1183,10 @@ function buildStudioHtml() {
             </div>
           \`).join("");
         } else if (cfg.mode === "folder_multikdm") {
-          document.getElementById("wpTitle").textContent = "Klasör Seç — Çoklu KDM Klasörü";
+          document.getElementById("wpTitle").textContent = "Klasör Seç — Dağıtımcı Çoklu KDM Klasörü";
           document.getElementById("wpBreadcrumb").textContent = "Bu Bilgisayar  ›  İndirilenler  ›  Dagitim_Anahtarlari";
           document.getElementById("wpInputLbl").textContent = "Klasör:";
-          document.getElementById("wpFilterVal").textContent = "Klasörler";
+          document.getElementById("wpFilterVal").textContent = "KDM Klasörü";
           document.getElementById("wpConfirmBtn").textContent = "Klasör Seç";
           document.getElementById("wpInputVal").textContent = sel >= 1 ? "KDM_ANATOLIA_Tum_Salonlar" : "";
 
@@ -998,75 +1197,94 @@ function buildStudioHtml() {
               <div class="wp-size-cell">42 KB</div>
             </div>
             <div class="wp-row muted-sub" id="wpRow2">
-              <div class="wp-name-cell"><span>↳ İçerik: Salon 01 (Dolby IMS3000) · Salon 02 (Sony XCT-M10) · Salon 03 (GDC SR-1000)</span></div>
-              <div class="wp-type-cell">XML Anahtarları</div>
+              <div class="wp-name-cell"><span>↳ İçerik: Salon 2 (IMS3000) · Salon 1 (CAT862) · Salon 3 (Sony XCT-M10)</span></div>
+              <div class="wp-type-cell">Kayıtlı Salonlarla Eşleşir</div>
               <div class="wp-size-cell">3 dosya</div>
             </div>
           \`;
-        } else if (cfg.mode === "folder_dcp") {
-          document.getElementById("wpTitle").textContent = "DCP Klasörü Seç — Harici Ortam / Disk";
-          document.getElementById("wpBreadcrumb").textContent = "Bu Bilgisayar  ›  Harici_DCP_Disk (D:)";
-          document.getElementById("wpInputLbl").textContent = "Klasör:";
-          document.getElementById("wpFilterVal").textContent = "DCP Paket Klasörü";
+        } else if (cfg.mode === "folder_ov_2vf") {
+          document.getElementById("wpTitle").textContent = "DCP Klasörlerini Seç — Ana OV + 1. VF (Altyazı) + 2. VF (Dublaj)";
+          document.getElementById("wpBreadcrumb").textContent = "Bu Bilgisayar  ›  Harici_DCP_Disk (D:)  ›  ANATOLIA_PAKET";
+          document.getElementById("wpInputLbl").textContent = "Klasörler:";
+          document.getElementById("wpFilterVal").textContent = "SMPTE / Interop DCP Klasörleri";
           document.getElementById("wpConfirmBtn").textContent = "Klasör Seç";
-          document.getElementById("wpInputVal").textContent = sel >= 1 ? "D:\\\\ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV" : "";
 
-          rowsEl.innerHTML = \`
-            <div class="wp-row \${sel >= 1 ? "selected" : ""}" id="wpRow1">
-              <div class="wp-name-cell"><span class="wp-chk">✓</span><span class="wp-badge wp-b-dir">DCP</span><span>ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV</span></div>
-              <div class="wp-type-cell">SMPTE DCP Klasörü (11 varlık)</div>
-              <div class="wp-size-cell">164.2 GB</div>
+          const dNames = [];
+          if (sel >= 1) dNames.push('"ANATOLIA_SMPTE_OV"');
+          if (sel >= 2) dNames.push('"ANATOLIA_EN-TR_SMPTE_VF"');
+          if (sel >= 3) dNames.push('"ANATOLIA_TR-XX_SMPTE_VF2"');
+          document.getElementById("wpInputVal").textContent = dNames.join(" ");
+
+          rowsEl.innerHTML = [
+            { id: "wpRow1", on: sel >= 1, bTxt: "ANA OV", name: "ANATOLIA_FTR-1_S_EN-XX_51_2K_20261128_SMPTE_OV", type: "Ana OV Paketi (Görüntü + Ses)", size: "164.2 GB" },
+            { id: "wpRow2", on: sel >= 2, bTxt: "1. VF", name: "ANATOLIA_FTR-1_S_EN-TR_51_2K_20261130_SMPTE_VF", type: "1. VF Paketi (Türkçe Altyazı)", size: "42 MB" },
+            { id: "wpRow3", on: sel >= 3, bTxt: "2. VF", name: "ANATOLIA_FTR-1_S_TR-XX_51_2K_20261201_SMPTE_VF2", type: "2. VF Paketi (Türkçe Dublaj 5.1)", size: "8.4 GB" }
+          ].map(r => \`
+            <div class="wp-row \${r.on ? "selected" : ""}" id="\${r.id}">
+              <div class="wp-name-cell"><span class="wp-chk">✓</span><span class="wp-badge wp-b-dir">\${r.bTxt}</span><span>\${r.name}</span></div>
+              <div class="wp-type-cell">\${r.type}</div>
+              <div class="wp-size-cell">\${r.size}</div>
             </div>
-            <div class="wp-row" id="wpRow2">
-              <div class="wp-name-cell"><span class="wp-chk">✓</span><span class="wp-badge wp-b-dir">KLASÖR</span><span>FRAGMANLAR_2026_ARALIK</span></div>
-              <div class="wp-type-cell">Dosya Klasörü</div>
-              <div class="wp-size-cell">12.8 GB</div>
-            </div>
-          \`;
+          \`).join("");
         }
       };
 
       window.__measureAllTargets = function() {
         const T = {};
-        // 1. Clean simple tab
+        window.__emitHost("app_init", { appVersion: "v1.3.0", hasDesktopShortcut: false });
+        window.__emitHost("vault_result", window.__P.vaultFull);
+
+        // 1. Clean simple tab & sidebar
         document.querySelector('[data-tab="simple"]').click();
         window.__emitHost("simple_result", window.__P.simpleEmpty);
         T.langSwitcher = rectOf("#langSwitcher");
         T.navSimple = rectOf('[data-tab="simple"]');
         T.navDeep = rectOf('[data-tab="deep"]');
+        T.navHalls = rectOf('[data-tab="halls"]');
         T.navReport = rectOf('[data-tab="report"]');
+        T.btnSidebarShortcut = rectOf("#btnSidebarShortcut");
         T.dropzone = rectOf("#simpleDropzone");
         T.btnPickFiles = rectOf("#btnSimplePickFiles");
+        T.btnSimplePickOv = rectOf("#btnSimplePickOv");
+        T.btnSimplePickVf = rectOf("#btnSimplePickVf");
         T.btnPickFolder = rectOf("#btnSimplePickFolder");
 
         // Measure Windows 11 Picker controls
-        window.__renderWinPicker({ mode: "files_3way", sel: 0 });
+        window.__renderWinPicker({ mode: "simple_4way", sel: 0 });
         T.wpWindow = rectOf("#winPickerWindow");
         T.wpRow1 = rectOf("#wpRow1");
         T.wpRow2 = rectOf("#wpRow2");
         T.wpRow3 = rectOf("#wpRow3");
-        T.wpSideD = rectOf("#wpSideD");
         T.wpConfirmBtn = rectOf("#wpConfirmBtn");
         window.__renderWinPicker(null);
 
-        // 2. Simple 3-way result
-        window.__emitHost("simple_result", window.__P.simple3Way);
-        T.compatBanner = rectOf(".compat-banner");
-        T.cplPill = rectOf(".compat-pill:nth-child(1)");
-        T.pemPill = rectOf(".compat-pill:nth-child(2)");
-        const cards = document.querySelectorAll("#simpleResultsPane .detail-card");
-        T.pemCard = rectOf(cards[cards.length - 1]);
+        // 2. My Screens (.PEM) vault tab
+        document.querySelector('[data-tab="halls"]').click();
+        window.__emitHost("vault_result", window.__P.vaultFull);
+        T.btnVaultPickFiles = rectOf("#btnVaultPickFiles");
+        const vCards = document.querySelectorAll("#vaultCardsGrid .vault-card");
+        T.vaultCard2 = rectOf(vCards[1] || vCards[0]);
+        const copyBtns = document.querySelectorAll("#vaultCardsGrid .btn-copy-hall");
+        T.btnCopyHall2 = rectOf(copyBtns[1] || copyBtns[0]);
 
-        // 3. Multi-KDM result
+        // 3. Simple 4-way result
+        document.querySelector('[data-tab="simple"]').click();
+        window.__emitHost("simple_result", window.__P.simple4Way);
+        T.compatBanner = rectOf(".compat-banner");
+        const sCards = document.querySelectorAll("#simpleResultsPane .detail-card");
+        T.kdmSingleCard = rectOf(sCards[sCards.length - 1]);
+
+        // 4. Multi-KDM result
         window.__emitHost("simple_result", window.__P.simpleMultiKdm);
+        T.multiCompatBanner = rectOf(".compat-banner");
         T.kdmRow1 = rectOf(".kdm-row-card:nth-child(1)");
         T.kdmRow3 = rectOf(".kdm-row-card:nth-child(3)");
 
-        // 4. Deep tab (empty -> selected -> speed modal)
+        // 5. Deep tab (empty -> 3 slots -> speed modal)
         document.querySelector('[data-tab="deep"]').click();
         window.__emitHost("deep_cleared", {});
-        T.btnPickDcp = rectOf("#btnDeepPickDcp");
-        T.dcpPathBox = rectOf(".path-box");
+        T.btnPickOvSlot = rectOf("#btnDeepPickOvSlot");
+        T.deepSlotsCard = rectOf("#deepDropzone");
         T.btnSpeedTest = rectOf("#btnDeepSpeedTest");
         T.btnDeepStart = rectOf("#btnDeepStart");
         T.chkSha1 = rectOf("#tab-deep .chk-wrap");
@@ -1078,7 +1296,7 @@ function buildStudioHtml() {
         T.btnStartFromModal = rectOf("#btnStartFromSpeedModal");
         document.getElementById("speedModal").classList.add("hidden");
 
-        // 5. Report tab
+        // 6. Report tab
         document.querySelector('[data-tab="report"]').click();
         window.__emitHost("report_preview_result", window.__P.reportTr);
         T.a4Preview = rectOf(".report-preview-frame");
@@ -1088,10 +1306,22 @@ function buildStudioHtml() {
 
         // Restore clean initial state
         document.querySelector('[data-tab="simple"]').click();
+        window.__emitHost("app_init", { appVersion: "v1.3.0", hasDesktopShortcut: false });
+        window.__emitHost("vault_result", window.__P.vaultInitial);
         window.__emitHost("simple_result", window.__P.simpleEmpty);
         window.__emitHost("deep_cleared", {});
         return T;
       };
+
+      function emit3DeepSlots() {
+        window.__emitHost("deep_slots_dropped", {
+          ovPath: "D:\\\\ANATOLIA_PAKET\\\\ANATOLIA_FTR-1_S_EN-XX_51_2K_20261128_SMPTE_OV",
+          vfPath: "D:\\\\ANATOLIA_PAKET\\\\ANATOLIA_FTR-1_S_EN-TR_51_2K_20261130_SMPTE_VF",
+          vf2Path: "D:\\\\ANATOLIA_PAKET\\\\ANATOLIA_FTR-1_S_TR-XX_51_2K_20261201_SMPTE_VF2",
+          ovAutoDetected: false,
+          kdmPath: "D:\\\\KDM\\\\KDM_ANATOLIA_VF_IMS3000_332183-01.xml"
+        });
+      }
 
       window.__setUiStage = function(stage, extra) {
         const key = stage + ":" + JSON.stringify(extra || {});
@@ -1106,17 +1336,56 @@ function buildStudioHtml() {
         toast.classList.add("hidden");
 
         switch (stage) {
-          case "simple_empty":
+          case "intro_base":
+            window.__emitHost("shortcut_result", { exists: false });
+            window.__emitHost("vault_result", window.__P.vaultInitial);
             document.querySelector('[data-tab="simple"]').click();
             window.__emitHost("simple_result", window.__P.simpleEmpty);
             break;
 
-          case "simple_3way":
+          case "intro_shortcut_done":
+            window.__emitHost("shortcut_result", { exists: true });
+            window.__emitHost("vault_result", window.__P.vaultInitial);
             document.querySelector('[data-tab="simple"]').click();
-            window.__emitHost("simple_result", window.__P.simple3Way);
+            window.__emitHost("simple_result", window.__P.simpleEmpty);
+            toast.textContent = "✓ Masaüstüne kısayol eklendi: CineOPS BAKSI";
+            toast.classList.remove("hidden");
+            break;
+
+          case "vault_initial":
+            window.__emitHost("shortcut_result", { exists: true });
+            window.__emitHost("vault_result", window.__P.vaultInitial);
+            document.querySelector('[data-tab="halls"]').click();
+            break;
+
+          case "vault_added":
+            window.__emitHost("vault_result", window.__P.vaultFull);
+            document.querySelector('[data-tab="halls"]').click();
+            toast.textContent = "✓ .ZIP içinden resmi SHA-256 zinciri seçildi: Salon 2 (IMS3000 · 332183-01) kaydedildi";
+            toast.classList.remove("hidden");
+            break;
+
+          case "vault_copied":
+            window.__emitHost("vault_result", window.__P.vaultFull);
+            document.querySelector('[data-tab="halls"]').click();
+            toast.textContent = "✓ Düz metin kopyalandı: Salon 2 — Dolby / Doremi IMS3000 — MediaBlock: 332183-01";
+            toast.classList.remove("hidden");
+            break;
+
+          case "simple_empty":
+            window.__emitHost("vault_result", window.__P.vaultFull);
+            document.querySelector('[data-tab="simple"]').click();
+            window.__emitHost("simple_result", window.__P.simpleEmpty);
+            break;
+
+          case "simple_4way":
+            window.__emitHost("vault_result", window.__P.vaultFull);
+            document.querySelector('[data-tab="simple"]').click();
+            window.__emitHost("simple_result", window.__P.simple4Way);
             break;
 
           case "simple_multikdm":
+            window.__emitHost("vault_result", window.__P.vaultFull);
             document.querySelector('[data-tab="simple"]').click();
             window.__emitHost("simple_result", window.__P.simpleMultiKdm);
             break;
@@ -1129,22 +1398,14 @@ function buildStudioHtml() {
           case "deep_selected":
             document.querySelector('[data-tab="deep"]').click();
             window.__emitHost("deep_cleared", {});
-            window.__emitHost("deep_folder_selected", {
-              field: "dcp",
-              path: "D:\\\\ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV"
-            });
-            window.__emitHost("deep_folder_selected", {
-              field: "kdm",
-              path: "D:\\\\KDM\\\\KDM_ANATOLIA_FTR-1_IMS3000_332183-01.xml"
-            });
+            emit3DeepSlots();
+            toast.classList.add("hidden");
             break;
 
           case "deep_speed_measuring": {
             document.querySelector('[data-tab="deep"]').click();
-            window.__emitHost("deep_folder_selected", {
-              field: "dcp",
-              path: "D:\\\\ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV"
-            });
+            emit3DeepSlots();
+            toast.classList.add("hidden");
             modal.classList.remove("hidden");
             const badgeEl = modal.querySelector(".modal-header-left .pill");
             if (badgeEl) {
@@ -1159,9 +1420,9 @@ function buildStudioHtml() {
               <div class="speed-dcp-strip">
                 <div>
                   <div class="kv-lbl">TEST EDİLEN DCP PAKETİ</div>
-                  <div class="kv-val">D:\\\\ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV</div>
+                  <div class="kv-val">ANATOLIA (OV + 2 VF · 3 Paket)</div>
                 </div>
-                <div class="kv-val" style="color:#3768e8;">164.2 GB · 11 Dosya</div>
+                <div class="kv-val" style="color:#3768e8;">172.6 GB · 21 Dosya</div>
               </div>
               <div style="background:#f8fafd; border:1px solid #dce4f2; border-radius:10px; padding:26px 22px; margin:14px 0; text-align:center;">
                 <div style="font-size:14px; font-weight:700; color:#1e293b; margin-bottom:8px;">
@@ -1175,7 +1436,7 @@ function buildStudioHtml() {
                 </div>
               </div>
               <div style="font-size:11px; color:#68768d; text-align:center;">
-                ⓘ Ölçüm tamamlandığında gerçek okuma hızı (MB/s) ve tahmini doğrulama süresi hesaplanacaktır.
+                ⓘ Ortak OV MXF dosyaları tek kez sayılır; gerçek okuma hızı ve toplam doğrulama süresi hesaplanıyor.
               </div>
             \`;
             break;
@@ -1183,10 +1444,8 @@ function buildStudioHtml() {
 
           case "deep_speed_modal": {
             document.querySelector('[data-tab="deep"]').click();
-            window.__emitHost("deep_folder_selected", {
-              field: "dcp",
-              path: "D:\\\\ANATOLIA_FTR-1_S_TR-EN_51_2K_20261128_SMPTE_OV"
-            });
+            emit3DeepSlots();
+            toast.classList.add("hidden");
             modal.classList.remove("hidden");
             const badgeEl2 = modal.querySelector(".modal-header-left .pill");
             if (badgeEl2) {
@@ -1201,12 +1460,16 @@ function buildStudioHtml() {
 
           case "deep_scanning":
             document.querySelector('[data-tab="deep"]').click();
+            emit3DeepSlots();
+            toast.classList.add("hidden");
             window.__emitHost("deep_progress", { pct: extra.pct, stage: extra.label });
             break;
 
           case "deep_done":
             document.querySelector('[data-tab="deep"]').click();
-            document.getElementById("chkVerifySha1").checked = extra.sha1 !== false;
+            emit3DeepSlots();
+            toast.classList.add("hidden");
+            document.getElementById("chkVerifySha1").checked = extra && extra.sha1 === false ? false : true;
             window.__emitHost("deep_result", window.__P.deepResult);
             break;
 
@@ -1222,18 +1485,31 @@ function buildStudioHtml() {
             window.__emitHost("report_preview_result", window.__P.reportEn);
             break;
 
+          case "report_de":
+            document.querySelector('[data-tab="report"]').click();
+            document.getElementById("selReportLang").value = "de";
+            window.__emitHost("report_preview_result", window.__P.reportDe);
+            break;
+
+          case "report_es":
+            document.querySelector('[data-tab="report"]').click();
+            document.getElementById("selReportLang").value = "es";
+            window.__emitHost("report_preview_result", window.__P.reportEs);
+            break;
+
           case "report_exported":
             document.querySelector('[data-tab="report"]').click();
             document.getElementById("selReportLang").value = "tr";
             window.__emitHost("report_preview_result", window.__P.reportTr);
-            toast.textContent = "✓ PDF raporu kaydedildi: ANATOLIA_332183-01_Teknik_Rapor.pdf";
+            toast.textContent = "✓ A4 PDF raporu kaydedildi: ANATOLIA_OV_2VF_Salon2_332183-01.pdf";
             toast.classList.remove("hidden");
             break;
 
           case "reset_done":
+            window.__emitHost("vault_result", window.__P.vaultFull);
             window.__emitHost("simple_result", window.__P.simpleEmpty);
             window.__emitHost("all_cleared", {});
-            toast.textContent = "✓ Tüm inceleme alanları sıfırlandı — yeni film paketi için hazır.";
+            toast.textContent = "✓ Çalışma alanı sıfırlandı (4 kayıtlı salon korundu) — yeni film paketi için hazır.";
             toast.classList.remove("hidden");
             break;
         }
@@ -1243,24 +1519,20 @@ function buildStudioHtml() {
         window.__setUiStage(f.stage, f.stageExtra);
         window.__renderWinPicker(f.picker);
 
-        // Intro & Outro slates
         document.getElementById("tutIntroSlate").style.opacity = String(f.introAlpha || 0);
         document.getElementById("tutOutroSlate").style.opacity = String(f.outroAlpha || 0);
 
-        // Caption bar
         const capBar = document.getElementById("tutCaptionBar");
         capBar.style.opacity = String(f.captionAlpha ?? 1);
         document.getElementById("tutStepNum").textContent = "ADIM " + f.step;
         document.getElementById("tutCapTitle").textContent = f.captionTitle;
         document.getElementById("tutCapSub").textContent = f.captionSub;
 
-        // Cursor
         const cur = document.getElementById("tutCursor");
         cur.style.opacity = String(f.cursorAlpha ?? 1);
         cur.style.left = f.cx + "px";
         cur.style.top = f.cy + "px";
 
-        // Click ripple
         const rip = document.getElementById("tutRipple");
         if (f.ripple && f.ripple.p >= 0 && f.ripple.p <= 1) {
           const p = f.ripple.p;
@@ -1274,7 +1546,6 @@ function buildStudioHtml() {
           rip.style.opacity = "0";
         }
 
-        // Spotlight box
         const sp = document.getElementById("tutSpotlight");
         if (f.spot && f.spot.alpha > 0.01) {
           sp.style.left = (f.spot.x - 6) + "px";
@@ -1354,7 +1625,8 @@ function evalSpot(rect, t, tStart, tEnd) {
 }
 
 /**
- * Computes exact deterministic visual state for scene `sc` at scene-local time `lt` (seconds).
+ * Computes exact deterministic visual state for scene `sc` at scene-local time `lt` (seconds),
+ * synchronized directly to BAKSI_v1.3.0_SES.wav word boundaries.
  */
 function buildSceneState(sc, lt, T) {
   const dur = sc.durationSec;
@@ -1375,7 +1647,7 @@ function buildSceneState(sc, lt, T) {
     spot: null
   };
 
-  // ---------------- SCENE 1: INTRO ----------------
+  // ---------------- SCENE 1: INTRO & DESKTOP SHORTCUT (17.42s) ----------------
   if (sc.id === "intro") {
     if (lt < 1.35) base.introAlpha = 1;
     else if (lt < 2.05) base.introAlpha = round2(1 - easeInOutCubic((lt - 1.35) / 0.70));
@@ -1383,99 +1655,165 @@ function buildSceneState(sc, lt, T) {
 
     base.captionAlpha = lt < 1.50 ? 0 : round2(clamp01((lt - 1.50) / 0.45));
     base.cursorAlpha = lt < 1.80 ? 0 : round2(clamp01((lt - 1.80) / 0.35));
+    base.stage = lt < 14.30 ? "intro_base" : "intro_shortcut_done";
 
     const wp = [
       { t: 1.80, x: 980, y: 480 },
-      { t: 3.10, x: T.langSwitcher.cx, y: T.langSwitcher.cy + 8 },
-      { t: 4.50, x: T.langSwitcher.cx, y: T.langSwitcher.cy + 8 },
-      { t: 5.70, x: T.navSimple.cx, y: T.navSimple.cy },
-      { t: 6.70, x: T.navDeep.cx, y: T.navDeep.cy },
-      { t: 7.70, x: T.navReport.cx, y: T.navReport.cy },
-      { t: 8.90, x: T.btnPickFiles.cx + 40, y: T.btnPickFiles.cy + 20 }
+      { t: 3.40, x: T.langSwitcher.cx, y: T.langSwitcher.cy + 8 },
+      { t: 5.00, x: T.langSwitcher.cx, y: T.langSwitcher.cy + 8 },
+      { t: 6.60, x: T.navSimple.cx, y: T.navSimple.cy },
+      { t: 8.10, x: T.navDeep.cx, y: T.navDeep.cy },
+      { t: 9.60, x: T.navHalls.cx, y: T.navHalls.cy },
+      { t: 11.10, x: T.navReport.cx, y: T.navReport.cy },
+      { t: 12.60, x: T.btnSidebarShortcut.cx, y: T.btnSidebarShortcut.cy },
+      { t: dur, x: T.btnSidebarShortcut.cx, y: T.btnSidebarShortcut.cy }
     ];
     const p = evalPath(wp, lt);
     base.cx = p.x;
     base.cy = p.y;
-    base.spot = evalSpot(T.langSwitcher, lt, 3.00, 4.65);
+    base.ripple = evalRipple([{ t: 14.30, x: T.btnSidebarShortcut.cx, y: T.btnSidebarShortcut.cy }], lt);
+    base.spot =
+      evalSpot(T.langSwitcher, lt, 3.20, 5.10) ||
+      evalSpot(T.btnSidebarShortcut, lt, 12.20, dur - 0.35);
     return base;
   }
 
-  // ---------------- SCENE 2: SIMPLE PICK FILES DIALOG (CPL + KDM + PEM) ----------------
-  if (sc.id === "simple_3way") {
-    // Synced to BAKSI_SES.wav:
-    // "Basit inceleme ekranında Dosya Seç butonuna tıklayarak (1.8s) filmin CPL dosyasını (4.0s),
-    //  KDM anahtarını (5.6s) ve sunucunuzun PEM sertifikasını seçin (8.2s).
-    //  Baksi; anahtarın hem bu filme hem de doğru MediaBlock seri numarasına ait olduğunu saniyeler içinde doğrular."
+  // ---------------- SCENE 2: SALONLARIM (.PEM) & SMART .ZIP (17.83s) ----------------
+  if (sc.id === "vault_pem_zip") {
     const wp = [
-      { t: 0.00, x: T.btnPickFiles.cx + 40, y: T.btnPickFiles.cy + 20 },
-      { t: 1.45, x: T.btnPickFiles.cx, y: T.btnPickFiles.cy },
-      { t: 1.95, x: T.btnPickFiles.cx, y: T.btnPickFiles.cy },
-      { t: 3.75, x: T.wpRow1.cx - 80, y: T.wpRow1.cy },
-      { t: 5.45, x: T.wpRow2.cx - 80, y: T.wpRow2.cy },
-      { t: 7.25, x: T.wpRow3.cx - 80, y: T.wpRow3.cy },
-      { t: 7.75, x: T.wpRow3.cx - 80, y: T.wpRow3.cy },
-      { t: 8.65, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
-      { t: 8.95, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
-      { t: 10.40, x: T.cplPill.cx, y: T.cplPill.cy + 10 },
-      { t: 12.60, x: T.pemPill.cx, y: T.pemPill.cy + 10 },
-      { t: 14.30, x: T.pemCard.cx, y: T.pemCard.cy },
-      { t: dur, x: T.pemCard.cx, y: T.pemCard.cy }
+      { t: 0.00, x: T.btnSidebarShortcut.cx, y: T.btnSidebarShortcut.cy },
+      { t: 0.85, x: T.navHalls.cx, y: T.navHalls.cy },
+      { t: 1.15, x: T.navHalls.cx, y: T.navHalls.cy },
+      { t: 2.15, x: T.btnVaultPickFiles.cx, y: T.btnVaultPickFiles.cy },
+      { t: 2.45, x: T.btnVaultPickFiles.cx, y: T.btnVaultPickFiles.cy },
+      { t: 3.90, x: T.wpRow1.cx - 70, y: T.wpRow1.cy },
+      { t: 4.80, x: T.wpRow1.cx - 70, y: T.wpRow1.cy },
+      { t: 5.75, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 6.05, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 7.40, x: T.vaultCard2.cx, y: T.vaultCard2.cy - 20 },
+      { t: 11.10, x: T.vaultCard2.cx, y: T.vaultCard2.cy - 20 },
+      { t: 12.40, x: T.btnCopyHall2.cx, y: T.btnCopyHall2.cy },
+      { t: dur, x: T.btnCopyHall2.cx, y: T.btnCopyHall2.cy }
     ];
     const p = evalPath(wp, lt);
     base.cx = p.x;
     base.cy = p.y;
 
-    if (lt < 1.80) {
-      base.stage = "simple_empty";
-    } else if (lt < 8.85) {
-      base.stage = "simple_empty";
-      let sel = 0;
-      if (lt >= 3.85) sel = 1;
-      if (lt >= 5.55) sel = 2;
-      if (lt >= 7.35) sel = 3;
-      base.picker = { mode: "files_3way", sel };
+    if (lt < 0.90) {
+      base.stage = "intro_shortcut_done";
+    } else if (lt < 2.25) {
+      base.stage = "vault_initial";
+    } else if (lt < 5.90) {
+      base.stage = "vault_initial";
+      base.picker = { mode: "vault_zip", sel: lt >= 4.00 ? 1 : 0 };
+    } else if (lt < 13.00) {
+      base.stage = "vault_added";
     } else {
-      base.stage = "simple_3way";
+      base.stage = "vault_copied";
     }
 
     base.ripple = evalRipple([
-      { t: 1.80, x: T.btnPickFiles.cx, y: T.btnPickFiles.cy },
-      { t: 3.85, x: T.wpRow1.cx - 80, y: T.wpRow1.cy },
-      { t: 5.55, x: T.wpRow2.cx - 80, y: T.wpRow2.cy },
-      { t: 7.35, x: T.wpRow3.cx - 80, y: T.wpRow3.cy },
-      { t: 8.80, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy }
+      { t: 0.90, x: T.navHalls.cx, y: T.navHalls.cy },
+      { t: 2.25, x: T.btnVaultPickFiles.cx, y: T.btnVaultPickFiles.cy },
+      { t: 4.00, x: T.wpRow1.cx - 70, y: T.wpRow1.cy },
+      { t: 5.90, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 13.00, x: T.btnCopyHall2.cx, y: T.btnCopyHall2.cy }
     ], lt);
 
     base.spot =
-      evalSpot(T.btnPickFiles, lt, 0.50, 1.75) ||
-      evalSpot(T.compatBanner, lt, 9.15, 13.40) ||
-      evalSpot(T.pemCard, lt, 13.80, dur - 0.35);
+      evalSpot(T.btnVaultPickFiles, lt, 1.25, 2.20) ||
+      evalSpot(T.vaultCard2, lt, 6.20, 11.20) ||
+      evalSpot(T.btnCopyHall2, lt, 11.55, dur - 0.35);
     return base;
   }
 
-  // ---------------- SCENE 3: MULTI-KDM FOLDER PICKER DIALOG ----------------
+  // ---------------- SCENE 3: BASİT İNCELEME (+ OV SEÇ / + VF SEÇ / 4-WAY MATCH) (19.21s) ----------------
+  if (sc.id === "simple_4way") {
+    const wp = [
+      { t: 0.00, x: T.btnCopyHall2.cx, y: T.btnCopyHall2.cy },
+      { t: 0.80, x: T.navSimple.cx, y: T.navSimple.cy },
+      { t: 1.05, x: T.navSimple.cx, y: T.navSimple.cy },
+      { t: 1.85, x: T.btnSimplePickOv.cx, y: T.btnSimplePickOv.cy },
+      { t: 2.65, x: T.btnSimplePickVf.cx, y: T.btnSimplePickVf.cy },
+      { t: 3.10, x: T.btnSimplePickVf.cx, y: T.btnSimplePickVf.cy },
+      { t: 4.20, x: T.wpRow1.cx - 80, y: T.wpRow1.cy },
+      { t: 5.50, x: T.wpRow2.cx - 80, y: T.wpRow2.cy },
+      { t: 6.85, x: T.wpRow3.cx - 80, y: T.wpRow3.cy },
+      { t: 8.05, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 8.35, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 10.00, x: T.compatBanner.cx, y: T.compatBanner.cy + 8 },
+      { t: 13.40, x: T.compatBanner.cx, y: T.compatBanner.cy + 8 },
+      { t: 14.80, x: T.kdmSingleCard.cx, y: T.kdmSingleCard.cy },
+      { t: dur, x: T.kdmSingleCard.cx, y: T.kdmSingleCard.cy }
+    ];
+    const p = evalPath(wp, lt);
+    base.cx = p.x;
+    base.cy = p.y;
+
+    if (lt < 0.85) {
+      base.stage = "vault_copied";
+    } else if (lt < 3.00) {
+      base.stage = "simple_empty";
+    } else if (lt < 8.20) {
+      base.stage = "simple_empty";
+      let sel = 0;
+      if (lt >= 4.30) sel = 1;
+      if (lt >= 5.60) sel = 2;
+      if (lt >= 6.95) sel = 3;
+      base.picker = { mode: "simple_4way", sel };
+    } else {
+      base.stage = "simple_4way";
+    }
+
+    const ovVfButtonsRect = {
+      x: T.btnSimplePickOv.x,
+      y: T.btnSimplePickOv.y,
+      w: (T.btnSimplePickVf.x + T.btnSimplePickVf.w) - T.btnSimplePickOv.x,
+      h: T.btnSimplePickOv.h
+    };
+
+    base.ripple = evalRipple([
+      { t: 0.85, x: T.navSimple.cx, y: T.navSimple.cy },
+      { t: 1.90, x: T.btnSimplePickOv.cx, y: T.btnSimplePickOv.cy },
+      { t: 2.95, x: T.btnSimplePickVf.cx, y: T.btnSimplePickVf.cy },
+      { t: 4.30, x: T.wpRow1.cx - 80, y: T.wpRow1.cy },
+      { t: 5.60, x: T.wpRow2.cx - 80, y: T.wpRow2.cy },
+      { t: 6.95, x: T.wpRow3.cx - 80, y: T.wpRow3.cy },
+      { t: 8.20, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy }
+    ], lt);
+
+    base.spot =
+      evalSpot(ovVfButtonsRect, lt, 1.25, 2.95) ||
+      evalSpot(T.compatBanner, lt, 8.50, 13.60) ||
+      evalSpot(T.kdmSingleCard, lt, 14.00, dur - 0.35);
+    return base;
+  }
+
+  // ---------------- SCENE 4: MULTI-KDM FOLDER PICKER (12.92s) ----------------
   if (sc.id === "multi_kdm") {
     const wp = [
-      { t: 0.00, x: T.pemCard.cx, y: T.pemCard.cy },
+      { t: 0.00, x: T.kdmSingleCard.cx, y: T.kdmSingleCard.cy },
       { t: 1.05, x: T.btnPickFolder.cx, y: T.btnPickFolder.cy },
       { t: 1.35, x: T.btnPickFolder.cx, y: T.btnPickFolder.cy },
       { t: 2.35, x: T.wpRow1.cx - 60, y: T.wpRow1.cy },
       { t: 2.95, x: T.wpRow1.cx - 60, y: T.wpRow1.cy },
-      { t: 4.10, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
-      { t: 4.35, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
-      { t: 5.65, x: T.kdmRow1.cx, y: T.kdmRow1.cy },
-      { t: 7.60, x: T.kdmRow1.cx, y: T.kdmRow1.cy },
-      { t: 8.85, x: T.kdmRow3.cx, y: T.kdmRow3.cy },
-      { t: dur, x: T.kdmRow3.cx, y: T.kdmRow3.cy }
+      { t: 3.95, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 4.20, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 5.40, x: T.kdmRow1.cx, y: T.kdmRow1.cy },
+      { t: 7.30, x: T.kdmRow1.cx, y: T.kdmRow1.cy },
+      { t: 8.40, x: T.kdmRow3.cx, y: T.kdmRow3.cy },
+      { t: 10.20, x: T.kdmRow3.cx, y: T.kdmRow3.cy },
+      { t: 11.10, x: T.multiCompatBanner.cx, y: T.multiCompatBanner.cy },
+      { t: dur, x: T.multiCompatBanner.cx, y: T.multiCompatBanner.cy }
     ];
     const p = evalPath(wp, lt);
     base.cx = p.x;
     base.cy = p.y;
 
     if (lt < 1.20) {
-      base.stage = "simple_3way";
-    } else if (lt < 4.25) {
-      base.stage = "simple_3way";
+      base.stage = "simple_4way";
+    } else if (lt < 4.10) {
+      base.stage = "simple_4way";
       base.picker = { mode: "folder_multikdm", sel: lt >= 2.45 ? 1 : 0 };
     } else {
       base.stage = "simple_multikdm";
@@ -1484,57 +1822,59 @@ function buildSceneState(sc, lt, T) {
     base.ripple = evalRipple([
       { t: 1.20, x: T.btnPickFolder.cx, y: T.btnPickFolder.cy },
       { t: 2.45, x: T.wpRow1.cx - 60, y: T.wpRow1.cy },
-      { t: 4.20, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy }
+      { t: 4.05, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy }
     ], lt);
 
     base.spot =
       evalSpot(T.btnPickFolder, lt, 0.35, 1.15) ||
-      evalSpot(T.kdmRow1, lt, 5.45, 7.80) ||
-      evalSpot(T.kdmRow3, lt, 8.65, dur - 0.35);
+      evalSpot(T.kdmRow1, lt, 4.70, 7.40) ||
+      evalSpot(T.kdmRow3, lt, 7.75, 10.25) ||
+      evalSpot(T.multiCompatBanner, lt, 10.45, dur - 0.30);
     return base;
   }
 
-  // ---------------- SCENE 4: SELECT DCP FOLDER -> LIVE SPEED MEASUREMENT -> SPEED RESULT ----------------
+  // ---------------- SCENE 5: OV + 1. VF + 2. VF SELECTION & LIVE SPEED TEST (17.92s) ----------------
   if (sc.id === "speed_test") {
-    // Synced to BAKSI_SES.wav:
-    // 0.50 -> 6.88s: "Ayrıntılı inceleme sekmesinde önce DCP Klasörü Seç butonuyla filmin bulunduğu diski ve klasörü belirleyin."
-    // 7.28 -> 13.20s: "Ardından Hız Testi butonuna tıkladığınızda (8.25s), Baksi örnek MXF bloğu üzerinden okuma testi yapar (8.25s -> 13.10s);"
-    // 13.50 -> 17.80s: "diskin gerçek hızını ve doğrulamanın kaç dakika süreceğini ekrana getirir (13.10s+ -> 342.8 MB/s!)."
     const wp = [
-      { t: 0.00, x: T.kdmRow3.cx, y: T.kdmRow3.cy },
-      { t: 0.85, x: T.navDeep.cx, y: T.navDeep.cy },
-      { t: 1.15, x: T.navDeep.cx, y: T.navDeep.cy },
-      { t: 2.20, x: T.btnPickDcp.cx, y: T.btnPickDcp.cy },
-      { t: 2.50, x: T.btnPickDcp.cx, y: T.btnPickDcp.cy },
-      { t: 3.70, x: T.wpRow1.cx - 40, y: T.wpRow1.cy },
-      { t: 4.35, x: T.wpRow1.cx - 40, y: T.wpRow1.cy },
-      { t: 5.50, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
-      { t: 5.80, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
-      { t: 6.50, x: T.dcpPathBox.cx, y: T.dcpPathBox.cy },
-      { t: 7.45, x: T.dcpPathBox.cx, y: T.dcpPathBox.cy },
-      { t: 8.15, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy },
-      { t: 8.50, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy },
-      { t: 9.80, x: T.speedDialog.cx + 180, y: T.speedDialog.cy + 10 },
-      { t: 13.20, x: T.speedDialog.cx + 180, y: T.speedDialog.cy + 10 },
-      { t: 14.40, x: T.speedDialog.cx - 90, y: T.speedDialog.cy - 20 },
-      { t: dur - 1.20, x: T.speedDialog.cx - 90, y: T.speedDialog.cy - 20 },
-      { t: dur - 0.25, x: T.btnStartFromModal.cx, y: T.btnStartFromModal.cy }
+      { t: 0.00, x: T.multiCompatBanner.cx, y: T.multiCompatBanner.cy },
+      { t: 0.80, x: T.navDeep.cx, y: T.navDeep.cy },
+      { t: 1.05, x: T.navDeep.cx, y: T.navDeep.cy },
+      { t: 1.95, x: T.btnPickOvSlot.cx, y: T.btnPickOvSlot.cy },
+      { t: 2.25, x: T.btnPickOvSlot.cx, y: T.btnPickOvSlot.cy },
+      { t: 3.15, x: T.wpRow1.cx - 60, y: T.wpRow1.cy },
+      { t: 4.35, x: T.wpRow2.cx - 60, y: T.wpRow2.cy },
+      { t: 5.55, x: T.wpRow3.cx - 60, y: T.wpRow3.cy },
+      { t: 6.75, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 7.05, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 8.10, x: T.deepSlotsCard.cx - 80, y: T.deepSlotsCard.cy },
+      { t: 9.40, x: T.deepSlotsCard.cx - 80, y: T.deepSlotsCard.cy },
+      { t: 10.20, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy },
+      { t: 10.55, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy },
+      { t: 11.80, x: T.speedDialog.cx + 170, y: T.speedDialog.cy + 10 },
+      { t: 13.80, x: T.speedDialog.cx + 170, y: T.speedDialog.cy + 10 },
+      { t: 14.90, x: T.speedDialog.cx - 80, y: T.speedDialog.cy - 15 },
+      { t: dur - 0.90, x: T.speedDialog.cx - 80, y: T.speedDialog.cy - 15 },
+      { t: dur - 0.20, x: T.btnStartFromModal.cx, y: T.btnStartFromModal.cy }
     ];
     const p = evalPath(wp, lt);
     base.cx = p.x;
     base.cy = p.y;
 
-    if (lt < 0.90) {
+    if (lt < 0.85) {
       base.stage = "simple_multikdm";
-    } else if (lt < 2.30) {
+    } else if (lt < 2.05) {
       base.stage = "deep_empty";
-    } else if (lt < 5.65) {
+    } else if (lt < 6.90) {
       base.stage = "deep_empty";
-      base.picker = { mode: "folder_dcp", sel: lt >= 3.80 ? 1 : 0 };
-    } else if (lt < 8.25) {
+      let sel = 0;
+      if (lt >= 3.25) sel = 1;
+      if (lt >= 4.45) sel = 2;
+      if (lt >= 5.65) sel = 3;
+      base.picker = { mode: "folder_ov_2vf", sel };
+    } else if (lt < 10.35) {
       base.stage = "deep_selected";
-    } else if (lt < 13.10) {
-      const mProg = clamp01((lt - 8.25) / 4.85);
+    } else if (lt < 13.85) {
+      const mProg = clamp01((lt - 10.35) / 3.50);
       const pct = Math.min(99, Math.max(5, Math.round(mProg * 100)));
       base.stage = "deep_speed_measuring";
       base.stageExtra = { pct };
@@ -1543,32 +1883,32 @@ function buildSceneState(sc, lt, T) {
     }
 
     base.ripple = evalRipple([
-      { t: 0.90, x: T.navDeep.cx, y: T.navDeep.cy },
-      { t: 2.30, x: T.btnPickDcp.cx, y: T.btnPickDcp.cy },
-      { t: 3.80, x: T.wpRow1.cx - 40, y: T.wpRow1.cy },
-      { t: 5.60, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
-      { t: 8.25, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy }
+      { t: 0.85, x: T.navDeep.cx, y: T.navDeep.cy },
+      { t: 2.05, x: T.btnPickOvSlot.cx, y: T.btnPickOvSlot.cy },
+      { t: 3.25, x: T.wpRow1.cx - 60, y: T.wpRow1.cy },
+      { t: 4.45, x: T.wpRow2.cx - 60, y: T.wpRow2.cy },
+      { t: 5.65, x: T.wpRow3.cx - 60, y: T.wpRow3.cy },
+      { t: 6.85, x: T.wpConfirmBtn.cx, y: T.wpConfirmBtn.cy },
+      { t: 10.35, x: T.btnSpeedTest.cx, y: T.btnSpeedTest.cy }
     ], lt);
 
     base.spot =
-      evalSpot(T.btnPickDcp, lt, 1.35, 2.25) ||
-      evalSpot(T.dcpPathBox, lt, 5.80, 7.60) ||
-      evalSpot(T.btnSpeedTest, lt, 7.65, 8.22) ||
-      evalSpot(T.speedDialog, lt, 13.20, dur - 0.30);
+      evalSpot(T.btnPickOvSlot, lt, 1.15, 2.00) ||
+      evalSpot(T.deepSlotsCard, lt, 7.10, 9.55) ||
+      evalSpot(T.btnSpeedTest, lt, 9.65, 10.30) ||
+      evalSpot(T.speedDialog, lt, 13.95, dur - 0.25);
     return base;
   }
 
-  // ---------------- SCENE 5: DEEP VALIDATION & PKL SHA-1 ----------------
+  // ---------------- SCENE 6: SINGLE-PASS OV + 2 VF DEEP VALIDATION & PKL SHA-1 (21.21s) ----------------
   if (sc.id === "deep_sha1") {
-    // 0.45 -> 9.80s: "Doğrulamayı başlattığınızda... tek tek denetlenir."
-    // 10.10 -> 16.00s: "Acil durumlarda SHA-1 kutusunu kapatarak..."
     const wp = [
       { t: 0.00, x: T.btnStartFromModal.cx, y: T.btnStartFromModal.cy },
       { t: 1.00, x: T.btnStartFromModal.cx, y: T.btnStartFromModal.cy },
-      { t: 2.50, x: T.kpiStrip.cx, y: T.kpiStrip.cy + 10 },
-      { t: 9.60, x: T.kpiStrip.cx, y: T.kpiStrip.cy + 10 },
-      { t: 10.80, x: T.chkSha1.cx, y: T.chkSha1.cy },
-      { t: dur, x: T.chkSha1.cx, y: T.chkSha1.cy }
+      { t: 2.60, x: T.kpiStrip.cx, y: T.kpiStrip.cy + 10 },
+      { t: 13.50, x: T.kpiStrip.cx, y: T.kpiStrip.cy + 10 },
+      { t: 14.90, x: T.chkSha1.cx - 40, y: T.chkSha1.cy },
+      { t: dur, x: T.chkSha1.cx - 40, y: T.chkSha1.cy }
     ];
     const p = evalPath(wp, lt);
     base.cx = p.x;
@@ -1576,88 +1916,101 @@ function buildSceneState(sc, lt, T) {
 
     if (lt < 0.85) {
       base.stage = "deep_speed_modal";
-    } else if (lt < 5.60) {
-      const prog = clamp01((lt - 0.85) / 4.75);
+    } else if (lt < 7.40) {
+      const prog = clamp01((lt - 0.85) / 6.55);
       const pct = Math.min(99, Math.max(4, Math.round(prog * 100)));
-      let label = "ASSETMAP ve VOLINDEX okunuyor...";
-      if (pct >= 25 && pct < 50) label = "SMPTE ST 430-2 XML dijital imzalar doğrulanıyor...";
-      else if (pct >= 50 && pct < 75) label = "SMPTE ST 377-1 MXF KLV başlıkları denetleniyor...";
-      else if (pct >= 75) label = `PKL SHA-1 bütünlük taraması (%${pct} · 342.8 MB/s)...`;
+      let label = "ASSETMAP ve VOLINDEX okunuyor (Ana OV + 1. VF + 2. VF)...";
+      if (pct >= 24 && pct < 48) label = "6 imzalı CPL/PKL için SMPTE ST 430-2 X.509 zinciri doğrulanıyor...";
+      else if (pct >= 48 && pct < 72) label = "OV ↔ 1. VF ve 2. VF makara bağlantıları ve MXF KLV başlıkları denetleniyor...";
+      else if (pct >= 72) label = `Tek geçişli PKL SHA-1 taraması — ortak OV MXF'leri tek kez okunuyor (%${pct} · 342.8 MB/s)...`;
       base.stage = "deep_scanning";
       base.stageExtra = { pct, label };
+    } else if (lt >= 16.40 && lt < 19.30) {
+      base.stage = "deep_done";
+      base.stageExtra = { sha1: false };
     } else {
       base.stage = "deep_done";
       base.stageExtra = { sha1: true };
     }
 
-    base.ripple = evalRipple([{ t: 0.85, x: T.btnStartFromModal.cx, y: T.btnStartFromModal.cy }], lt);
+    base.ripple = evalRipple([
+      { t: 0.85, x: T.btnStartFromModal.cx, y: T.btnStartFromModal.cy },
+      { t: 16.40, x: T.chkSha1.cx - 40, y: T.chkSha1.cy },
+      { t: 19.30, x: T.chkSha1.cx - 40, y: T.chkSha1.cy }
+    ], lt);
+
     base.spot =
-      evalSpot(T.kpiStrip, lt, 5.75, 9.75) ||
-      evalSpot(T.chkSha1, lt, 10.20, dur - 0.35);
+      evalSpot(T.kpiStrip, lt, 7.55, 13.70) ||
+      evalSpot(T.chkSha1, lt, 14.30, dur - 0.35);
     return base;
   }
 
-  // ---------------- SCENE 6: LIVE A4 REPORT & 4 LANGUAGES ----------------
+  // ---------------- SCENE 7: DISKLESS 4-LANGUAGE LIVE A4 REPORT (14.75s) ----------------
   if (sc.id === "live_report") {
-    // 0.45 -> 4.25s: "Rapor ekranında sonuçları A4 sayfa düzeninde canlı önizleyebilir,"
-    // 4.60 -> 8.05s: "Türkçe, İngilizce, Almanca veya İspanyolca dillerinde"
-    // 8.35 -> 11.40s: "tek tıkla PDF ya da metin raporu olarak kaydedebilirsiniz."
     const wp = [
-      { t: 0.00, x: T.chkSha1.cx, y: T.chkSha1.cy },
-      { t: 0.95, x: T.navReport.cx, y: T.navReport.cy },
-      { t: 1.25, x: T.navReport.cx, y: T.navReport.cy },
-      { t: 2.50, x: T.a4Preview.cx, y: T.a4Preview.cy - 40 },
-      { t: 3.90, x: T.a4Preview.cx, y: T.a4Preview.cy - 40 },
-      { t: 4.85, x: T.selReportLang.cx, y: T.selReportLang.cy },
-      { t: 7.20, x: T.selReportLang.cx, y: T.selReportLang.cy },
-      { t: 8.55, x: T.btnReportExport.cx, y: T.btnReportExport.cy },
+      { t: 0.00, x: T.chkSha1.cx - 40, y: T.chkSha1.cy },
+      { t: 0.90, x: T.navReport.cx, y: T.navReport.cy },
+      { t: 1.20, x: T.navReport.cx, y: T.navReport.cy },
+      { t: 2.50, x: T.a4Preview.cx, y: T.a4Preview.cy - 30 },
+      { t: 4.10, x: T.a4Preview.cx, y: T.a4Preview.cy - 30 },
+      { t: 5.05, x: T.selReportLang.cx, y: T.selReportLang.cy },
+      { t: 10.90, x: T.selReportLang.cx, y: T.selReportLang.cy },
+      { t: 11.95, x: T.btnReportExport.cx, y: T.btnReportExport.cy },
       { t: dur, x: T.btnReportExport.cx, y: T.btnReportExport.cy }
     ];
     const p = evalPath(wp, lt);
     base.cx = p.x;
     base.cy = p.y;
 
-    if (lt < 1.00) {
+    if (lt < 0.95) {
       base.stage = "deep_done";
       base.stageExtra = { sha1: true };
-    } else if (lt < 4.95) {
+    } else if (lt < 5.65) {
       base.stage = "report_tr";
-    } else if (lt < 7.00) {
+    } else if (lt < 7.35) {
       base.stage = "report_en";
-    } else if (lt < 8.70) {
+    } else if (lt < 9.05) {
+      base.stage = "report_de";
+    } else if (lt < 10.75) {
+      base.stage = "report_es";
+    } else if (lt < 12.15) {
       base.stage = "report_tr";
     } else {
       base.stage = "report_exported";
     }
 
     base.ripple = evalRipple([
-      { t: 1.00, x: T.navReport.cx, y: T.navReport.cy },
-      { t: 4.95, x: T.selReportLang.cx, y: T.selReportLang.cy },
-      { t: 7.00, x: T.selReportLang.cx, y: T.selReportLang.cy },
-      { t: 8.70, x: T.btnReportExport.cx, y: T.btnReportExport.cy }
+      { t: 0.95, x: T.navReport.cx, y: T.navReport.cy },
+      { t: 5.65, x: T.selReportLang.cx, y: T.selReportLang.cy },
+      { t: 7.35, x: T.selReportLang.cx, y: T.selReportLang.cy },
+      { t: 9.05, x: T.selReportLang.cx, y: T.selReportLang.cy },
+      { t: 10.75, x: T.selReportLang.cx, y: T.selReportLang.cy },
+      { t: 12.15, x: T.btnReportExport.cx, y: T.btnReportExport.cy }
     ], lt);
+
     base.spot =
-      evalSpot(T.selReportLang, lt, 4.60, 7.35) ||
-      evalSpot(T.btnReportExport, lt, 8.20, dur - 0.30);
+      evalSpot(T.selReportLang, lt, 4.75, 11.10) ||
+      evalSpot(T.btnReportExport, lt, 11.40, dur - 0.30);
     return base;
   }
 
-  // ---------------- SCENE 7: CLEAR SCREEN & OUTRO ----------------
-  // 0.45 -> 7.15s: "Raporu aldıktan sonra Ekranı Temizle butonuyla tüm alanları tek tıkla sıfırlayıp hemen bir sonraki filme geçebilirsiniz."
-  // 7.75 -> 11.30s: "Sineops Baksi, ücretsiz ve açık kaynak olarak hizmetinizde."
-  const outroStart = 7.45;
+  // ---------------- SCENE 8: CLEAR SCREEN (PRESERVING SAVED HALLS) & OUTRO (16.75s) ----------------
+  const outroStart = 9.20;
   const wp = [
     { t: 0.00, x: T.btnReportExport.cx, y: T.btnReportExport.cy },
-    { t: 1.95, x: T.btnResetAll.cx, y: T.btnResetAll.cy },
+    { t: 2.00, x: T.btnResetAll.cx, y: T.btnResetAll.cy },
     { t: 2.45, x: T.btnResetAll.cx, y: T.btnResetAll.cy },
-    { t: 4.20, x: T.dropzone.cx, y: T.dropzone.cy }
+    { t: 4.10, x: T.navHalls.cx + 40, y: T.navHalls.cy },
+    { t: 7.30, x: T.dropzone.cx, y: T.dropzone.cy }
   ];
   const p = evalPath(wp, lt);
   base.cx = p.x;
   base.cy = p.y;
-  base.stage = lt < 2.10 ? "report_exported" : "reset_done";
-  base.ripple = evalRipple([{ t: 2.10, x: T.btnResetAll.cx, y: T.btnResetAll.cy }], lt);
-  base.spot = evalSpot(T.btnResetAll, lt, 1.35, 2.08);
+  base.stage = lt < 2.20 ? "report_exported" : "reset_done";
+  base.ripple = evalRipple([{ t: 2.20, x: T.btnResetAll.cx, y: T.btnResetAll.cy }], lt);
+  base.spot =
+    evalSpot(T.btnResetAll, lt, 1.25, 2.18) ||
+    evalSpot(T.navHalls, lt, 3.60, 7.10);
 
   if (lt >= outroStart) {
     const k = easeInOutCubic((lt - outroStart) / 0.75);
@@ -1814,8 +2167,8 @@ async function main() {
     const T = meas.result.value;
     console.log("[UI] Measured target coordinates:", Object.keys(T).length, "controls");
 
-    // Save high-resolution 1920x1080 video poster PNG (Scene 2 post-selection 3-way match state)
-    const posterState = buildSceneState(timeline.scenes[1], 11.50, T);
+    // Save high-resolution 1920x1080 video poster PNG (Scene 3 post-selection 4-way OV+VF+KDM+Salon2 match state)
+    const posterState = buildSceneState(timeline.scenes[2], 11.20, T);
     await cdp.send("Runtime.evaluate", {
       expression: `window.__applyFrame(${JSON.stringify(posterState)})`,
       returnByValue: true
@@ -1864,7 +2217,7 @@ async function main() {
         }
       }
       console.log(
-        `[SCENE ${sc.index + 1}/7] ${sc.id} rendered (${sc.frameCount} frames, unique so far: ${uniqueCaptures})`
+        `[SCENE ${sc.index + 1}/${timeline.scenes.length}] ${sc.id} rendered (${sc.frameCount} frames, unique so far: ${uniqueCaptures})`
       );
     }
 
