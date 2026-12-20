@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace CineOPS.Baksi.Core
 {
@@ -35,6 +36,8 @@ namespace CineOPS.Baksi.Core
         public string ContentTitle { get; set; }
         public string ContentKind { get; set; }
         public string Standard { get; set; } // "SMPTE" or "Interop"
+        public string PackageType { get; set; } = "OV"; // "OV" or "VF"
+        public int ExternalAssetCount { get; set; }
         public bool Encrypted { get; set; }
         public bool Signed { get; set; }
         public double FrameRate { get; set; }
@@ -47,6 +50,11 @@ namespace CineOPS.Baksi.Core
         public int ReelCount { get; set; }
         public long TotalFrames { get; set; }
         public List<string> RequiredKeyIds { get; set; } = new List<string>();
+        public List<string> AllReelAssetIds { get; set; } = new List<string>();
+        public List<string> OwnPackageAssetIds { get; set; } = new List<string>();
+        public List<string> ExternalReelAssetIds { get; set; } = new List<string>();
+        public string OvLinkState { get; set; } = "none"; // "none", "matched", "mismatch", "needs_ov"
+        public string OvLinkNote { get; set; } = "";
         public List<string> Warnings { get; set; } = new List<string>();
     }
 
@@ -71,6 +79,7 @@ namespace CineOPS.Baksi.Core
         // Cross-compatibility flags populated when CPL and/or PEM (or Saved Screen Vault) are also present
         public string CplMatchState { get; set; } = "none"; // "none", "matched", "missing_keys", "mismatch"
         public string CplMatchNote { get; set; } = "";
+        public string MatchedCplPackageType { get; set; } = ""; // "OV", "VF", or ""
         public string PemMatchState { get; set; } = "none"; // "none", "matched", "mismatch"
         public string PemMatchNote { get; set; } = "";
         public string PemMatchSource { get; set; } = "none"; // "none", "loaded", "vault"
@@ -102,6 +111,8 @@ namespace CineOPS.Baksi.Core
         public bool Visible { get; set; }
         public string Level { get; set; } = "info"; // "ok", "warn", "error", "info"
         public string Headline { get; set; } = "";
+        public string OvVfPillText { get; set; } = "";
+        public string OvVfState { get; set; } = "none"; // "ok", "warn", "error", "none"
         public string CplKdmPillText { get; set; } = "";
         public string CplKdmState { get; set; } = "none"; // "ok", "warn", "error", "none"
         public string KdmPemPillText { get; set; } = "";
@@ -204,7 +215,23 @@ namespace CineOPS.Baksi.Core
         public string SizeHuman { get; set; }
         public string Details { get; set; }
         public string HashStatus { get; set; } // "Doğrulandı", "Atlandı", "Hatalı", "Dış OV"
+        public string SourcePackage { get; set; } = "DCP"; // "OV", "VF", or "DCP"
         public bool Ok { get; set; }
+    }
+
+    public class DcpFolderProbeResult
+    {
+        public bool Ok { get; set; }
+        public string Path { get; set; } = "";
+        public string FolderName { get; set; } = "";
+        public bool HasAssetMap { get; set; }
+        public string Standard { get; set; } = "SMPTE";
+        public string PackageType { get; set; } = "OV"; // "OV" or "VF"
+        public int CplCount { get; set; }
+        public int ExternalRefCount { get; set; }
+        public string CplTitle { get; set; } = "";
+        public string SuggestedOvPath { get; set; } = "";
+        public string SuggestedOvFolderName { get; set; } = "";
     }
 
     public class DeepCheckResult
@@ -215,6 +242,8 @@ namespace CineOPS.Baksi.Core
         public string CheckedAt { get; set; }
         public string DcpPath { get; set; }
         public string OvPath { get; set; }
+        public string OvFolderName { get; set; } = "";
+        public int ExternalOvAssetCount { get; set; }
         public string KdmPath { get; set; }
         public string FolderName { get; set; }
         public bool HashVerified { get; set; }
@@ -235,6 +264,18 @@ namespace CineOPS.Baksi.Core
         public List<DeepIssueItem> Issues { get; set; } = new List<DeepIssueItem>();
         public List<DeepPassedItem> PassedChecks { get; set; } = new List<DeepPassedItem>();
         public List<DeepAssetRow> Assets { get; set; } = new List<DeepAssetRow>();
+        public string Language { get; set; } = "tr";
+
+        [JsonIgnore]
+        public Dictionary<string, DeepCheckResult> LocalizedVariants { get; set; }
+
+        public DeepCheckResult ForLanguage(string lang)
+        {
+            string norm = Loc.Normalize(lang);
+            if (LocalizedVariants != null && LocalizedVariants.TryGetValue(norm, out DeepCheckResult hit) && hit != null)
+                return hit;
+            return this;
+        }
     }
 
     public class ReportOptions

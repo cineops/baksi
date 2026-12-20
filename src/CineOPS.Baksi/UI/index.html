@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CINEOPS · BAKSI v1.2.0</title>
+  <title>CINEOPS · BAKSI v1.3.0</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -14,7 +14,7 @@
         <img src="cineops-logo.svg" alt="CINEOPS" class="brand-logo" draggable="false" />
       </div>
       <div class="topbar-main">
-        <span class="app-title" id="topAppTitle">BAKSI v1.2.0</span>
+        <span class="app-title" id="topAppTitle">BAKSI v1.3.0</span>
         <div class="topbar-right" id="winControls">
           <div class="lang-switcher" id="langSwitcher">
             <button class="lang-btn active" data-lang="tr">TR</button>
@@ -48,6 +48,7 @@
         </nav>
 
         <div class="sidebar-footer">
+          <button class="nav-shortcut" id="btnSidebarShortcut" data-i18n="btn_desktop_shortcut_short">⊞ Masaüstü kısayolu</button>
           <button class="nav-help" data-tab="help" data-i18n="nav_help">Yardım / Hakkında</button>
         </div>
       </aside>
@@ -63,10 +64,14 @@
             <div class="simple-left">
               <div class="dropzone" id="simpleDropzone">
                 <div class="dz-title" data-i18n="dz_title">Dosyalarınızı buraya sürükleyin</div>
-                <div class="dz-sub" data-i18n="dz_sub">CPL (.xml), KDM (.xml) veya .PEM dosyalarını ekleyin.</div>
+                <div class="dz-sub" data-i18n="dz_sub">OV / VF klasörlerini, CPL (.xml), KDM (.xml), .PEM veya .ZIP dosyalarını ekleyin.</div>
                 <div class="dz-actions">
                   <button class="btn-primary" id="btnSimplePickFiles" data-i18n="btn_pick_files">Dosya seç</button>
-                  <button class="btn-link" id="btnSimplePickFolder" data-i18n="btn_pick_folder">veya klasörden ekleyin</button>
+                  <button class="btn-soft btn-dz-pkg" id="btnSimplePickOv" data-i18n="btn_simple_pick_ov">+ OV Seç</button>
+                  <button class="btn-soft btn-dz-pkg" id="btnSimplePickVf" data-i18n="btn_simple_pick_vf">+ VF Seç</button>
+                </div>
+                <div class="dz-actions-sub">
+                  <button class="btn-link" id="btnSimplePickFolder" data-i18n="btn_pick_folder">veya toplu klasörden ekleyin</button>
                 </div>
               </div>
 
@@ -104,21 +109,36 @@
 
           <div class="card scan-card" id="deepDropzone">
             <div class="scan-row-top">
-              <div class="path-box">
-                <span class="pill pill-blue" data-i18n="pill_dcp_folder">DCP KLASÖRÜ</span>
-                <span class="selectable path-text" id="deepDcpPathText"></span>
+              <div class="path-box" id="deepOvSlotBox">
+                <span class="pill pill-blue" id="deepOvSlotPill" data-i18n="pill_ov_slot">OV KLASÖRÜ</span>
+                <span class="pill pill-green hidden" id="deepOvAutoBadge" data-i18n="pill_ov_auto">Otomatik Eşleşti</span>
+                <span class="selectable path-text" id="deepOvSlotText"></span>
               </div>
-              <button class="btn-soft" id="btnDeepPickDcp" data-i18n="btn_pick_dcp">DCP Klasörü Seç</button>
+              <button class="btn-soft" id="btnDeepPickOvSlot" data-i18n="btn_pick_ov_slot">OV Klasörü Seç</button>
+              <button class="btn-secondary btn-ov-clear hidden" id="btnDeepClearOvSlot" title="×">×</button>
               <button class="btn-secondary" id="btnDeepSpeedTest" data-i18n="btn_speed_test">Hız testi</button>
               <button class="btn-primary" id="btnDeepStart" data-i18n="btn_start_val">Doğrulamayı başlat</button>
             </div>
 
-            <div class="scan-row-opts">
-              <div class="opt-chip">
-                <span class="opt-lbl" data-i18n="lbl_opt_ov">Ek OV (VF paket için):</span>
-                <button class="opt-btn selectable" id="btnDeepPickOv"></button>
-                <button class="opt-clear hidden" id="btnDeepClearOv" title="×">×</button>
+            <div class="scan-row-ov" id="deepVfDropzone">
+              <div class="path-box path-box-ov" id="deepVfSlotBox">
+                <span class="pill pill-amber" id="deepVfSlotPill" data-i18n="pill_vf_slot">1. VF KLASÖRÜ</span>
+                <span class="selectable path-text path-text-muted" id="deepVfSlotText"></span>
               </div>
+              <button class="btn-secondary btn-ov-pick" id="btnDeepPickVfSlot" data-i18n="btn_pick_vf_slot">1. VF Klasörü Seç</button>
+              <button class="btn-secondary btn-ov-clear hidden" id="btnDeepClearVfSlot" title="×">×</button>
+            </div>
+
+            <div class="scan-row-ov" id="deepVf2Dropzone">
+              <div class="path-box path-box-ov" id="deepVf2SlotBox">
+                <span class="pill pill-amber" id="deepVf2SlotPill" data-i18n="pill_vf2_slot">2. VF KLASÖRÜ</span>
+                <span class="selectable path-text path-text-muted" id="deepVf2SlotText"></span>
+              </div>
+              <button class="btn-secondary btn-ov-pick" id="btnDeepPickVf2Slot" data-i18n="btn_pick_vf2_slot">2. VF Klasörü Seç</button>
+              <button class="btn-secondary btn-ov-clear hidden" id="btnDeepClearVf2Slot" title="×">×</button>
+            </div>
+
+            <div class="scan-row-opts">
               <div class="opt-chip">
                 <span class="opt-lbl" data-i18n="lbl_opt_kdm">KDM Doğrulama:</span>
                 <button class="opt-btn selectable" id="btnDeepPickKdm"></button>
@@ -346,12 +366,15 @@
               <div class="card about-brand-card">
                 <div class="about-black-banner">
                   <img src="cineops-logo.svg" alt="CINEOPS" class="about-logo" />
-                  <span class="ver-badge" id="aboutVerBadge">BAKSI v1.2.0</span>
+                  <span class="ver-badge" id="aboutVerBadge">BAKSI v1.3.0</span>
                 </div>
                 <div class="about-sub" data-i18n="h_about_sub"></div>
                 <div class="about-desc" data-i18n="h_about_desc"></div>
                 <div class="hr-line" style="margin: 10px 0;"></div>
-                <div class="about-arch">Windows 10 / 11 (x64)   ·   SMPTE &amp; Interop   ·   MIT License</div>
+                <div class="about-arch-row">
+                  <div class="about-arch">Windows 10 / 11 &amp; macOS   ·   SMPTE &amp; Interop   ·   MIT</div>
+                  <button class="btn-soft btn-shortcut-help" id="btnHelpShortcut" data-i18n="btn_desktop_shortcut">⊞ Masaüstüne Kısayol Oluştur</button>
+                </div>
               </div>
 
               <div class="offline-card">
@@ -384,7 +407,7 @@
         </div>
 
         <footer class="ws-footer">
-          <span class="footer-status" id="helpFooterVer">CINEOPS · BAKSI v1.2.0  ·  Open-Source Digital Cinema Analyzer</span>
+          <span class="footer-status" id="helpFooterVer">CINEOPS · BAKSI v1.3.0  ·  Open-Source Digital Cinema Analyzer</span>
           <div class="footer-actions">
             <button class="btn-primary btn-wide ext-link" data-url="https://www.cineops.com.tr">www.cineops.com.tr</button>
           </div>

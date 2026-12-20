@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Usage: ./packaging/macos/build_macos_dmg.sh [v1.2.0] [arm64|x64]
-VER_TAG="${1:-v1.2.0}"
+# Usage: ./packaging/macos/build_macos_dmg.sh [v1.3.0] [arm64|x64]
+VER_TAG="${1:-v1.3.0}"
 ARCH="${2:-arm64}"
 CLEAN_VER="${VER_TAG#v}"
 CLEAN_VER="${CLEAN_VER#V}"

@@ -12,7 +12,7 @@ namespace CineOPS.Baksi.Mac
 {
     public static class Program
     {
-        public const string APP_VERSION = "1.2.0";
+        public const string APP_VERSION = "1.3.0";
         public const string GITHUB_REPO_URL = "https://github.com/cineops/baksi";
         public const string GITHUB_API_LATEST = "https://api.github.com/repos/cineops/baksi/releases/latest";
 
@@ -110,6 +110,11 @@ namespace CineOPS.Baksi.Mac
                         case "set_lang":
                             PostToHost("vault_result", _screenVault.BuildResponse(_uiLang));
                             PostToHost("simple_result", _simpleAnalyzer.GetCurrent(_uiLang));
+                            if (_lastDeepResult != null && _lastDeepResult.Ok)
+                            {
+                                _lastDeepResult = _lastDeepResult.ForLanguage(_uiLang);
+                                PostToHost("deep_localized", _lastDeepResult);
+                            }
                             break;
 
                         case "mac_drop_paths":
@@ -122,17 +127,58 @@ namespace CineOPS.Baksi.Mac
                                     {
                                         ImportIntoVaultAndNotify(paths);
                                     }
-                                    else if (mode == "deep")
+                                    else if (mode == "deep_vf" || mode == "deep_vf2")
                                     {
                                         string first = paths[0];
                                         string dir = Directory.Exists(first) ? first : Path.GetDirectoryName(first);
                                         if (!string.IsNullOrWhiteSpace(dir))
-                                            PostToHost("deep_folder_selected", new { field = "dcp", path = dir });
+                                        {
+                                            var vfProbe = DeepDcpValidator.ProbeDcpFolderQuick(dir, true);
+                                            PostToHost("deep_slot_selected", new
+                                            {
+                                                slot = mode == "deep_vf2" ? "vf2" : "vf",
+                                                path = vfProbe.Ok ? vfProbe.Path : dir,
+                                                probe = vfProbe,
+                                                suggestedOvPath = vfProbe.SuggestedOvPath ?? ""
+                                            });
+                                        }
+                                    }
+                                    else if (mode == "deep")
+                                    {
+                                        string ovSlot, vfSlot, vf2Slot, kdmXml;
+                                        bool autoOv;
+                                        DeepDcpValidator.ClassifyDroppedDeepInputs(paths, out ovSlot, out vfSlot, out vf2Slot, out kdmXml, out autoOv);
+                                        PostToHost("deep_slots_dropped", new
+                                        {
+                                            ovPath = ovSlot,
+                                            vfPath = vfSlot,
+                                            vf2Path = vf2Slot,
+                                            kdmPath = kdmXml,
+                                            ovAutoDetected = autoOv
+                                        });
                                     }
                                     else
                                     {
                                         PostToHost("simple_result", _simpleAnalyzer.AddPaths(paths, _uiLang));
                                     }
+                                }
+                            }
+                            break;
+
+                        case "deep_probe_picked":
+                            {
+                                string slot = root.TryGetProperty("slot", out JsonElement fEl) ? (fEl.GetString() ?? "ov") : "ov";
+                                string picked = root.TryGetProperty("path", out JsonElement pEl) ? (pEl.GetString() ?? "") : "";
+                                if (!string.IsNullOrWhiteSpace(picked))
+                                {
+                                    var pProbe = DeepDcpValidator.ProbeDcpFolderQuick(picked, true);
+                                    PostToHost("deep_slot_selected", new
+                                    {
+                                        slot,
+                                        path = pProbe.Ok ? pProbe.Path : picked,
+                                        probe = pProbe,
+                                        suggestedOvPath = pProbe.SuggestedOvPath ?? ""
+                                    });
                                 }
                             }
                             break;
@@ -256,19 +302,23 @@ namespace CineOPS.Baksi.Mac
 
                         case "deep_speed_test":
                             {
-                                string dcpPath = root.TryGetProperty("dcpPath", out JsonElement dp) ? dp.GetString() : "";
+                                string ovPath = root.TryGetProperty("ovPath", out JsonElement op) ? op.GetString() : "";
+                                string vfPath = root.TryGetProperty("vfPath", out JsonElement vp) ? vp.GetString() : "";
+                                string vf2Path = root.TryGetProperty("vf2Path", out JsonElement v2p) ? v2p.GetString() : "";
+                                string primary = !string.IsNullOrWhiteSpace(ovPath) ? ovPath : (!string.IsNullOrWhiteSpace(vfPath) ? vfPath : vf2Path);
                                 CancelActiveWork();
                                 _activeWorkCts = new CancellationTokenSource();
                                 CancellationToken ct = _activeWorkCts.Token;
-                                SpeedTestResult stRes = await Task.Run(() => SpeedBenchmark.Run(dcpPath, _uiLang, ct), ct);
+                                SpeedTestResult stRes = await Task.Run(() => SpeedBenchmark.Run(primary, _uiLang, ct, ovPath, vfPath, vf2Path), ct);
                                 PostToHost("speed_test_result", stRes);
                             }
                             break;
 
                         case "deep_start":
                             {
-                                string dcpPath = root.TryGetProperty("dcpPath", out JsonElement dp) ? dp.GetString() : "";
                                 string ovPath = root.TryGetProperty("ovPath", out JsonElement op) ? op.GetString() : "";
+                                string vfPath = root.TryGetProperty("vfPath", out JsonElement vp) ? vp.GetString() : "";
+                                string vf2Path = root.TryGetProperty("vf2Path", out JsonElement v2p) ? v2p.GetString() : "";
                                 string kdmPath = root.TryGetProperty("kdmPath", out JsonElement kp) ? kp.GetString() : "";
                                 bool sha1 = !root.TryGetProperty("verifySha1", out JsonElement sp) || sp.GetBoolean();
                                 string runLang = _uiLang;
@@ -288,17 +338,23 @@ namespace CineOPS.Baksi.Mac
                                 });
 
                                 var vaultSnapshot = _screenVault.GetViews(runLang);
-                                DeepCheckResult dRes = await Task.Run(() => DeepDcpValidator.Validate(
-                                    dcpPath,
+                                DeepCheckResult dRes = await Task.Run(() => DeepDcpValidator.ValidateSlots(
                                     ovPath,
+                                    vfPath,
+                                    vf2Path,
                                     kdmPath,
                                     sha1,
                                     runLang,
                                     (pct, stage) => PostToHost("deep_progress", new { pct, stage }),
                                     ct,
-                                    vaultSnapshot));
+                                    vaultSnapshot,
+                                    _screenVault));
 
-                                if (dRes.Ok) _lastDeepResult = dRes;
+                                if (dRes.Ok)
+                                {
+                                    dRes = dRes.ForLanguage(_uiLang);
+                                    _lastDeepResult = dRes;
+                                }
                                 PostToHost("deep_result", dRes);
                             }
                             break;
@@ -319,7 +375,8 @@ namespace CineOPS.Baksi.Mac
                                     ? JsonSerializer.Deserialize<ReportOptions>(oEl.GetRawText(), _jsonOpts)
                                     : new ReportOptions { Language = _uiLang };
                                 string rLang = Loc.Normalize(rOpts.Language);
-                                var preview = ReportBuilder.Build(_simpleAnalyzer.GetCurrent(rLang), _lastDeepResult, rOpts, _logoDataUri);
+                                var deepForPreview = _lastDeepResult != null ? _lastDeepResult.ForLanguage(rLang) : null;
+                                var preview = ReportBuilder.Build(_simpleAnalyzer.GetCurrent(rLang), deepForPreview, rOpts, _logoDataUri);
                                 PostToHost("report_preview_result", preview);
                             }
                             break;
@@ -330,7 +387,8 @@ namespace CineOPS.Baksi.Mac
                                     ? JsonSerializer.Deserialize<ReportOptions>(oEl.GetRawText(), _jsonOpts)
                                     : new ReportOptions { Language = _uiLang };
                                 string rLang = Loc.Normalize(rOpts.Language);
-                                var preview = ReportBuilder.Build(_simpleAnalyzer.GetCurrent(rLang), _lastDeepResult, rOpts, _logoDataUri);
+                                var deepForCopy = _lastDeepResult != null ? _lastDeepResult.ForLanguage(rLang) : null;
+                                var preview = ReportBuilder.Build(_simpleAnalyzer.GetCurrent(rLang), deepForCopy, rOpts, _logoDataUri);
                                 PostToHost("mac_set_clipboard", new
                                 {
                                     text = preview.PlainText,
@@ -349,7 +407,8 @@ namespace CineOPS.Baksi.Mac
                                     ? JsonSerializer.Deserialize<ReportOptions>(oEl.GetRawText(), _jsonOpts)
                                     : new ReportOptions { Language = _uiLang };
                                 string rLang = Loc.Normalize(rOpts.Language);
-                                var built = ReportBuilder.Build(_simpleAnalyzer.GetCurrent(rLang), _lastDeepResult, rOpts, _logoDataUri);
+                                var deepForExport = _lastDeepResult != null ? _lastDeepResult.ForLanguage(rLang) : null;
+                                var built = ReportBuilder.Build(_simpleAnalyzer.GetCurrent(rLang), deepForExport, rOpts, _logoDataUri);
                                 bool isPdf = !string.Equals(rOpts.Format, "TXT", StringComparison.OrdinalIgnoreCase);
                                 string safeBase = MakeSafeFileName(built.EffectiveTitle);
                                 PostToHost("mac_save_report", new

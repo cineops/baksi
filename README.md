@@ -21,7 +21,7 @@
 
 ---
 
-**CINEOPS · BAKSI** (`v1.2.0`) is a zero-telemetry, **100% offline** desktop utility for **Windows 10 / 11** and **macOS 11+ (`Apple Silicon` & `Intel`)** engineered by [**CINEOPS**](https://www.cineops.com.tr/baksi/en/) for cinema projectionists, field engineers, post-production laboratories, and theatrical distributors. Built natively in pure C# (`.NET 8`, `WebView2` on Windows, native `AppKit + WKWebView` on macOS) with instant **4-language switching (`English`, `Türkçe`, `Deutsch`, `Español`)**, it cross-validates Digital Cinema Packages (**DCP**), Composition Playlists (**CPL**), Key Delivery Messages (**KDM**), and X.509 DCI MediaBlock server certificates (**`.pem / .cer / .crt / .zip`**) in seconds before showtime—featuring a local **`My Screens (.PEM)`** auditorium vault for automatic KDM-to-screen matching.
+**CINEOPS · BAKSI** (`v1.3.0`) is a zero-telemetry, **100% offline** desktop utility for **Windows 10 / 11** and **macOS 11+ (`Apple Silicon` & `Intel`)** engineered by [**CINEOPS**](https://www.cineops.com.tr/baksi/en/) for cinema projectionists, field engineers, post-production laboratories, and theatrical distributors. Built natively in pure C# (`.NET 8`, `WebView2` on Windows, native `AppKit + WKWebView` on macOS) with instant **4-language switching (`English`, `Türkçe`, `Deutsch`, `Español`)**, it cross-validates Digital Cinema Packages (**DCP** — including single-pass **`OV + VF 1 + VF 2`** multi-version checks), Composition Playlists (**CPL**), Key Delivery Messages (**KDM**), and X.509 DCI MediaBlock server certificates (**`.pem / .cer / .crt / .zip`**) in seconds before showtime—featuring a local **`My Screens (.PEM)`** auditorium vault and 1-click **Desktop Shortcut** creation.
 
 ---
 
@@ -107,12 +107,18 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
 
 ## Key Features
 
-### 1. `My Screens (.PEM)` Local Vault & Smart `.ZIP` Certificate Selection (`New in v1.2.0`)
+### 1. Single-Pass `OV + VF 1 + VF 2` Validation & In-App Desktop Shortcut (`New in v1.3.0`)
+- **3-Slot Multi-Package Deep Validation (`OV` + `VF 1` + `VF 2`):** Validate a Base **Original Version (`OV`)** alongside up to **two supplemental Version Files (`VF 1` e.g. subtitled + `VF 2` e.g. dubbed)** in a single pass. Every package undergoes full `ASSETMAP`, `VOLINDEX`, `PKL`, `SMPTE ST 430-2` X.509 signature, `CPL` reel sync/ISDCF, `OV ↔ VF` external asset linkage, and `MXF KLV` + `PKL SHA-1` verification—while deduplicating shared `OV` MXF essences so 150+ GB base files are hashed **only once**. Automatically ignores inline SMPTE ST 429-7 / ST 429-16 CPL metadata pseudo-assets (`MainMarkers`, `CompositionMetadataAsset`).
+- **4-Way Quick Check (`OV ↔ VF ↔ KDM ↔ My Screens .PEM`):** Dedicated **`+ Select OV`** and **`+ Select VF`** folder pickers verify supplemental VF-to-OV asset references (including virtual multi-reel split VFs) and warn whenever a KDM unlocks only the Base OV instead of a loaded encrypted VF cut.
+- **Instant Diskless 4-Language Report & Findings Switching:** Switch live A4 PDF/TXT reports or Detailed Check findings across **English, Türkçe, Deutsch, and Español** in `<1 ms` without re-scanning or keeping the external DCP drive plugged in.
+- **1-Click Desktop Shortcut Creator:** Built-in **`⊞ Desktop shortcut`** button creates an update-proof `shell:AppsFolder` shortcut for Microsoft Store `MSIX` installs, a direct `.lnk` for Portable Windows `.exe`, or a Finder Alias on macOS.
+
+### 2. `My Screens (.PEM)` Local Vault & Smart `.ZIP` Certificate Selection
 - **Save Auditorium Certificates Once:** Register each auditorium's MediaBlock certificate (`Screen 1`, `Screen 2`, `IMAX`, `VIP`, etc.) in the local **`My Screens (.PEM)`** vault (`%LocalAppData%\CINEOPS\BAKSI\screens_vault.json`). Whenever you load single or batch KDMs in *Quick Check* or *Detailed Check*, BAKSI automatically highlights which auditorium each KDM belongs to (`✓ Compatible: Screen 2`) and flags saved screens missing a KDM.
 - **Direct Manufacturer `.ZIP` / `.dcicerts.zip` Import (Zero Unzipping Required):** Drop raw certificate `.zip` archives downloaded straight from Dolby (`cert_Dolby256-CAT862-*.zip`), Dolby/Doremi (`*.dcicerts.zip` with 6 files), Barco, or GDC. BAKSI automatically filters out standalone Root/Intermediate CAs, non-KDM `SMS` management certs, and legacy `MPEG-2` certs, selecting the official **SHA-256 full X.509 certificate chain (`.pem`)** automatically.
 - **1-Click Plain-Text Screen Info Copy & Dynamic Localization:** Copy `Screen | Brand | Model | MediaBlock S/N` cleanly as unformatted plain text for distributor KDM requests; standard auditorium names (`Screen 1 ↔ Salon 1 ↔ Saal 1 ↔ Sala 1`) automatically adapt when switching languages.
 
-### 2. Instant 3-Way Hardware Match (`CPL ↔ KDM ↔ .PEM`)
+### 3. Instant 3-Way & 4-Way Hardware Match (`OV / VF CPL ↔ KDM ↔ .PEM`)
 - **CPL Metadata Inspection:** Parses `SMPTE` / `Interop` packaging standard, edit rate (`24 / 25 / 48 fps`), picture resolution & aspect ratio (`2K / 4K`, `Flat / Scope / Full`), audio channel configuration (`5.1 / 7.1 / Dolby Atmos`), reel count, encryption status, and `CPL UUID`.
 - **Single & Batch KDM Folder Analysis:** Inspects individual KDMs or entire multi-screen distributor folders at once—verifying target `CPL UUID`, exact local/UTC validity windows, target device `dnQualifier`, and server serial numbers.
 - **X.509 DCI MediaBlock Certificate Parser (`.pem / .cer / .crt`):** Native ASN.1 DER chain reader extracting the leaf MediaBlock certificate, device `dnQualifier` (`OID 2.5.4.46`), manufacturer root/CA `dnQualifier`, brand, model, and hardware serial across all major DCI ecosystems:
@@ -123,16 +129,16 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
   - **Christie:** `IMB-S2 / IMB-S3 / IMB-S4`, `CineLife`
   - **Qube & NEC:** `XP-I / XP-D`, `NC-Series`
 
-### 3. Deep DCP Package Validation & Live Storage Speed Benchmark
-- **Full SMPTE & Interop Compliance:** Audits `ASSETMAP`, `VOLINDEX`, `PKL`, and `CPL` structure, `SMPTE ST 430-2` XML digital signatures (`XML-DSig`), `SMPTE ST 377-1` binary `MXF KLV` essence headers, `ISDCF` naming conventions, and `OV + VF` supplemental package linkage.
+### 4. Deep DCP Package Validation & Live Storage Speed Benchmark
+- **Full SMPTE & Interop Compliance:** Audits `ASSETMAP`, `VOLINDEX`, `PKL`, and `CPL` structure, `SMPTE ST 430-2` XML digital signatures (`XML-DSig`), `SMPTE ST 377-1` binary `MXF KLV` essence headers, `ISDCF` naming conventions, and `OV + VF 1 + VF 2` supplemental package linkage.
 - **PKL SHA-1 Integrity Engine & Fast Structural Mode:** Verifies multi-hundred-GB `.mxf` essence hashes with live `MB/s` throughput telemetry—or uncheck *PKL SHA-1* right before a tight showtime for a 3-second structural & cryptographic audit.
-- **Pre-Ingest Drive Speed Benchmark:** Measures sequential read + SHA-1 speed over an actual `256 MB` MXF slice on external CRU, SSD, USB 3.x, or NAS media, flagging USB 2.0 bottlenecks (`< 45 MB/s`) and predicting exact full-scan duration.
+- **Pre-Ingest Drive Speed Benchmark:** Measures sequential read + SHA-1 speed over an actual `256 MB` MXF slice across combined `OV + VF` packages on external CRU, SSD, USB 3.x, or NAS media, flagging USB 2.0 bottlenecks (`< 45 MB/s`) and predicting exact full-scan duration.
 
-### 4. Live Multilingual A4 Reports (`PDF` & `TXT`)
-- Real-time A4 print sheet preview (`Feature Title — MediaBlock_Serial Technical Check`) switchable on the fly between **English, Türkçe, Deutsch, and Español**—ideal for sending standardized technical diagnostics to international distributors and mastering labs.
+### 5. Live Multilingual A4 Reports (`PDF` & `TXT`)
+- Real-time A4 print sheet preview (`Feature Title — Screen X (MediaBlock_Serial) Technical Check`) switchable on the fly between **English, Türkçe, Deutsch, and Español** without re-hashing—ideal for sending standardized technical diagnostics to international distributors and mastering labs.
 - **One-Click Clear Screen:** Resets Quick Check, Detailed Check, and Report workspaces cleanly for the next feature film.
 
-### 5. 100% Offline & Pure C# Architecture
+### 6. 100% Offline & Pure C# Architecture
 - **Zero Data Transmission:** No CPLs, KDM keys, file names, or `.pem` certificates ever leave your machine. Network access occurs *only* if you manually click **"Check for updates"** in *Help / About* to query GitHub Releases.
 - **Zero Bundled Third-Party `.exe` Binaries:** Every XML, ASN.1 DER X.509, XML-DSig, MXF KLV, and SHA-1 parser is implemented natively in managed C# (`.NET 8`).
 
@@ -147,7 +153,7 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
 <summary><strong>🇹🇷 Türkçe Dokümantasyon ve Ekran Görüntüleri (Turkish)</strong></summary>
 <br/>
 
-**CINEOPS · BAKSI (`v1.2.0`)**, sinema makinistleri, teknik operasyon ekipleri, post-prodüksiyon stüdyoları ve dağıtımcılar için [**CINEOPS**](https://www.cineops.com.tr/baksi/) tarafından geliştirilmiş **%100 çevrimdışı (offline), ücretsiz ve MIT açık kaynak lisanslı** bir DCP, CPL, KDM ve DCI MediaBlock sertifikası (`.pem / .zip`) analiz uygulamasıdır. `v1.2.0` ile eklenen **Salonlarım (`.PEM`)** yerel sertifika kasası sayesinde üretici `.ZIP` (`.dcicerts.zip`) arşivlerinden doğru zincir sertifikası otomatik seçilir ve yüklenen her KDM'nin hangi salonla uyumlu olduğu (`✓ Salon 2 ile Uyumlu`) anında gösterilir.
+**CINEOPS · BAKSI (`v1.3.0`)**, sinema makinistleri, teknik operasyon ekipleri, post-prodüksiyon stüdyoları ve dağıtımcılar için [**CINEOPS**](https://www.cineops.com.tr/baksi/) tarafından geliştirilmiş **%100 çevrimdışı (offline), ücretsiz ve MIT açık kaynak lisanslı** bir DCP, CPL, KDM ve DCI MediaBlock sertifikası (`.pem / .zip`) analiz uygulamasıdır. `v1.3.0` ile **tek geçişte `OV + 1. VF + 2. VF` (örn. Ana OV + TR Altyazı + TR Dublaj) tam paket doğrulaması**, Basit İnceleme'de **`OV ↔ VF ↔ KDM ↔ Salonlarım (.PEM)`** 4'lü uyumluluk kontrolü, tarama tekrarlamadan 4 dilde anlık A4 PDF/TXT rapor çevirisi ve uygulama içi **Masaüstü Kısayolu Oluşturucu** eklendi.
 
 - 🟢 [**Microsoft Store'dan İndir (Windows 10 / 11 Resmi Kurulum)**](https://apps.microsoft.com/detail/9NS2619HRM2T)
 - 🍎 [**macOS İndir (`.DMG` — Apple Silicon M1–M4 & Intel Mac)**](https://github.com/cineops/baksi/releases/latest) *(İlk açılışta Terminal'de bir kez `xattr -cr "/Applications/CineOPS BAKSI.app"` çalıştırın)*
@@ -190,7 +196,7 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
 <summary><strong>🇩🇪 Deutsche Programmoberfläche &amp; Kurzübersicht (German)</strong></summary>
 <br/>
 
-**CINEOPS · BAKSI (`v1.2.0`)** ist ein kostenloses, quelloffenes (`MIT-Lizenz`) und zu **100 % offline** arbeitendes Windows-Prüfwerkzeug für Vorführkabinen, Kinotechniker, Verleiher und Kopierwerke zur schnellen Validierung von **DCPs**, **CPLs**, **KDM-Schlüsseln** und **X.509-MediaBlock-Zertifikaten (`.pem / .zip`)** – inklusive lokalem **`Meine Säle (.PEM)`**-Zertifikatsspeicher für den automatischen KDM-Saalabgleich.
+**CINEOPS · BAKSI (`v1.3.0`)** ist ein kostenloses, quelloffenes (`MIT-Lizenz`) und zu **100 % offline** arbeitendes Prüfwerkzeug für Windows & macOS zur schnellen Validierung von **DCPs** (inklusive kombinierter **`OV + 1. VF + 2. VF`**-Prüfung in einem Durchgang), **CPLs**, **KDM-Schlüsseln** und **X.509-MediaBlock-Zertifikaten (`.pem / .zip`)** – mit lokalem **`Meine Säle (.PEM)`**-Zertifikatsspeicher, sofortiger 4-Sprachen-Berichtsumschaltung und 1-Klick-Desktop-Verknüpfung.
 
 - 🟢 [**Aus dem Microsoft Store laden (Windows 10 / 11)**](https://apps.microsoft.com/detail/9NS2619HRM2T)
 - 🎬 [**Interaktive Schritt-für-Schritt-Anleitung auf Deutsch (`cineops.com.tr/baksi/de`)**](https://www.cineops.com.tr/baksi/de/)
@@ -231,7 +237,7 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
 <summary><strong>🇪🇸 Interfaz en Español y Resumen (Spanish)</strong></summary>
 <br/>
 
-**CINEOPS · BAKSI (`v1.2.0`)** es una herramienta gratuita, de código abierto (`Licencia MIT`) y **100 % sin conexión (offline)** para cabinas de proyección, ingenieros de cine digital, distribuidoras y laboratorios que permite validar paquetes **DCP**, **CPL**, llaves **KDM** y certificados **MediaBlock X.509 (`.pem / .zip`)** en segundos — ahora con bóveda local **`Mis Salas (.PEM)`** para coincidencia automática de llaves KDM por sala.
+**CINEOPS · BAKSI (`v1.3.0`)** es una herramienta gratuita, de código abierto (`Licencia MIT`) y **100 % sin conexión (offline)** para Windows y macOS que permite validar paquetes **DCP** (incluyendo validación conjunta **`OV + VF 1 + VF 2`** en una sola pasada), **CPL**, llaves **KDM** y certificados **MediaBlock X.509 (`.pem / .zip`)** en segundos — con bóveda local **`Mis Salas (.PEM)`**, informes A4 multilingües instantáneos y creación de acceso directo en el escritorio.
 
 - 🟢 [**Obtener en Microsoft Store (Windows 10 / 11)**](https://apps.microsoft.com/detail/9NS2619HRM2T)
 - 🎬 [**Guía Interactiva Paso a Paso en Español (`cineops.com.tr/baksi/es`)**](https://www.cineops.com.tr/baksi/es/)
@@ -283,8 +289,8 @@ cd baksi
 
 ```bash
 # macOS 11+ (Apple Silicon arm64 or Intel x64 .app + .dmg)
-./packaging/macos/build_macos_dmg.sh v1.2.0 arm64
-./packaging/macos/build_macos_dmg.sh v1.2.0 x64
+./packaging/macos/build_macos_dmg.sh v1.3.0 arm64
+./packaging/macos/build_macos_dmg.sh v1.3.0 x64
 ```
 
 ---

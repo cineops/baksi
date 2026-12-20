@@ -33,12 +33,12 @@ final class BaksiWebView: WKWebView {
     }
 
     override func draggingExited(_ sender: NSDraggingInfo?) {
-        evaluateJavaScript("document.querySelectorAll('.dropzone, .vault-toolbar-card').forEach(el => el.classList.remove('drag-over'));", completionHandler: nil)
+        evaluateJavaScript("window.__baksiHoverDropMode = null; document.querySelectorAll('.dropzone, .vault-toolbar-card, .scan-row-ov').forEach(el => el.classList.remove('drag-over'));", completionHandler: nil)
         super.draggingExited(sender)
     }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        evaluateJavaScript("document.querySelectorAll('.dropzone, .vault-toolbar-card').forEach(el => el.classList.remove('drag-over'));", completionHandler: nil)
+        evaluateJavaScript("document.querySelectorAll('.dropzone, .vault-toolbar-card, .scan-row-ov').forEach(el => el.classList.remove('drag-over'));", completionHandler: nil)
         let paths = extractDroppedPaths(sender)
         if !paths.isEmpty {
             onFilesDropped?(paths)
@@ -284,7 +284,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             backing: .buffered,
             defer: false
         )
-        window.title = "CINEOPS · BAKSI v1.2.0 — DCP Analyzer"
+        window.title = "CINEOPS · BAKSI v1.3.0 — DCP Analyzer"
         window.minSize = NSSize(width: 1120, height: 760)
         window.backgroundColor = NSColor(calibratedRed: 245/255.0, green: 247/255.0, blue: 251/255.0, alpha: 1.0)
         window.center()
@@ -353,10 +353,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     private func handleDroppedFiles(_ paths: [String]) {
         let js = """
         (function() {
+          var hover = window.__baksiHoverDropMode;
+          window.__baksiHoverDropMode = null;
           var active = document.querySelector('.workspace.active');
           if (!active) return 'simple';
           if (active.id === 'tab-halls') return 'vault';
-          if (active.id === 'tab-deep') return 'deep';
+          if (active.id === 'tab-deep') {
+            if (hover === 'deep_vf2') return 'deep_vf2';
+            if (hover === 'deep_vf') return 'deep_vf';
+            return 'deep';
+          }
           return 'simple';
         })()
         """
@@ -435,6 +441,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 self.sendToEngine(["action": "simple_add_paths", "lang": self.currentLang, "paths": [f]])
             }
 
+        case "simple_pick_ov":
+            pickFolder(
+                title: locPick("Basit İnceleme İçin Ana OV DCP Klasörünü Seçin",
+                               "Select Base OV DCP Folder for Quick Check",
+                               "Basis-OV-DCP-Ordner für Schnellprüfung auswählen",
+                               "Seleccionar carpeta DCP OV base para Inspección rápida")
+            ) { [weak self] folder in
+                guard let self = self, let f = folder else { return }
+                self.sendToEngine(["action": "simple_add_paths", "lang": self.currentLang, "paths": [f]])
+            }
+
+        case "simple_pick_vf":
+            pickFolder(
+                title: locPick("Basit İnceleme İçin VF (Ek Versiyon) DCP Klasörünü Seçin",
+                               "Select VF (Supplemental) DCP Folder for Quick Check",
+                               "VF-DCP-Ordner (Zusatzpaket) für Schnellprüfung auswählen",
+                               "Seleccionar carpeta DCP VF (Suplementario) para Inspección rápida")
+            ) { [weak self] folder in
+                guard let self = self, let f = folder else { return }
+                self.sendToEngine(["action": "simple_add_paths", "lang": self.currentLang, "paths": [f]])
+            }
+
         case "vault_pick_files":
             pickFiles(
                 title: locPick("Salonlarım İçin .PEM / .CER / .CRT veya .ZIP Seçin",
@@ -473,27 +501,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 self.sendToEngine(["action": "vault_replace_pem_path", "lang": self.currentLang, "id": vid, "path": first])
             }
 
-        case "deep_pick_dcp":
+        case "deep_pick_ov_slot":
             pickFolder(
-                title: locPick("Doğrulanacak Ana DCP Klasörünü Seçin",
-                               "Select Target DCP Folder to Validate",
-                               "Zu prüfenden DCP-Ordner auswählen",
-                               "Seleccionar carpeta DCP a validar")
+                title: locPick("Ana OV (Original Version) DCP Klasörünü Seçin",
+                               "Select Base OV (Original Version) DCP Folder",
+                               "Basis-OV-DCP-Ordner (Original Version) auswählen",
+                               "Seleccionar carpeta DCP OV base (Original Version)")
             ) { [weak self] folder in
                 guard let self = self, let f = folder else { return }
-                self.deliverToJs(type: "deep_folder_selected", payload: ["field": "dcp", "path": f])
+                self.sendToEngine(["action": "deep_probe_picked", "lang": self.currentLang, "slot": "ov", "path": f])
             }
 
-        case "deep_pick_ov":
+        case "deep_pick_vf_slot", "deep_pick_vf2_slot":
+            let targetSlot = (action == "deep_pick_vf2_slot") ? "vf2" : "vf"
             pickFolder(
-                title: locPick("VF Paketi İçin Ana OV Klasörünü Seçin",
-                               "Select Base OV Folder for VF Package",
-                               "Basis-OV-Ordner für VF-Paket auswählen",
-                               "Seleccionar carpeta OV base para paquete VF")
+                title: (targetSlot == "vf2")
+                    ? locPick("2. VF (İkinci Ek Versiyon) DCP Klasörünü Seçin",
+                              "Select 2nd VF (Supplemental) DCP Folder",
+                              "2. VF-DCP-Ordner auswählen",
+                              "Seleccionar 2.ª carpeta DCP VF")
+                    : locPick("1. VF (Altyazı / Dublaj / Ek Versiyon) DCP Klasörünü Seçin",
+                              "Select 1st VF (Subtitle / Dubbing / Supplemental) DCP Folder",
+                              "1. VF-DCP-Ordner (Untertitel / Synchronfassung) auswählen",
+                              "Seleccionar 1.ª carpeta DCP VF (Subtítulos / Doblaje)")
             ) { [weak self] folder in
                 guard let self = self, let f = folder else { return }
-                self.deliverToJs(type: "deep_folder_selected", payload: ["field": "ov", "path": f])
+                self.sendToEngine(["action": "deep_probe_picked", "lang": self.currentLang, "slot": targetSlot, "path": f])
             }
+
+        case "create_desktop_shortcut":
+            createMacDesktopAlias()
 
         case "deep_pick_kdm":
             pickFiles(
@@ -505,7 +542,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 multiple: false
             ) { [weak self] paths in
                 guard let self = self, let first = paths.first else { return }
-                self.deliverToJs(type: "deep_folder_selected", payload: ["field": "kdm", "path": first])
+                self.deliverToJs(type: "deep_slot_selected", payload: ["slot": "kdm", "path": first])
             }
 
         default:
@@ -633,6 +670,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         guard let data = try? JSONSerialization.data(withJSONObject: msg),
               let str = String(data: data, encoding: .utf8) else { return }
         webView.evaluateJavaScript("window.__baksiDeliver(\(str));", completionHandler: nil)
+    }
+
+    private func createMacDesktopAlias() {
+        guard let desktopUrl = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first else {
+            let msg = locPick("Masaüstü klasörü bulunamadı.", "Desktop folder not found.", "Desktop-Ordner nicht gefunden.", "No se encontró la carpeta del Escritorio.")
+            deliverToJs(type: "toast", payload: ["message": msg, "canClear": false])
+            return
+        }
+        let aliasUrl = desktopUrl.appendingPathComponent("CineOPS BAKSI")
+        let existed = FileManager.default.fileExists(atPath: aliasUrl.path)
+        let targetUrl = Bundle.main.bundleURL
+        do {
+            let bookmark = try targetUrl.bookmarkData(options: .suitableForBookmarkFile, includingResourceValuesForKeys: nil, relativeTo: nil)
+            try URL.writeBookmarkData(bookmark, to: aliasUrl)
+            let msg = existed
+                ? locPick("✓ Masaüstü kısayolu güncellendi (CineOPS BAKSI).",
+                          "✓ Desktop alias updated (CineOPS BAKSI).",
+                          "✓ Desktop-Alias aktualisiert (CineOPS BAKSI).",
+                          "✓ Acceso directo en el escritorio actualizado (CineOPS BAKSI).")
+                : locPick("✓ Masaüstüne 'CineOPS BAKSI' kısayolu oluşturuldu.",
+                          "✓ 'CineOPS BAKSI' alias created on Desktop.",
+                          "✓ Alias 'CineOPS BAKSI' auf dem Desktop erstellt.",
+                          "✓ Acceso directo 'CineOPS BAKSI' creado en el Escritorio.")
+            deliverToJs(type: "shortcut_result", payload: ["ok": true, "exists": true, "message": msg])
+            deliverToJs(type: "toast", payload: ["message": msg, "canClear": false])
+        } catch {
+            let msg = locPick("Masaüstü kısayolu oluşturulamadı: ",
+                              "Could not create desktop alias: ",
+                              "Desktop-Alias konnte nicht erstellt werden: ",
+                              "No se pudo crear el acceso directo: ") + error.localizedDescription
+            deliverToJs(type: "shortcut_result", payload: ["ok": false, "exists": existed, "message": msg])
+            deliverToJs(type: "toast", payload: ["message": msg, "canClear": false])
+        }
     }
 
     private func locPick(_ tr: String, _ en: String, _ de: String, _ es: String) -> String {

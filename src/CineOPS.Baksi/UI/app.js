@@ -21,15 +21,18 @@
     activeTab: "simple",
     simpleData: null,
     vaultData: { screens: [], summaryText: "" },
-    deepDcpPath: "",
     deepOvPath: "",
+    deepVfPath: "",
+    deepVf2Path: "",
+    deepOvAutoDetected: false,
     deepKdmPath: "",
     deepRunning: false,
     deepData: null,
     deepFilter: "all",
     selectedIssueIdx: 0,
     reportFormat: "PDF",
-    titleManuallyEdited: false
+    titleManuallyEdited: false,
+    hasDesktopShortcut: false
   };
 
   function T(key, ...args) {
@@ -101,15 +104,11 @@
     }
 
     // Refresh dynamic texts
-    if (!state.deepDcpPath) {
-      document.getElementById("deepDcpPathText").textContent = T("d_placeholder");
-    }
-    if (!state.deepOvPath) {
-      document.getElementById("btnDeepPickOv").textContent = T("opt_choose");
-    }
+    refreshDeepInputRows();
     if (!state.deepKdmPath) {
       document.getElementById("btnDeepPickKdm").textContent = T("opt_choose");
     }
+    refreshShortcutButtons();
     setDeepRunning(state.deepRunning);
 
     if (state.deepData) {
@@ -181,14 +180,21 @@
   });
 
   // ---------------- DRAG & DROP ----------------
-  function wireDropzone(el, mode) {
+  function wireDropzone(el, mode, stopProp) {
+    if (!el) return;
     el.addEventListener("dragover", e => {
       e.preventDefault();
+      if (stopProp) e.stopPropagation();
+      window.__baksiHoverDropMode = mode;
       el.classList.add("drag-over");
     });
-    el.addEventListener("dragleave", () => el.classList.remove("drag-over"));
+    el.addEventListener("dragleave", e => {
+      if (stopProp) e.stopPropagation();
+      el.classList.remove("drag-over");
+    });
     el.addEventListener("drop", e => {
       e.preventDefault();
+      if (stopProp) e.stopPropagation();
       el.classList.remove("drag-over");
       const files = e.dataTransfer && e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
       if (!files.length) return;
@@ -197,9 +203,24 @@
       }
     });
   }
-  wireDropzone(document.getElementById("simpleDropzone"), "simple");
-  wireDropzone(document.getElementById("deepDropzone"), "deep");
-  wireDropzone(document.getElementById("vaultDropzone"), "vault");
+  wireDropzone(document.getElementById("simpleDropzone"), "simple", false);
+  wireDropzone(document.getElementById("deepDropzone"), "deep", false);
+  wireDropzone(document.getElementById("deepVfDropzone"), "deep_vf", true);
+  wireDropzone(document.getElementById("deepVf2Dropzone"), "deep_vf2", true);
+  wireDropzone(document.getElementById("vaultDropzone"), "vault", false);
+
+  // ---------------- DESKTOP SHORTCUT ----------------
+  function refreshShortcutButtons() {
+    const sbBtn = document.getElementById("btnSidebarShortcut");
+    if (sbBtn) {
+      sbBtn.textContent = state.hasDesktopShortcut ? T("btn_desktop_shortcut_done") : T("btn_desktop_shortcut_short");
+      sbBtn.classList.toggle("shortcut-ready", !!state.hasDesktopShortcut);
+    }
+  }
+  const btnSidebarSc = document.getElementById("btnSidebarShortcut");
+  if (btnSidebarSc) btnSidebarSc.addEventListener("click", () => send("create_desktop_shortcut"));
+  const btnHelpSc = document.getElementById("btnHelpShortcut");
+  if (btnHelpSc) btnHelpSc.addEventListener("click", () => send("create_desktop_shortcut"));
 
   // Block accidental browser refresh / view-source / print shortcuts while keeping Ctrl+C/V/X/A/Z
   document.addEventListener("keydown", e => {
@@ -229,6 +250,8 @@
 
   // ---------------- TAB 1: BASİT İNCELEME ----------------
   document.getElementById("btnSimplePickFiles").addEventListener("click", () => send("simple_pick_files"));
+  document.getElementById("btnSimplePickOv").addEventListener("click", () => send("simple_pick_ov"));
+  document.getElementById("btnSimplePickVf").addEventListener("click", () => send("simple_pick_vf"));
   document.getElementById("btnSimplePickFolder").addEventListener("click", () => send("simple_pick_folder"));
   document.getElementById("btnSimpleClear").addEventListener("click", () => {
     state.titleManuallyEdited = false;
@@ -283,12 +306,14 @@
       const detailsHtml = (c.details && c.details.length)
         ? `<div class="compat-details-note selectable">ⓘ  ${c.details.map(d => esc(d)).join("  ·  ")}</div>`
         : "";
+      const hasAnyPill = c.ovVfPillText || c.cplKdmPillText || c.kdmPemPillText;
       html += `<div class="compat-banner ${lvlCls}">
         <div class="compat-headline selectable">${icon}${esc(c.headline)}</div>
-        <div class="compat-pills">
+        ${hasAnyPill ? `<div class="compat-pills">
+          ${c.ovVfPillText ? `<div class="compat-pill ${c.ovVfState === "error" ? "error" : (c.ovVfState === "warn" ? "warn" : "")} selectable">${esc(c.ovVfPillText)}</div>` : ""}
           ${c.cplKdmPillText ? `<div class="compat-pill ${c.cplKdmState === "error" ? "error" : (c.cplKdmState === "warn" ? "warn" : "")} selectable">${esc(c.cplKdmPillText)}</div>` : ""}
           ${c.kdmPemPillText ? `<div class="compat-pill ${c.kdmPemState === "error" ? "error" : (c.kdmPemState === "warn" ? "warn" : "")} selectable">${esc(c.kdmPemPillText)}</div>` : ""}
-        </div>
+        </div>` : ""}
         ${detailsHtml}
       </div>`;
     }
@@ -296,11 +321,14 @@
     (data.cpls || []).forEach(cpl => {
       const encCls = cpl.encrypted ? "pill-amber" : "pill-green";
       const encTxt = cpl.encrypted ? T("enc_req") : T("enc_clear");
+      const pkgType = cpl.packageType || "OV";
+      const pkgCls = pkgType === "VF" ? "pill-amber" : "pill-blue";
       html += `
         <div class="detail-card">
           <div class="detail-head">
             <div class="detail-head-left">
               <span class="pill pill-cpl">CPL</span>
+              <span class="pill ${pkgCls}">${esc(pkgType)}</span>
               <span class="detail-title">${esc(T("cpl_details"))}</span>
             </div>
             <span class="pill ${encCls}">${esc(encTxt)}</span>
@@ -312,6 +340,7 @@
             <div><div class="kv-lbl">${esc(T("lbl_duration"))}</div><div class="kv-val selectable">${esc(cpl.durationText)}</div></div>
           </div>
           <div class="mono-line selectable">CPL UUID:  ${esc(cpl.cplId)}</div>
+          ${cpl.ovLinkState && cpl.ovLinkState !== "none" && cpl.ovLinkNote ? `<div class="ov-link-line ${esc(cpl.ovLinkState)} selectable">${esc(cpl.ovLinkNote)}</div>` : ""}
         </div>`;
     });
 
@@ -558,29 +587,112 @@
     document.getElementById("deepFooterStatus").textContent = T("d_footer_idle");
   }
 
+  function refreshDeepInputRows() {
+    const ovBox = document.getElementById("deepOvSlotBox");
+    const ovPill = document.getElementById("deepOvSlotPill");
+    const ovAuto = document.getElementById("deepOvAutoBadge");
+    const ovTxt = document.getElementById("deepOvSlotText");
+    const ovClear = document.getElementById("btnDeepClearOvSlot");
+
+    const vfBox = document.getElementById("deepVfSlotBox");
+    const vfPill = document.getElementById("deepVfSlotPill");
+    const vfTxt = document.getElementById("deepVfSlotText");
+    const vfClear = document.getElementById("btnDeepClearVfSlot");
+
+    const vf2Box = document.getElementById("deepVf2SlotBox");
+    const vf2Pill = document.getElementById("deepVf2SlotPill");
+    const vf2Txt = document.getElementById("deepVf2SlotText");
+    const vf2Clear = document.getElementById("btnDeepClearVf2Slot");
+
+    const hasAnyVf = !!(state.deepVfPath || state.deepVf2Path);
+
+    if (state.deepOvPath) {
+      ovTxt.textContent = state.deepOvPath;
+      ovTxt.classList.remove("path-text-muted");
+      ovBox.classList.remove("needs-ov");
+      ovBox.classList.add("has-ov");
+      ovPill.className = "pill pill-green";
+      ovAuto.classList.toggle("hidden", !state.deepOvAutoDetected);
+      ovClear.classList.remove("hidden");
+    } else {
+      ovTxt.textContent = hasAnyVf ? T("d_ov_slot_needed") : T("d_ov_slot_placeholder");
+      ovTxt.classList.add("path-text-muted");
+      ovBox.classList.remove("has-ov");
+      ovBox.classList.toggle("needs-ov", hasAnyVf);
+      ovPill.className = "pill pill-blue";
+      ovAuto.classList.add("hidden");
+      ovClear.classList.add("hidden");
+    }
+
+    if (state.deepVfPath) {
+      vfTxt.textContent = state.deepVfPath;
+      vfTxt.classList.remove("path-text-muted");
+      vfBox.classList.add("has-ov");
+      vfPill.className = "pill pill-green";
+      vfClear.classList.remove("hidden");
+    } else {
+      vfTxt.textContent = T("d_vf_slot_placeholder");
+      vfTxt.classList.add("path-text-muted");
+      vfBox.classList.remove("has-ov");
+      vfPill.className = "pill pill-amber";
+      vfClear.classList.add("hidden");
+    }
+
+    if (state.deepVf2Path) {
+      vf2Txt.textContent = state.deepVf2Path;
+      vf2Txt.classList.remove("path-text-muted");
+      vf2Box.classList.add("has-ov");
+      vf2Pill.className = "pill pill-green";
+      vf2Clear.classList.remove("hidden");
+    } else {
+      vf2Txt.textContent = T("d_vf2_slot_placeholder");
+      vf2Txt.classList.add("path-text-muted");
+      vf2Box.classList.remove("has-ov");
+      vf2Pill.className = "pill pill-amber";
+      vf2Clear.classList.add("hidden");
+    }
+  }
+
   function clearDeepComplete() {
     setDeepRunning(false);
     state.deepData = null;
-    state.deepDcpPath = "";
     state.deepOvPath = "";
+    state.deepVfPath = "";
+    state.deepVf2Path = "";
+    state.deepOvAutoDetected = false;
     state.deepKdmPath = "";
     state.selectedIssueIdx = 0;
-    document.getElementById("deepDcpPathText").textContent = T("d_placeholder");
-    document.getElementById("btnDeepPickOv").textContent = T("opt_choose");
-    document.getElementById("btnDeepClearOv").classList.add("hidden");
+    refreshDeepInputRows();
     document.getElementById("btnDeepPickKdm").textContent = T("opt_choose");
     document.getElementById("btnDeepClearKdm").classList.add("hidden");
     resetDeepVisualsOnly();
   }
 
-  document.getElementById("btnDeepPickDcp").addEventListener("click", () => send("deep_pick_dcp"));
-  document.getElementById("btnDeepPickOv").addEventListener("click", () => send("deep_pick_ov"));
+  document.getElementById("btnDeepPickOvSlot").addEventListener("click", () => send("deep_pick_ov_slot"));
+  document.getElementById("btnDeepPickVfSlot").addEventListener("click", () => send("deep_pick_vf_slot"));
+  document.getElementById("btnDeepPickVf2Slot").addEventListener("click", () => send("deep_pick_vf2_slot"));
   document.getElementById("btnDeepPickKdm").addEventListener("click", () => send("deep_pick_kdm"));
 
-  document.getElementById("btnDeepClearOv").addEventListener("click", () => {
+  document.getElementById("btnDeepClearOvSlot").addEventListener("click", () => {
     state.deepOvPath = "";
-    document.getElementById("btnDeepPickOv").textContent = T("opt_choose");
-    document.getElementById("btnDeepClearOv").classList.add("hidden");
+    state.deepOvAutoDetected = false;
+    refreshDeepInputRows();
+  });
+  document.getElementById("btnDeepClearVfSlot").addEventListener("click", () => {
+    state.deepVfPath = "";
+    if (!state.deepVf2Path && state.deepOvAutoDetected) {
+      state.deepOvPath = "";
+      state.deepOvAutoDetected = false;
+    }
+    refreshDeepInputRows();
+  });
+  document.getElementById("btnDeepClearVf2Slot").addEventListener("click", () => {
+    state.deepVf2Path = "";
+    if (!state.deepVfPath && state.deepOvAutoDetected) {
+      state.deepOvPath = "";
+      state.deepOvAutoDetected = false;
+    }
+    refreshDeepInputRows();
   });
   document.getElementById("btnDeepClearKdm").addEventListener("click", () => {
     state.deepKdmPath = "";
@@ -593,14 +705,15 @@
       send("deep_cancel");
       return;
     }
-    if (!state.deepDcpPath) {
+    if (!state.deepOvPath && !state.deepVfPath && !state.deepVf2Path) {
       showToast(T("toast_pick_dcp"));
       return;
     }
     setDeepRunning(true);
     send("deep_start", {
-      dcpPath: state.deepDcpPath,
       ovPath: state.deepOvPath,
+      vfPath: state.deepVfPath,
+      vf2Path: state.deepVf2Path,
       kdmPath: state.deepKdmPath,
       verifySha1: document.getElementById("chkVerifySha1").checked
     });
@@ -616,13 +729,13 @@
   }
 
   function runSpeedTest() {
-    if (!state.deepDcpPath) {
+    if (!state.deepOvPath && !state.deepVfPath && !state.deepVf2Path) {
       showToast(T("toast_pick_dcp"));
       return;
     }
     document.getElementById("speedModal").classList.remove("hidden");
     document.getElementById("speedModalBody").innerHTML = `<div class="empty-hint">${esc(T("sp_measuring"))}</div>`;
-    send("deep_speed_test", { dcpPath: state.deepDcpPath });
+    send("deep_speed_test", { ovPath: state.deepOvPath, vfPath: state.deepVfPath, vf2Path: state.deepVf2Path });
   }
 
   document.getElementById("btnDeepSpeedTest").addEventListener("click", runSpeedTest);
@@ -631,7 +744,7 @@
   document.getElementById("btnCloseSpeedModal2").addEventListener("click", () => document.getElementById("speedModal").classList.add("hidden"));
   document.getElementById("btnStartFromSpeedModal").addEventListener("click", () => {
     document.getElementById("speedModal").classList.add("hidden");
-    if (!state.deepRunning && state.deepDcpPath) {
+    if (!state.deepRunning && (state.deepOvPath || state.deepVfPath || state.deepVf2Path)) {
       document.getElementById("btnDeepStart").click();
     }
   });
@@ -742,15 +855,21 @@
     if (!d) return;
 
     if (state.deepFilter === "assets") {
-      listEl.innerHTML = d.assets.map(a => `
+      const hasVfPkg = d.packageType && d.packageType.indexOf("VF") !== -1;
+      listEl.innerHTML = d.assets.map(a => {
+        const srcBadge = (hasVfPkg && a.sourcePackage)
+          ? `<span class="pill ${a.sourcePackage === "OV" ? "pill-blue" : "pill-amber"}" style="margin-right:5px;">${esc(a.sourcePackage)}</span>`
+          : "";
+        return `
         <div class="finding-card ${a.ok ? "sev-PASSED" : "sev-ERROR"}">
           <div class="finding-top">
-            <div><span class="pill ${a.ok ? "pill-green" : "pill-red"}">${esc(a.kind)}</span><span class="finding-title selectable">${esc(a.fileName)}</span></div>
+            <div>${srcBadge}<span class="pill ${a.ok ? "pill-green" : "pill-red"}">${esc(a.kind)}</span><span class="finding-title selectable">${esc(a.fileName)}</span></div>
             <span class="finding-code selectable">${esc(a.sizeHuman)}</span>
           </div>
           <div class="finding-msg selectable">${esc(a.details)} · <strong>${esc(a.hashStatus)}</strong></div>
           <div class="finding-asset selectable">UUID: ${esc(a.id)}</div>
-        </div>`).join("");
+        </div>`;
+      }).join("");
       return;
     }
 
@@ -850,13 +969,21 @@
       </div>`;
 
     if (cpl) {
+      const hasVfPkg = d.packageType && d.packageType.indexOf("VF") !== -1;
+      const ovRowHtml = hasVfPkg
+        ? `<div class="tech-row"><span class="tech-k">${esc(T("ins_linked_ov"))}</span><span class="tech-v selectable" style="color:${d.ovFolderName ? "#166548" : "#b25e09"}; font-weight:600;">${d.ovFolderName ? ("✓ " + esc(d.ovFolderName)) : ("⚠ " + esc(T("ins_ov_none", d.externalOvAssetCount || 0)))}</span></div>`
+        : "";
+      const multiCplHtml = (d.cpls && d.cpls.length > 1)
+        ? d.cpls.map(c => `<div class="tech-row"><span class="tech-k">${esc(c.packageType || "CPL")}:</span><span class="tech-v selectable" style="font-size:10.5px;">${esc(c.contentTitle)}</span></div>`).join("")
+        : `<div class="tech-row"><span class="tech-k">CPL UUID:</span><span class="tech-v selectable">${esc(cpl.cplId)}</span></div>`;
       cplHtml += `
         <div style="margin-top:6px;">
           <div class="tech-row"><span class="tech-k">${esc(T("ins_pic_fps"))}</span><span class="tech-v selectable">${esc(cpl.resolutionText)} · ${esc(cpl.frameRateText)}</span></div>
           <div class="tech-row"><span class="tech-k">${esc(T("ins_snd"))}</span><span class="tech-v selectable">${esc(cpl.soundText)}</span></div>
           <div class="tech-row"><span class="tech-k">${esc(T("ins_dur_reel"))}</span><span class="tech-v selectable">${esc(cpl.durationText)}  ·  ${cpl.reelCount} ${esc(T("ins_reels"))}</span></div>
-          <div class="tech-row"><span class="tech-k">${esc(T("ins_schema"))}</span><span class="tech-v selectable">${esc(d.standard)} · ${esc(cpl.signed ? T("ins_signed") : T("ins_unsigned"))}</span></div>
-          <div class="tech-row"><span class="tech-k">CPL UUID:</span><span class="tech-v selectable">${esc(cpl.cplId)}</span></div>
+          <div class="tech-row"><span class="tech-k">${esc(T("ins_schema"))}</span><span class="tech-v selectable">${esc(d.standard)} ${esc(d.packageType)} · ${esc(cpl.signed ? T("ins_signed") : T("ins_unsigned"))}</span></div>
+          ${ovRowHtml}
+          ${multiCplHtml}
         </div>`;
     }
 
@@ -933,6 +1060,10 @@
 
       switch (msg.type) {
         case "app_init":
+          if (typeof p.hasDesktopShortcut === "boolean") {
+            state.hasDesktopShortcut = p.hasDesktopShortcut;
+            refreshShortcutButtons();
+          }
           if (p.appVersion) {
             const verLbl = "BAKSI " + p.appVersion;
             const topTitle = document.getElementById("topAppTitle");
@@ -945,6 +1076,13 @@
           }
           break;
 
+        case "shortcut_result":
+          if (typeof p.exists === "boolean") {
+            state.hasDesktopShortcut = p.exists;
+            refreshShortcutButtons();
+          }
+          break;
+
         case "vault_result":
           renderVault(p);
           break;
@@ -954,19 +1092,78 @@
           if (state.activeTab === "report") requestReportPreview();
           break;
 
-        case "deep_folder_selected":
-          if (p.field === "dcp") {
-            state.deepDcpPath = p.path;
-            document.getElementById("deepDcpPathText").textContent = p.path;
-          } else if (p.field === "ov") {
-            state.deepOvPath = p.path;
-            document.getElementById("btnDeepPickOv").textContent = p.path.split(/[\\/]/).pop();
-            document.getElementById("btnDeepClearOv").classList.remove("hidden");
-          } else if (p.field === "kdm") {
+        case "deep_slot_selected": {
+          const pr = p.probe || null;
+          const samePath = (a, b) => !!a && !!b && a.replace(/[\\/]+$/, "").toLowerCase() === b.replace(/[\\/]+$/, "").toLowerCase();
+          if (p.slot === "ov") {
+            if (pr && pr.packageType === "VF" && (!state.deepVfPath || !state.deepVf2Path)) {
+              if (!samePath(p.path, state.deepVfPath) && !samePath(p.path, state.deepVf2Path)) {
+                if (!state.deepVfPath) state.deepVfPath = p.path;
+                else state.deepVf2Path = p.path;
+              }
+              if (!state.deepOvPath && pr.suggestedOvPath) {
+                state.deepOvPath = pr.suggestedOvPath;
+                state.deepOvAutoDetected = true;
+                showToast(T("toast_vf_ov_auto", pr.suggestedOvPath.split(/[\\/]/).pop()));
+              } else {
+                showToast(T("toast_vf_moved_to_vf_slot"));
+              }
+            } else {
+              state.deepOvPath = p.path;
+              state.deepOvAutoDetected = false;
+            }
+            refreshDeepInputRows();
+          } else if (p.slot === "vf" || p.slot === "vf2") {
+            if (pr && pr.packageType === "OV" && pr.hasAssetMap && !state.deepOvPath) {
+              state.deepOvPath = p.path;
+              state.deepOvAutoDetected = false;
+              showToast(T("toast_ov_moved_to_ov_slot"));
+            } else {
+              const otherVf = p.slot === "vf" ? state.deepVf2Path : state.deepVfPath;
+              if (samePath(p.path, otherVf)) {
+                showToast(T("toast_vf_dup"));
+              } else {
+                if (p.slot === "vf") state.deepVfPath = p.path;
+                else state.deepVf2Path = p.path;
+
+                if (!state.deepOvPath && p.suggestedOvPath) {
+                  state.deepOvPath = p.suggestedOvPath;
+                  state.deepOvAutoDetected = true;
+                  showToast(T("toast_vf_ov_auto", p.suggestedOvPath.split(/[\\/]/).pop()));
+                } else if (!state.deepOvPath && pr && pr.externalRefCount > 0) {
+                  showToast(T("toast_vf_need_ov", pr.externalRefCount));
+                }
+              }
+            }
+            refreshDeepInputRows();
+          } else if (p.slot === "kdm") {
             state.deepKdmPath = p.path;
             document.getElementById("btnDeepPickKdm").textContent = p.path.split(/[\\/]/).pop();
             document.getElementById("btnDeepClearKdm").classList.remove("hidden");
           }
+          break;
+        }
+
+        case "deep_slots_dropped":
+          if (p.ovPath) {
+            state.deepOvPath = p.ovPath;
+            state.deepOvAutoDetected = !!p.ovAutoDetected;
+          }
+          if (p.vfPath) {
+            state.deepVfPath = p.vfPath;
+          }
+          if (p.vf2Path) {
+            state.deepVf2Path = p.vf2Path;
+          }
+          if (p.ovAutoDetected && p.ovPath) {
+            showToast(T("toast_vf_ov_auto", p.ovPath.split(/[\\/]/).pop()));
+          }
+          if (p.kdmPath) {
+            state.deepKdmPath = p.kdmPath;
+            document.getElementById("btnDeepPickKdm").textContent = p.kdmPath.split(/[\\/]/).pop();
+            document.getElementById("btnDeepClearKdm").classList.remove("hidden");
+          }
+          refreshDeepInputRows();
           break;
 
         case "deep_progress":
@@ -976,6 +1173,14 @@
 
         case "deep_result":
           renderDeepResult(p);
+          if (state.activeTab === "report") requestReportPreview();
+          break;
+
+        case "deep_localized":
+          if (!state.deepRunning) {
+            renderDeepResult(p);
+            if (state.activeTab === "report") requestReportPreview();
+          }
           break;
 
         case "deep_cleared":

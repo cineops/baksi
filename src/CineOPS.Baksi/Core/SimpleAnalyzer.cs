@@ -55,7 +55,7 @@ namespace CineOPS.Baksi.Core
                                 string nameUp = Path.GetFileName(f).ToUpperInvariant();
                                 if (ext == ".zip")
                                     ExtractXmlFromZipToTemp(f);
-                                else if (ext == ".xml" && !nameUp.StartsWith("PKL") && !nameUp.StartsWith("ASSETMAP") && !nameUp.StartsWith("VOLINDEX"))
+                                else if (ext == ".xml" && !nameUp.StartsWith("PKL") && !nameUp.StartsWith("ASSETMAP") && !nameUp.StartsWith("VOLINDEX") && IsCplOrKdmXmlFile(f))
                                     AddUniqueFile(Path.GetFullPath(f));
                             }
                         }
@@ -130,9 +130,13 @@ namespace CineOPS.Baksi.Core
                             using (MemoryStream ms = new MemoryStream())
                             {
                                 es.CopyTo(ms);
-                                string outPath = WriteTempExtractedBytes(entry.Name, ms.ToArray());
-                                if (!string.IsNullOrEmpty(outPath))
-                                    AddUniqueFile(outPath);
+                                byte[] xmlBytes = ms.ToArray();
+                                if (IsCplOrKdmXmlBytes(xmlBytes))
+                                {
+                                    string outPath = WriteTempExtractedBytes(entry.Name, xmlBytes);
+                                    if (!string.IsNullOrEmpty(outPath))
+                                        AddUniqueFile(outPath);
+                                }
                             }
                         }
                     }
@@ -168,13 +172,59 @@ namespace CineOPS.Baksi.Core
             return BuildResponse(lang);
         }
 
+        private static bool IsCplOrKdmXmlFile(string filePath)
+        {
+            try
+            {
+                FileInfo fi = new FileInfo(filePath);
+                if (fi.Length <= 0 || fi.Length > 15 * 1024 * 1024) return false;
+                XmlReaderSettings s = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
+                using (FileStream fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                using (XmlReader xr = XmlReader.Create(fs, s))
+                {
+                    while (xr.Read())
+                    {
+                        if (xr.NodeType == XmlNodeType.Element)
+                            return xr.LocalName == "CompositionPlaylist" || xr.LocalName == "DCinemaSecurityMessage";
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static bool IsCplOrKdmXmlBytes(byte[] xmlBytes)
+        {
+            try
+            {
+                XmlReaderSettings s = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
+                using (MemoryStream ms = new MemoryStream(xmlBytes))
+                using (XmlReader xr = XmlReader.Create(ms, s))
+                {
+                    while (xr.Read())
+                    {
+                        if (xr.NodeType == XmlNodeType.Element)
+                            return xr.LocalName == "CompositionPlaylist" || xr.LocalName == "DCinemaSecurityMessage";
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
         private void AddUniqueFile(string fullPath)
         {
             if (!_loadedPaths.Any(x => string.Equals(x, fullPath, StringComparison.OrdinalIgnoreCase)))
                 _loadedPaths.Add(fullPath);
         }
 
-        public static CplAnalysisItem TryParseCplXml(XmlDocument doc, string filepath, Dictionary<string, string> optionalAssetMap = null, string lang = "tr")
+        public static CplAnalysisItem TryParseCplXml(
+            XmlDocument doc,
+            string filepath,
+            Dictionary<string, string> optionalAssetMap = null,
+            string lang = "tr",
+            Dictionary<string, string> localPackageAssetMap = null,
+            Dictionary<string, MxfHeaderSummary> preloadedMxfHeaders = null)
         {
             XmlElement root = doc.DocumentElement;
             if (root == null || root.LocalName != "CompositionPlaylist")
@@ -194,7 +244,8 @@ namespace CineOPS.Baksi.Core
                 else if (child.LocalName == "Signature") signed = true;
             }
 
-            Dictionary<string, string> assetMap = optionalAssetMap ?? ScanAdjacentAssetMap(Path.GetDirectoryName(filepath));
+            Dictionary<string, string> ownMap = localPackageAssetMap ?? ScanAdjacentAssetMap(Path.GetDirectoryName(filepath));
+            Dictionary<string, string> assetMap = optionalAssetMap ?? ownMap;
 
             int reelCount = 0;
             long totalFrames = 0;
@@ -206,12 +257,27 @@ namespace CineOPS.Baksi.Core
             List<string> subAssets = new List<string>();
             List<string> auxAssets = new List<string>();
             List<string> sarValues = new List<string>();
+            int? metaStoredW = null, metaStoredH = null;
 
             foreach (XmlNode node in doc.GetElementsByTagName("*"))
             {
                 if (node.LocalName == "MainSoundConfiguration" && !string.IsNullOrWhiteSpace(node.InnerText))
                 {
                     metaSoundCfg = node.InnerText.Trim();
+                }
+                else if (node.LocalName == "MainPictureStoredArea" && !metaStoredW.HasValue)
+                {
+                    int pw = 0, ph = 0;
+                    foreach (XmlNode areaChild in node.ChildNodes)
+                    {
+                        if (areaChild.LocalName == "Width") int.TryParse(areaChild.InnerText.Trim(), out pw);
+                        else if (areaChild.LocalName == "Height") int.TryParse(areaChild.InnerText.Trim(), out ph);
+                    }
+                    if (pw > 0 && ph > 0)
+                    {
+                        metaStoredW = pw;
+                        metaStoredH = ph;
+                    }
                 }
                 else if (node.LocalName == "Reel")
                 {
@@ -222,7 +288,8 @@ namespace CineOPS.Baksi.Core
                         foreach (XmlNode asset in rChild.ChildNodes)
                         {
                             string aid = "", sar = null;
-                            long dur = 0;
+                            long dur = 0, intrinsicDur = 0, entryPoint = 0;
+                            bool hasExplicitDur = false;
                             foreach (XmlNode prop in asset.ChildNodes)
                             {
                                 if (prop.LocalName == "Id" && !string.IsNullOrWhiteSpace(prop.InnerText))
@@ -230,7 +297,11 @@ namespace CineOPS.Baksi.Core
                                 else if (prop.LocalName == "KeyId" && !string.IsNullOrWhiteSpace(prop.InnerText))
                                     reqKeys.Add(MediablockParser.CleanUuid(prop.InnerText));
                                 else if (prop.LocalName == "Duration")
-                                    long.TryParse(prop.InnerText.Trim(), out dur);
+                                    hasExplicitDur = long.TryParse(prop.InnerText.Trim(), out dur);
+                                else if (prop.LocalName == "IntrinsicDuration")
+                                    long.TryParse(prop.InnerText.Trim(), out intrinsicDur);
+                                else if (prop.LocalName == "EntryPoint")
+                                    long.TryParse(prop.InnerText.Trim(), out entryPoint);
                                 else if (prop.LocalName == "ScreenAspectRatio" && !string.IsNullOrWhiteSpace(prop.InnerText))
                                     sar = prop.InnerText.Trim();
                                 else if (prop.LocalName == "EditRate" && asset.LocalName.Contains("Picture"))
@@ -245,6 +316,9 @@ namespace CineOPS.Baksi.Core
                                     }
                                 }
                             }
+
+                            if (!hasExplicitDur && intrinsicDur > 0)
+                                dur = Math.Max(0L, intrinsicDur - entryPoint);
 
                             string atag = asset.LocalName;
                             if (atag == "MainPicture" || atag == "MainStereoscopicPicture")
@@ -266,10 +340,14 @@ namespace CineOPS.Baksi.Core
             foreach (string uid in picAssets)
             {
                 string fp;
-                if (assetMap != null && assetMap.TryGetValue(uid, out fp) && File.Exists(fp))
+                if (assetMap != null && assetMap.TryGetValue(uid, out fp))
                 {
-                    MxfHeaderSummary mh = MxfInspector.Inspect(fp);
-                    if (mh.StoredWidth.HasValue && mh.StoredHeight.HasValue)
+                    MxfHeaderSummary mh = null;
+                    if (preloadedMxfHeaders == null || !preloadedMxfHeaders.TryGetValue(fp, out mh))
+                    {
+                        if (File.Exists(fp)) mh = MxfInspector.Inspect(fp);
+                    }
+                    if (mh != null && mh.StoredWidth.HasValue && mh.StoredHeight.HasValue)
                     {
                         actualW = mh.StoredWidth;
                         actualH = mh.StoredHeight;
@@ -277,13 +355,22 @@ namespace CineOPS.Baksi.Core
                     }
                 }
             }
+            if (!actualW.HasValue && metaStoredW.HasValue && metaStoredH.HasValue)
+            {
+                actualW = metaStoredW;
+                actualH = metaStoredH;
+            }
             foreach (string uid in sndAssets)
             {
                 string fp;
-                if (assetMap != null && assetMap.TryGetValue(uid, out fp) && File.Exists(fp))
+                if (assetMap != null && assetMap.TryGetValue(uid, out fp))
                 {
-                    MxfHeaderSummary mh = MxfInspector.Inspect(fp);
-                    if (mh.ChannelCount.HasValue)
+                    MxfHeaderSummary mh = null;
+                    if (preloadedMxfHeaders == null || !preloadedMxfHeaders.TryGetValue(fp, out mh))
+                    {
+                        if (File.Exists(fp)) mh = MxfInspector.Inspect(fp);
+                    }
+                    if (mh != null && mh.ChannelCount.HasValue)
                     {
                         actualCh = mh.ChannelCount;
                         break;
@@ -300,15 +387,41 @@ namespace CineOPS.Baksi.Core
             string durStr = string.Format("{0:D2}:{1:D2}:{2:D2}", (int)ts.TotalHours, ts.Minutes, ts.Seconds);
 
             string fpsUnit = Loc.Pick(lang, "kare/sn", "fps", "BpS", "fps");
+            string effTitle = string.IsNullOrWhiteSpace(title) ? Path.GetFileNameWithoutExtension(filepath) : title;
+
+            HashSet<string> allReferencedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string id in picAssets.Concat(sndAssets).Concat(subAssets).Concat(auxAssets))
+            {
+                if (!string.IsNullOrEmpty(id))
+                    allReferencedIds.Add(id);
+            }
+
+            List<string> ownPkgIds = (ownMap != null && ownMap.Count > 0) ? ownMap.Keys.ToList() : new List<string>();
+            List<string> extReelIds = new List<string>();
+            int externalAssetCount = 0;
+            string pkgType = "OV";
+            if (ownMap != null && ownMap.Count > 0)
+            {
+                extReelIds = allReferencedIds.Where(id => !ownMap.ContainsKey(id)).ToList();
+                externalAssetCount = extReelIds.Count;
+                pkgType = externalAssetCount > 0 ? "VF" : "OV";
+            }
+            else if (System.Text.RegularExpressions.Regex.IsMatch(effTitle, @"(?:^|[_\-\s])VF\d*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase) ||
+                     System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileNameWithoutExtension(filepath) ?? "", @"(?:^|[_\-\s])VF\d*$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            {
+                pkgType = "VF";
+            }
 
             return new CplAnalysisItem
             {
                 FilePath = filepath,
                 FileName = Path.GetFileName(filepath),
                 CplId = cplId,
-                ContentTitle = string.IsNullOrWhiteSpace(title) ? Path.GetFileNameWithoutExtension(filepath) : title,
+                ContentTitle = effTitle,
                 ContentKind = string.IsNullOrWhiteSpace(kind) ? "feature" : kind,
                 Standard = standard,
+                PackageType = pkgType,
+                ExternalAssetCount = externalAssetCount,
                 Encrypted = reqKeys.Count > 0,
                 Signed = signed,
                 FrameRate = fps,
@@ -322,7 +435,10 @@ namespace CineOPS.Baksi.Core
                 DurationText = durStr,
                 ReelCount = reelCount,
                 TotalFrames = totalFrames,
-                RequiredKeyIds = reqKeys.ToList()
+                RequiredKeyIds = reqKeys.ToList(),
+                AllReelAssetIds = allReferencedIds.ToList(),
+                OwnPackageAssetIds = ownPkgIds,
+                ExternalReelAssetIds = extReelIds
             };
         }
 
@@ -585,6 +701,23 @@ namespace CineOPS.Baksi.Core
             string statusOkTxt = Loc.Pick(lang, "Okundu", "Parsed", "Gelesen", "Leído");
             string statusSkipTxt = Loc.Pick(lang, "Atlandı", "Skipped", "Übersprungen", "Omitido");
 
+            // Pre-scan ASSETMAPs across all loaded directories so dropping both an OV and a VF folder resolves OV MXF specs for VF CPLs
+            Dictionary<string, string> combinedAssetMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> scannedDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string p in _loadedPaths)
+            {
+                if (!File.Exists(p)) continue;
+                string d = Path.GetDirectoryName(p);
+                if (!string.IsNullOrEmpty(d) && scannedDirs.Add(d))
+                {
+                    foreach (var kv in ScanAdjacentAssetMap(d))
+                    {
+                        if (!combinedAssetMap.ContainsKey(kv.Key))
+                            combinedAssetMap[kv.Key] = kv.Value;
+                    }
+                }
+            }
+
             foreach (string path in _loadedPaths)
             {
                 if (!File.Exists(path)) continue;
@@ -600,7 +733,9 @@ namespace CineOPS.Baksi.Core
                     {
                         XmlDocument doc = new XmlDocument();
                         doc.Load(path);
-                        CplAnalysisItem cpl = TryParseCplXml(doc, path, null, lang);
+                        Dictionary<string, string> ownDirMap = ScanAdjacentAssetMap(Path.GetDirectoryName(path));
+                        Dictionary<string, string> lookupMap = combinedAssetMap.Count > 0 ? combinedAssetMap : ownDirMap;
+                        CplAnalysisItem cpl = TryParseCplXml(doc, path, lookupMap, lang, ownDirMap);
                         if (cpl != null)
                         {
                             res.Cpls.Add(cpl);
@@ -615,9 +750,10 @@ namespace CineOPS.Baksi.Core
                                 Kind = "CPL",
                                 SizeBytes = fi.Length,
                                 SizeHuman = MediablockParser.FormatBytes(fi.Length),
-                                MetaSummary = string.Format("{0} · {1} · {2} · {3}",
+                                MetaSummary = string.Format("{0} · {1} {2} · {3} · {4}",
                                     MediablockParser.FormatBytes(fi.Length),
                                     cpl.Standard,
+                                    cpl.PackageType,
                                     cpl.FrameRateText,
                                     encWord),
                                 StatusText = statusOkTxt,
@@ -764,9 +900,149 @@ namespace CineOPS.Baksi.Core
             return res;
         }
 
+        private static void EvaluateOvVfLinks(SimpleAnalysisResponse res, string lang)
+        {
+            var vfList = res.Cpls.Where(c => c.PackageType == "VF").ToList();
+            var ovList = res.Cpls.Where(c => c.PackageType == "OV").ToList();
+            if (vfList.Count == 0)
+                return;
+
+            if (ovList.Count == 0)
+            {
+                foreach (var vf in vfList)
+                {
+                    vf.OvLinkState = "needs_ov";
+                    vf.OvLinkNote = Loc.Pick(lang,
+                        "⚠ Bağlı Ana OV henüz eklenmedi ('+ OV Seç' ile ekleyip OV ↔ VF uyumunu doğrulayabilirsiniz)",
+                        "⚠ Base OV not loaded yet (click '+ Select OV' to verify OV ↔ VF link)",
+                        "⚠ Basis-OV noch nicht geladen ('+ OV wählen' für OV ↔ VF-Prüfung)",
+                        "⚠ OV base aún no cargado (use '+ Elegir OV' para verificar OV ↔ VF)");
+                }
+                res.Compatibility.OvVfState = "warn";
+                res.Compatibility.OvVfPillText = Loc.Pick(lang,
+                    "⚠  OV ↔ VF :  Ana OV eklenmedi (Yalnız VF)",
+                    "⚠  OV ↔ VF :  Base OV not loaded (VF only)",
+                    "⚠  OV ↔ VF :  Basis-OV nicht geladen (nur VF)",
+                    "⚠  OV ↔ VF :  OV base no cargado (solo VF)");
+                return;
+            }
+
+            int matchedVfCount = 0;
+            int mismatchedVfCount = 0;
+
+            foreach (var vf in vfList)
+            {
+                bool anyOvFullMatch = false;
+                int bestMissing = int.MaxValue;
+
+                foreach (var ov in ovList)
+                {
+                    HashSet<string> ovPool = new HashSet<string>(
+                        ov.OwnPackageAssetIds.Concat(ov.AllReelAssetIds),
+                        StringComparer.OrdinalIgnoreCase);
+
+                    if (vf.ExternalReelAssetIds.Count > 0)
+                    {
+                        int missing = vf.ExternalReelAssetIds.Count(id => !ovPool.Contains(id));
+                        if (missing == 0)
+                        {
+                            anyOvFullMatch = true;
+                            vf.OvLinkState = "matched";
+                            vf.OvLinkNote = string.Format(
+                                Loc.Pick(lang,
+                                    "✓ Ana OV ile uyumlu: {0} ({1}/{1} dış varlık eşleşti)",
+                                    "✓ Linked to Base OV: {0} ({1}/{1} external assets matched)",
+                                    "✓ Mit Basis-OV kompatibel: {0} ({1}/{1} externe Medien stimmen)",
+                                    "✓ Compatible con OV base: {0} ({1}/{1} activos externos coinciden)"),
+                                ov.ContentTitle, vf.ExternalReelAssetIds.Count);
+                            break;
+                        }
+                        if (missing < bestMissing) bestMissing = missing;
+                    }
+                    else
+                    {
+                        // Standalone CPL XMLs without ASSETMAPs: check shared picture/sound reel asset UUIDs
+                        // (VF may split OV MXFs into more virtual sub-reels via EntryPoint/Duration, so reel count need not equal OV reel count)
+                        int shared = vf.AllReelAssetIds.Count(id => ovPool.Contains(id));
+                        if (shared > 0)
+                        {
+                            anyOvFullMatch = true;
+                            vf.OvLinkState = "matched";
+                            vf.OvLinkNote = string.Format(
+                                Loc.Pick(lang,
+                                    "✓ Ana OV CPL ile uyumlu: {0} ({1} ortak makara varlığı)",
+                                    "✓ Compatible with Base OV CPL: {0} ({1} shared reel asset(s))",
+                                    "✓ Mit Basis-OV-CPL kompatibel: {0} ({1} gemeinsame Reel-Medien)",
+                                    "✓ Compatible con CPL OV base: {0} ({1} activos compartidos)"),
+                                ov.ContentTitle, shared);
+                            break;
+                        }
+                    }
+                }
+
+                if (anyOvFullMatch)
+                {
+                    matchedVfCount++;
+                }
+                else
+                {
+                    mismatchedVfCount++;
+                    vf.OvLinkState = "mismatch";
+                    vf.OvLinkNote = bestMissing != int.MaxValue
+                        ? string.Format(
+                            Loc.Pick(lang,
+                                "✗ Yüklü Ana OV ile uyumsuz! ({0} dış varlık bu OV içinde yok)",
+                                "✗ Incompatible with loaded Base OV! ({0} referenced asset(s) missing in OV)",
+                                "✗ Inkompatibel mit geladenem Basis-OV! ({0} referenzierte Medien fehlen)",
+                                "✗ ¡Incompatible con el OV base cargado! (Faltan {0} activos en el OV)"),
+                            bestMissing)
+                        : Loc.Pick(lang,
+                            "✗ Yüklü Ana OV CPL ile hiçbir ortak görüntü/ses makara varlığı yok!",
+                            "✗ Zero shared picture/sound reel assets with loaded Base OV CPL!",
+                            "✗ Keine gemeinsamen Bild-/Ton-Assets mit der geladenen Basis-OV-CPL!",
+                            "✗ ¡Ningún activo de imagen/sonido compartido con el CPL OV base cargado!");
+                }
+            }
+
+            if (mismatchedVfCount == 0 && matchedVfCount > 0)
+            {
+                res.Compatibility.OvVfState = "ok";
+                res.Compatibility.OvVfPillText = Loc.Pick(lang,
+                    "✓  OV ↔ VF :  Paket varlık bağlantıları uyumlu",
+                    "✓  OV ↔ VF :  Package asset links matched",
+                    "✓  OV ↔ VF :  Paket-Asset-Verknüpfung stimmt",
+                    "✓  OV ↔ VF :  Enlaces de activos OV/VF coinciden");
+            }
+            else if (matchedVfCount == 0)
+            {
+                res.Compatibility.OvVfState = "error";
+                res.Compatibility.OvVfPillText = Loc.Pick(lang,
+                    "✗  OV ↔ VF :  VF bu Ana OV paketine ait değil!",
+                    "✗  OV ↔ VF :  VF does not belong to this OV!",
+                    "✗  OV ↔ VF :  VF gehört nicht zu diesem OV!",
+                    "✗  OV ↔ VF :  ¡El VF no pertenece a este OV!");
+            }
+            else
+            {
+                res.Compatibility.OvVfState = "warn";
+                res.Compatibility.OvVfPillText = string.Format(
+                    Loc.Pick(lang,
+                        "⚠  OV ↔ VF :  {0} / {1} VF uyumlu",
+                        "⚠  OV ↔ VF :  {0} / {1} VF matched",
+                        "⚠  OV ↔ VF :  {0} / {1} VF kompatibel",
+                        "⚠  OV ↔ VF :  {0} / {1} VF compatibles"),
+                    matchedVfCount, vfList.Count);
+            }
+        }
+
         private static void EvaluateCompatibility(SimpleAnalysisResponse res, List<SavedScreenPemView> vaultScreens, string lang)
         {
+            EvaluateOvVfLinks(res, lang);
+
             bool hasCpl = res.Cpls.Count > 0;
+            bool hasVfCpl = res.Cpls.Any(c => c.PackageType == "VF");
+            bool hasOvCpl = res.Cpls.Any(c => c.PackageType == "OV");
+            bool hasOvVfContext = res.Compatibility.OvVfState != "none";
             bool hasKdm = res.Kdms.Count > 0;
             bool hasLoadedPem = res.Pems.Count > 0;
             bool hasVaultPem = vaultScreens != null && vaultScreens.Count > 0;
@@ -779,6 +1055,8 @@ namespace CineOPS.Baksi.Core
 
             int cplMatchedCount = 0;
             int cplMissingKeyCount = 0;
+            int kdmTargetingOvWhileVfPresent = 0;
+            HashSet<string> unlockedCplIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             int pemMatchedCount = 0;
             PemAnalysisItem matchedPemItem = null;
             List<string> matchedScreenNames = new List<string>();
@@ -791,12 +1069,20 @@ namespace CineOPS.Baksi.Core
                     CplAnalysisItem targetCpl;
                     if (cplById.TryGetValue(kdm.TargetCplId, out targetCpl))
                     {
+                        kdm.MatchedCplPackageType = targetCpl.PackageType ?? "OV";
+                        if (hasVfCpl && kdm.MatchedCplPackageType == "OV")
+                            kdmTargetingOvWhileVfPresent++;
+
                         int missing = targetCpl.RequiredKeyIds.Count(req => !kdm.KeyIds.Contains(req, StringComparer.OrdinalIgnoreCase));
                         if (missing == 0)
                         {
                             kdm.CplMatchState = "matched";
-                            kdm.CplMatchNote = Loc.Pick(lang, "CPL UUID ve tüm anahtarlar eşleşti", "CPL UUID & all keys matched", "CPL-UUID & alle Schlüssel stimmen überein", "UUID de CPL y claves coinciden");
+                            kdm.CplMatchNote = string.Format(
+                                Loc.Pick(lang, "{0} CPL UUID ve tüm anahtarlar eşleşti", "{0} CPL UUID & all keys matched", "{0}-CPL-UUID & alle Schlüssel stimmen", "UUID de CPL {0} y claves coinciden"),
+                                kdm.MatchedCplPackageType);
                             cplMatchedCount++;
+                            if (!string.IsNullOrEmpty(targetCpl.CplId))
+                                unlockedCplIds.Add(targetCpl.CplId);
                         }
                         else
                         {
@@ -886,6 +1172,39 @@ namespace CineOPS.Baksi.Core
 
             if (!hasKdm || (!hasCpl && !hasAnyPemSource))
             {
+                if (hasOvVfContext)
+                {
+                    res.Compatibility.Visible = true;
+                    if (res.Compatibility.OvVfState == "ok")
+                    {
+                        res.Compatibility.Level = "ok";
+                        res.Compatibility.Headline = Loc.Pick(lang,
+                            "OV ↔ VF Uyumluluk Kontrolü: Yüklenen VF ek paketi seçilen Ana OV paketiyle tam uyumlu",
+                            "OV ↔ VF Compatibility: Loaded VF supplemental package matches the selected Base OV",
+                            "OV ↔ VF-Kompatibilität: Geladenes VF-Zusatzpaket passt vollständig zum Basis-OV",
+                            "Compatibilidad OV ↔ VF: El paquete suplementario VF coincide con el OV base seleccionado");
+                    }
+                    else if (res.Compatibility.OvVfState == "error")
+                    {
+                        res.Compatibility.Level = "error";
+                        res.Compatibility.Headline = Loc.Pick(lang,
+                            "OV ↔ VF Uyumsuzluğu: Yüklenen VF paketi seçilen Ana OV paketine ait değil!",
+                            "OV ↔ VF Mismatch: Loaded VF package does not match the selected Base OV!",
+                            "OV ↔ VF-Inkompatibilität: Geladenes VF-Paket gehört nicht zum gewählten Basis-OV!",
+                            "¡Incompatibilidad OV ↔ VF: El paquete VF cargado no pertenece al OV base seleccionado!");
+                    }
+                    else
+                    {
+                        res.Compatibility.Level = "warn";
+                        res.Compatibility.Headline = Loc.Pick(lang,
+                            "VF (Ek Versiyon) Yüklendi: Bağlı Ana OV paketini de '+ OV Seç' ile ekleyerek OV ↔ VF bağlantısını doğrulayabilirsiniz",
+                            "VF Package Loaded: Click '+ Select OV' to add the Base OV and verify OV ↔ VF compatibility",
+                            "VF-Paket geladen: Über '+ OV wählen' Basis-OV hinzufügen, um die OV ↔ VF-Verknüpfung zu prüfen",
+                            "Paquete VF cargado: Añada el OV base con '+ Elegir OV' para verificar la compatibilidad OV ↔ VF");
+                    }
+                    return;
+                }
+
                 res.Compatibility.Visible = false;
                 return;
             }
@@ -898,6 +1217,19 @@ namespace CineOPS.Baksi.Core
             bool pemAllOk = !hasAnyPemSource || pemMatchedCount == totalKdms;
             bool pemAnyOk = !hasAnyPemSource || pemMatchedCount > 0;
 
+            List<CplAnalysisItem> encryptedVfCpls = res.Cpls
+                .Where(c => c.PackageType == "VF" && c.Encrypted && !string.IsNullOrEmpty(c.CplId))
+                .ToList();
+            List<CplAnalysisItem> uncoveredVfCpls = encryptedVfCpls
+                .Where(c => !unlockedCplIds.Contains(c.CplId))
+                .ToList();
+            bool kdmOnlyUnlocksOv = encryptedVfCpls.Count > 0 &&
+                                    uncoveredVfCpls.Count == encryptedVfCpls.Count &&
+                                    kdmTargetingOvWhileVfPresent > 0;
+            bool partialVfUncovered = encryptedVfCpls.Count > 0 &&
+                                      uncoveredVfCpls.Count > 0 &&
+                                      !kdmOnlyUnlocksOv;
+
             if (hasCpl)
             {
                 if (totalKdms == 1)
@@ -905,8 +1237,9 @@ namespace CineOPS.Baksi.Core
                     var k = res.Kdms[0];
                     if (k.CplMatchState == "matched")
                     {
-                        res.Compatibility.CplKdmState = "ok";
-                        res.Compatibility.CplKdmPillText = Loc.Pick(lang, "✓  CPL ↔ KDM :  CPL UUID eşleşti", "✓  CPL ↔ KDM :  CPL UUID matched", "✓  CPL ↔ KDM :  CPL-UUID stimmt", "✓  CPL ↔ KDM :  UUID coincide");
+                        string pkgTag = !string.IsNullOrEmpty(k.MatchedCplPackageType) ? (" (" + k.MatchedCplPackageType + ")") : "";
+                        res.Compatibility.CplKdmState = (kdmOnlyUnlocksOv || partialVfUncovered) ? "warn" : "ok";
+                        res.Compatibility.CplKdmPillText = Loc.Pick(lang, "✓  CPL ↔ KDM :  CPL UUID eşleşti", "✓  CPL ↔ KDM :  CPL UUID matched", "✓  CPL ↔ KDM :  CPL-UUID stimmt", "✓  CPL ↔ KDM :  UUID coincide") + pkgTag;
                     }
                     else if (k.CplMatchState == "missing_keys")
                     {
@@ -921,7 +1254,7 @@ namespace CineOPS.Baksi.Core
                 }
                 else
                 {
-                    res.Compatibility.CplKdmState = cplAllOk ? "ok" : (cplAnyOk ? "warn" : "error");
+                    res.Compatibility.CplKdmState = (cplAllOk && !kdmOnlyUnlocksOv && !partialVfUncovered) ? "ok" : (cplAnyOk ? "warn" : "error");
                     res.Compatibility.CplKdmPillText = string.Format(
                         Loc.Pick(lang, "{0}  CPL ↔ KDM :  {1} / {2} KDM eşleşti", "{0}  CPL ↔ KDM :  {1} / {2} KDM matched", "{0}  CPL ↔ KDM :  {1} / {2} KDM passend", "{0}  CPL ↔ KDM :  {1} / {2} KDM coinciden"),
                         cplAllOk ? "✓" : (cplAnyOk ? "⚠" : "✗"), cplMatchedCount, totalKdms);
@@ -986,8 +1319,18 @@ namespace CineOPS.Baksi.Core
 
             bool hasExpiredKdm = res.Kdms.Any(k => k.ValidityState == "expired");
             bool vaultPartialMismatch = useVaultForPem && totalKdms > 1 && pemAnyOk && !pemAllOk;
+            bool ovVfFailed = res.Compatibility.OvVfState == "error";
 
-            if (cplAllOk && pemAnyOk && !vaultPartialMismatch && !hasExpiredKdm)
+            if (ovVfFailed)
+            {
+                res.Compatibility.Level = "error";
+                res.Compatibility.Headline = Loc.Pick(lang,
+                    "Uyumsuzluk: Yüklenen VF paketi seçilen Ana OV paketiyle uyuşmuyor (eksik/farklı OV)!",
+                    "Mismatch: Loaded VF package does not match the selected Base OV package!",
+                    "Inkompatibel: Geladenes VF-Paket passt nicht zum gewählten Basis-OV-Paket!",
+                    "¡Incompatibilidad: El paquete VF cargado no coincide con el paquete OV base seleccionado!");
+            }
+            else if (cplAllOk && pemAnyOk && !vaultPartialMismatch && !hasExpiredKdm && !kdmOnlyUnlocksOv && !partialVfUncovered)
             {
                 res.Compatibility.Level = "ok";
                 if (useVaultForPem)
@@ -1067,7 +1410,21 @@ namespace CineOPS.Baksi.Core
             else
             {
                 res.Compatibility.Level = "warn";
-                if (hasExpiredKdm)
+                if (kdmOnlyUnlocksOv)
+                    res.Compatibility.Headline = Loc.Pick(lang,
+                        "Dikkat: Yüklenen KDM yalnızca Ana OV kurgusuna ait — VF (altyazı/dublaj) kurgusunu oynatmak için VF CPL'ine kesilmiş KDM gerekir!",
+                        "Warning: Loaded KDM targets only the Base OV CPL — playing the VF version requires a KDM issued for the VF CPL!",
+                        "Warnung: KDM gehört nur zur Basis-OV-CPL — zum Abspielen der VF wird ein auf die VF-CPL ausgestelltes KDM benötigt!",
+                        "¡Atención: El KDM cargado apunta solo al CPL OV base — para proyectar el VF se requiere un KDM emitido para el CPL VF!");
+                else if (partialVfUncovered)
+                    res.Compatibility.Headline = string.Format(
+                        Loc.Pick(lang,
+                            "Dikkat: Şifreli VF kurgularından KDM bulunmayan var: {0}",
+                            "Warning: Missing KDM for loaded encrypted VF CPL: {0}",
+                            "Warnung: Für folgende verschlüsselte VF-CPL fehlt ein KDM: {0}",
+                            "¡Atención: Falta KDM para el siguiente CPL VF cifrado: {0}"),
+                        string.Join(", ", uncoveredVfCpls.Select(c => c.ContentTitle)));
+                else if (hasExpiredKdm)
                     res.Compatibility.Headline = Loc.Pick(lang, "Dikkat: Eşleşme doğrulandı ancak süresi dolmuş KDM bulunuyor!", "Warning: Match verified, but an expired KDM is present!", "Warnung: Übereinstimmung bestätigt, aber KDM ist abgelaufen!", "¡Atención: Coincidencia verificada, pero hay un KDM caducado!");
                 else if (vaultPartialMismatch)
                     res.Compatibility.Headline = string.Format(

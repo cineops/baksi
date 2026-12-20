@@ -18,7 +18,7 @@ namespace CineOPS.Baksi
 {
     public class MainForm : Form
     {
-        public const string APP_VERSION = "1.2.0";
+        public const string APP_VERSION = "1.3.0";
         public const string GITHUB_REPO_URL = "https://github.com/cineops/baksi";
         public const string GITHUB_API_LATEST = "https://api.github.com/repos/cineops/baksi/releases/latest";
         public const string CINEOPS_WEB_URL = "https://www.cineops.com.tr";
@@ -219,7 +219,11 @@ namespace CineOPS.Baksi
                     switch (action)
                     {
                         case "ui_ready":
-                            PostToUi("app_init", new { appVersion = "v" + APP_VERSION });
+                            PostToUi("app_init", new
+                            {
+                                appVersion = "v" + APP_VERSION,
+                                hasDesktopShortcut = DesktopShortcutHelper.ShortcutExists()
+                            });
                             PostToUi("vault_result", _screenVault.BuildResponse(_uiLang));
                             if (_initialArgs != null && _initialArgs.Length > 0)
                                 PostToUi("simple_result", _simpleAnalyzer.AddPaths(_initialArgs, _uiLang));
@@ -227,9 +231,23 @@ namespace CineOPS.Baksi
                                 PostToUi("simple_result", _simpleAnalyzer.GetCurrent(_uiLang));
                             break;
 
+                        case "create_desktop_shortcut":
+                            {
+                                string scMsg;
+                                bool scOk = DesktopShortcutHelper.TryCreateOnDesktop(_uiLang, out scMsg);
+                                PostToUi("shortcut_result", new { ok = scOk, exists = DesktopShortcutHelper.ShortcutExists(), message = scMsg });
+                                PostToUi("toast", new { message = scMsg });
+                            }
+                            break;
+
                         case "set_lang":
                             PostToUi("vault_result", _screenVault.BuildResponse(_uiLang));
                             PostToUi("simple_result", _simpleAnalyzer.GetCurrent(_uiLang));
+                            if (_lastDeepResult != null && _lastDeepResult.Ok)
+                            {
+                                _lastDeepResult = _lastDeepResult.ForLanguage(_uiLang);
+                                PostToUi("deep_localized", _lastDeepResult);
+                            }
                             break;
 
                         case "win_drag":
@@ -268,12 +286,35 @@ namespace CineOPS.Baksi
                                     {
                                         ImportIntoVaultAndNotify(droppedPaths);
                                     }
-                                    else if (mode == "deep")
+                                    else if (mode == "deep_vf" || mode == "deep_vf2")
                                     {
                                         string first = droppedPaths[0];
                                         string dir = Directory.Exists(first) ? first : Path.GetDirectoryName(first);
                                         if (!string.IsNullOrWhiteSpace(dir))
-                                            PostToUi("deep_folder_selected", new { field = "dcp", path = dir });
+                                        {
+                                            var vfProbe = DeepDcpValidator.ProbeDcpFolderQuick(dir, true);
+                                            PostToUi("deep_slot_selected", new
+                                            {
+                                                slot = mode == "deep_vf2" ? "vf2" : "vf",
+                                                path = vfProbe.Ok ? vfProbe.Path : dir,
+                                                probe = vfProbe,
+                                                suggestedOvPath = vfProbe.SuggestedOvPath ?? ""
+                                            });
+                                        }
+                                    }
+                                    else if (mode == "deep")
+                                    {
+                                        string ovSlot, vfSlot, vf2Slot, kdmXml;
+                                        bool autoOv;
+                                        DeepDcpValidator.ClassifyDroppedDeepInputs(droppedPaths, out ovSlot, out vfSlot, out vf2Slot, out kdmXml, out autoOv);
+                                        PostToUi("deep_slots_dropped", new
+                                        {
+                                            ovPath = ovSlot,
+                                            vfPath = vfSlot,
+                                            vf2Path = vf2Slot,
+                                            kdmPath = kdmXml,
+                                            ovAutoDetected = autoOv
+                                        });
                                     }
                                     else
                                     {
@@ -306,6 +347,32 @@ namespace CineOPS.Baksi
                                     "Select folder containing CPL, KDM, or .PEM files",
                                     "Ordner mit CPL-, KDM- oder .PEM-Dateien auswählen",
                                     "Seleccionar carpeta con archivos CPL, KDM o .PEM");
+                                if (fd.ShowDialog(this) == DialogResult.OK)
+                                    PostToUi("simple_result", _simpleAnalyzer.AddPaths(new[] { fd.SelectedPath }, _uiLang));
+                            }
+                            break;
+
+                        case "simple_pick_ov":
+                            using (FolderBrowserDialog fd = new FolderBrowserDialog())
+                            {
+                                fd.Description = Loc.Pick(_uiLang,
+                                    "Basit İnceleme İçin Ana OV (Original Version) DCP Klasörünü Seçin",
+                                    "Select Base OV (Original Version) DCP Folder for Quick Check",
+                                    "Basis-OV-Ordner (Original Version) für Schnellprüfung auswählen",
+                                    "Seleccionar carpeta DCP OV base (Original Version) para Inspección rápida");
+                                if (fd.ShowDialog(this) == DialogResult.OK)
+                                    PostToUi("simple_result", _simpleAnalyzer.AddPaths(new[] { fd.SelectedPath }, _uiLang));
+                            }
+                            break;
+
+                        case "simple_pick_vf":
+                            using (FolderBrowserDialog fd = new FolderBrowserDialog())
+                            {
+                                fd.Description = Loc.Pick(_uiLang,
+                                    "Basit İnceleme İçin VF (Altyazı / Dublaj / Ek Paket) DCP Klasörünü Seçin",
+                                    "Select VF (Subtitle / Dubbing / Supplemental) DCP Folder for Quick Check",
+                                    "VF-Ordner (Untertitel / Synchronfassung) für Schnellprüfung auswählen",
+                                    "Seleccionar carpeta DCP VF (Subtítulos / Doblaje) para Inspección rápida");
                                 if (fd.ShowDialog(this) == DialogResult.OK)
                                     PostToUi("simple_result", _simpleAnalyzer.AddPaths(new[] { fd.SelectedPath }, _uiLang));
                             }
@@ -458,29 +525,55 @@ namespace CineOPS.Baksi
                             });
                             break;
 
-                        case "deep_pick_dcp":
+                        case "deep_pick_ov_slot":
                             using (FolderBrowserDialog fd = new FolderBrowserDialog())
                             {
                                 fd.Description = Loc.Pick(_uiLang,
-                                    "Doğrulanacak Ana DCP Klasörünü Seçin",
-                                    "Select Target DCP Folder to Validate",
-                                    "Zu prüfenden DCP-Ordner auswählen",
-                                    "Seleccionar carpeta DCP a validar");
+                                    "Ana OV (Original Version) DCP Klasörünü Seçin",
+                                    "Select Base OV (Original Version) DCP Folder",
+                                    "Basis-OV-DCP-Ordner (Original Version) auswählen",
+                                    "Seleccionar carpeta DCP OV base (Original Version)");
                                 if (fd.ShowDialog(this) == DialogResult.OK)
-                                    PostToUi("deep_folder_selected", new { field = "dcp", path = fd.SelectedPath });
+                                {
+                                    var pProbe = DeepDcpValidator.ProbeDcpFolderQuick(fd.SelectedPath, true);
+                                    PostToUi("deep_slot_selected", new
+                                    {
+                                        slot = "ov",
+                                        path = pProbe.Ok ? pProbe.Path : fd.SelectedPath,
+                                        probe = pProbe,
+                                        suggestedOvPath = pProbe.SuggestedOvPath ?? ""
+                                    });
+                                }
                             }
                             break;
 
-                        case "deep_pick_ov":
+                        case "deep_pick_vf_slot":
+                        case "deep_pick_vf2_slot":
                             using (FolderBrowserDialog fd = new FolderBrowserDialog())
                             {
-                                fd.Description = Loc.Pick(_uiLang,
-                                    "VF Paketi İçin Ana OV Klasörünü Seçin (İsteğe Bağlı)",
-                                    "Select Base OV Folder for VF Package (Optional)",
-                                    "Basis-OV-Ordner für VF-Paket auswählen (Optional)",
-                                    "Seleccionar carpeta OV base para paquete VF (Opcional)");
+                                bool isSecondVf = action == "deep_pick_vf2_slot";
+                                fd.Description = isSecondVf
+                                    ? Loc.Pick(_uiLang,
+                                        "2. VF (İkinci Ek Versiyon — Altyazı / Dublaj) DCP Klasörünü Seçin",
+                                        "Select 2nd VF (Second Supplemental — Subtitle / Dubbing) DCP Folder",
+                                        "2. VF-DCP-Ordner (Zweite Zusatzfassung) auswählen",
+                                        "Seleccionar 2.ª carpeta DCP VF (Subtítulos / Doblaje)")
+                                    : Loc.Pick(_uiLang,
+                                        "1. VF (Altyazı / Dublaj / Ek Versiyon) DCP Klasörünü Seçin",
+                                        "Select 1st VF (Subtitle / Dubbing / Supplemental) DCP Folder",
+                                        "1. VF-DCP-Ordner (Untertitel / Synchronfassung) auswählen",
+                                        "Seleccionar 1.ª carpeta DCP VF (Subtítulos / Doblaje)");
                                 if (fd.ShowDialog(this) == DialogResult.OK)
-                                    PostToUi("deep_folder_selected", new { field = "ov", path = fd.SelectedPath });
+                                {
+                                    var vfProbe = DeepDcpValidator.ProbeDcpFolderQuick(fd.SelectedPath, true);
+                                    PostToUi("deep_slot_selected", new
+                                    {
+                                        slot = isSecondVf ? "vf2" : "vf",
+                                        path = vfProbe.Ok ? vfProbe.Path : fd.SelectedPath,
+                                        probe = vfProbe,
+                                        suggestedOvPath = vfProbe.SuggestedOvPath ?? ""
+                                    });
+                                }
                             }
                             break;
 
@@ -494,25 +587,29 @@ namespace CineOPS.Baksi
                                     "Seleccionar archivo KDM (.xml) para validar con el DCP");
                                 dlg.Filter = "KDM XML (*.xml)|*.xml|All Files (*.*)|*.*";
                                 if (dlg.ShowDialog(this) == DialogResult.OK)
-                                    PostToUi("deep_folder_selected", new { field = "kdm", path = dlg.FileName });
+                                    PostToUi("deep_slot_selected", new { slot = "kdm", path = dlg.FileName });
                             }
                             break;
 
                         case "deep_speed_test":
                             {
-                                string dcpPath = root.TryGetProperty("dcpPath", out JsonElement dp) ? dp.GetString() : "";
+                                string ovPath = root.TryGetProperty("ovPath", out JsonElement op) ? op.GetString() : "";
+                                string vfPath = root.TryGetProperty("vfPath", out JsonElement vp) ? vp.GetString() : "";
+                                string vf2Path = root.TryGetProperty("vf2Path", out JsonElement v2p) ? v2p.GetString() : "";
+                                string primary = !string.IsNullOrWhiteSpace(ovPath) ? ovPath : (!string.IsNullOrWhiteSpace(vfPath) ? vfPath : vf2Path);
                                 CancelActiveWork();
                                 _activeWorkCts = new CancellationTokenSource();
                                 CancellationToken ct = _activeWorkCts.Token;
-                                SpeedTestResult stRes = await Task.Run(() => SpeedBenchmark.Run(dcpPath, _uiLang, ct), ct);
+                                SpeedTestResult stRes = await Task.Run(() => SpeedBenchmark.Run(primary, _uiLang, ct, ovPath, vfPath, vf2Path), ct);
                                 PostToUi("speed_test_result", stRes);
                             }
                             break;
 
                         case "deep_start":
                             {
-                                string dcpPath = root.TryGetProperty("dcpPath", out JsonElement dp) ? dp.GetString() : "";
                                 string ovPath = root.TryGetProperty("ovPath", out JsonElement op) ? op.GetString() : "";
+                                string vfPath = root.TryGetProperty("vfPath", out JsonElement vp) ? vp.GetString() : "";
+                                string vf2Path = root.TryGetProperty("vf2Path", out JsonElement v2p) ? v2p.GetString() : "";
                                 string kdmPath = root.TryGetProperty("kdmPath", out JsonElement kp) ? kp.GetString() : "";
                                 bool sha1 = !root.TryGetProperty("verifySha1", out JsonElement sp) || sp.GetBoolean();
                                 string runLang = _uiLang;
@@ -532,17 +629,23 @@ namespace CineOPS.Baksi
                                 });
 
                                 var vaultSnapshot = _screenVault.GetViews(runLang);
-                                DeepCheckResult dRes = await Task.Run(() => DeepDcpValidator.Validate(
-                                    dcpPath,
+                                DeepCheckResult dRes = await Task.Run(() => DeepDcpValidator.ValidateSlots(
                                     ovPath,
+                                    vfPath,
+                                    vf2Path,
                                     kdmPath,
                                     sha1,
                                     runLang,
                                     (pct, stage) => BeginInvoke(new Action(() => PostToUi("deep_progress", new { pct, stage }))),
                                     ct,
-                                    vaultSnapshot));
+                                    vaultSnapshot,
+                                    _screenVault));
 
-                                if (dRes.Ok) _lastDeepResult = dRes;
+                                if (dRes.Ok)
+                                {
+                                    dRes = dRes.ForLanguage(_uiLang);
+                                    _lastDeepResult = dRes;
+                                }
                                 PostToUi("deep_result", dRes);
                             }
                             break;
@@ -563,7 +666,8 @@ namespace CineOPS.Baksi
                                     ? JsonSerializer.Deserialize<ReportOptions>(oEl.GetRawText(), _jsonOpts)
                                     : new ReportOptions { Language = _uiLang };
                                 string rLang = Loc.Normalize(rOpts.Language);
-                                var preview = ReportBuilder.Build(_simpleAnalyzer.GetCurrent(rLang), _lastDeepResult, rOpts, _logoDataUri);
+                                var deepForPreview = _lastDeepResult != null ? _lastDeepResult.ForLanguage(rLang) : null;
+                                var preview = ReportBuilder.Build(_simpleAnalyzer.GetCurrent(rLang), deepForPreview, rOpts, _logoDataUri);
                                 PostToUi("report_preview_result", preview);
                             }
                             break;
@@ -574,7 +678,8 @@ namespace CineOPS.Baksi
                                     ? JsonSerializer.Deserialize<ReportOptions>(oEl.GetRawText(), _jsonOpts)
                                     : new ReportOptions { Language = _uiLang };
                                 string rLang = Loc.Normalize(rOpts.Language);
-                                var preview = ReportBuilder.Build(_simpleAnalyzer.GetCurrent(rLang), _lastDeepResult, rOpts, _logoDataUri);
+                                var deepForCopy = _lastDeepResult != null ? _lastDeepResult.ForLanguage(rLang) : null;
+                                var preview = ReportBuilder.Build(_simpleAnalyzer.GetCurrent(rLang), deepForCopy, rOpts, _logoDataUri);
                                 Clipboard.SetText(preview.PlainText, TextDataFormat.UnicodeText);
                                 PostToUi("toast", new
                                 {
@@ -636,7 +741,8 @@ namespace CineOPS.Baksi
         private async Task ExportReportAsync(ReportOptions opts)
         {
             string rLang = Loc.Normalize(opts.Language);
-            var built = ReportBuilder.Build(_simpleAnalyzer.GetCurrent(rLang), _lastDeepResult, opts, _logoDataUri);
+            var deepForExport = _lastDeepResult != null ? _lastDeepResult.ForLanguage(rLang) : null;
+            var built = ReportBuilder.Build(_simpleAnalyzer.GetCurrent(rLang), deepForExport, opts, _logoDataUri);
             string safeBase = MakeSafeFileName(built.EffectiveTitle);
             bool isPdf = !string.Equals(opts.Format, "TXT", StringComparison.OrdinalIgnoreCase);
 

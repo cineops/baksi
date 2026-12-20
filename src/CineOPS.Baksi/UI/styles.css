@@ -234,6 +234,31 @@ html, body {
 
 .sidebar-footer {
   margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nav-shortcut {
+  width: 200px;
+  height: 36px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #c6d2e6;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.nav-shortcut:hover {
+  background: #182235;
+  border-color: rgba(55, 104, 232, 0.65);
+  color: #ffffff;
+}
+.nav-shortcut.shortcut-ready {
+  border-color: rgba(40, 122, 92, 0.55);
+  color: #a6dec3;
 }
 
 .nav-help {
@@ -410,7 +435,15 @@ html, body {
 }
 .dz-title { font-size: 17px; font-weight: 600; color: #253f72; }
 .dz-sub { font-size: 12px; color: #53698d; margin-top: 5px; }
-.dz-actions { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
+.dz-actions { display: flex; align-items: center; gap: 8px; margin-top: 13px; flex-wrap: wrap; }
+.btn-dz-pkg {
+  height: 36px;
+  padding: 0 13px;
+  font-size: 12px;
+  background: #ffffff;
+}
+.dz-actions .btn-primary { height: 36px; padding: 0 16px; font-size: 12.5px; }
+.dz-actions-sub { margin-top: 7px; }
 
 .files-card {
   flex: 1;
@@ -525,8 +558,8 @@ html, body {
 
 .compat-pills {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 8px;
   margin-top: 9px;
 }
 .compat-pill {
@@ -585,6 +618,16 @@ html, body {
 .kv-lbl { font-size: 9.5px; font-weight: 600; color: #8492a6; text-transform: uppercase; }
 .kv-val { font-size: 11.5px; font-weight: 600; color: var(--text-dark); margin-top: 2px; }
 .mono-line { font-size: 10.5px; color: var(--text-muted); margin-top: 6px; word-break: break-all; }
+.ov-link-line {
+  margin-top: 6px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.ov-link-line.matched { background: var(--green-bg); border: 1px solid var(--green-border); color: var(--green-text); }
+.ov-link-line.mismatch { background: var(--red-bg); border: 1px solid var(--red-border); color: var(--red-text); }
+.ov-link-line.needs_ov { background: var(--amber-bg); border: 1px solid var(--amber-border); color: var(--amber-text); }
 
 .kdm-list-viewport {
   margin-top: 8px;
@@ -631,8 +674,8 @@ html, body {
 }
 
 .scan-card {
-  margin-top: 10px;
-  padding: 12px 16px;
+  margin-top: 8px;
+  padding: 10px 14px;
 }
 .scan-row-top {
   display: flex;
@@ -641,7 +684,7 @@ html, body {
 }
 .path-box {
   flex: 1;
-  height: 36px;
+  height: 34px;
   background: #f6f8fc;
   border: 1px solid #dce4f2;
   border-radius: 7px;
@@ -659,7 +702,56 @@ html, body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.scan-row-top button { height: 36px; font-size: 11.5px; white-space: nowrap; }
+.scan-row-top button { height: 34px; font-size: 11.5px; white-space: nowrap; }
+
+.scan-row-ov {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  border-radius: 7px;
+  transition: background 0.15s;
+}
+.scan-row-ov.drag-over .path-box-ov {
+  background: #e1ebff;
+  border-color: var(--blue-primary);
+}
+.path-box-ov {
+  height: 32px;
+  background: #fafbfd;
+  border: 1px dashed #cfd9ea;
+}
+.path-box.has-ov {
+  background: var(--green-bg);
+  border: 1px solid var(--green-border);
+}
+.path-box.needs-ov {
+  background: var(--amber-bg);
+  border: 1px dashed #e5b869;
+}
+.path-text-muted {
+  color: #6b7a90;
+  font-weight: 400;
+}
+.btn-ov-pick {
+  height: 32px;
+  padding: 0 14px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.btn-ov-clear {
+  height: 32px;
+  width: 32px;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1;
+  color: #68768d;
+}
+.btn-ov-clear:hover {
+  color: #dc2626;
+  border-color: #f5b9ad;
+  background: #fff0ed;
+}
 
 .scan-row-opts {
   display: flex;
@@ -1013,7 +1105,20 @@ html, body {
 .ver-badge { background: var(--blue-primary); color: #fff; font-size: 10px; font-weight: 700; padding: 4px 10px; border-radius: 5px; }
 .about-sub { font-size: 11.5px; font-weight: 600; color: var(--text-dark); margin-top: 10px; }
 .about-desc { font-size: 10.5px; color: var(--text-muted); margin-top: 4px; line-height: 1.45; }
+.about-arch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
 .about-arch { font-size: 10.5px; font-weight: 500; color: #53627a; }
+.btn-shortcut-help {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 11px;
+  white-space: nowrap;
+}
 
 .offline-card {
   background: var(--green-bg);

@@ -103,11 +103,15 @@ namespace CineOPS.Baksi.Core
                 ? deep.Cpls[0]
                 : (hasSimple && simple.Cpls.Count > 0 ? simple.Cpls[0] : null);
 
+            bool hasDeepVf = hasDeep && !string.IsNullOrEmpty(deep.PackageType) && deep.PackageType.Contains("VF");
             string subtitleLine = primaryCpl != null
-                ? string.Format("{0}{1}  ·  {2}",
+                ? string.Format("{0}{1}  ·  {2}{3}",
                     primaryCpl.ContentTitle,
                     hasDeep ? ("  ·  " + deep.TotalSizeHuman) : "",
-                    hasDeep ? (deep.Standard + " " + deep.PackageType) : primaryCpl.Standard)
+                    hasDeep ? (deep.Standard + " " + deep.PackageType) : (primaryCpl.Standard + " " + (primaryCpl.PackageType ?? "OV")),
+                    (hasDeepVf && !string.IsNullOrWhiteSpace(deep.OvFolderName))
+                        ? ("  ·  OV: " + deep.OvFolderName)
+                        : "")
                 : Loc.Pick(lang, "Dijital Sinema Sertifika / KDM İncelemesi", "Digital Cinema Certificate / KDM Inspection", "Digitale Kino-Zertifikats- / KDM-Prüfung", "Inspección de Certificado / KDM de Cine Digital");
 
             string reportHeaderTitle = Loc.Pick(lang,
@@ -120,7 +124,7 @@ namespace CineOPS.Baksi.Core
             StringBuilder txt = new StringBuilder();
 
             txt.AppendLine("========================================================================");
-            txt.AppendLine("CINEOPS · BAKSI v1.2.0 — " + reportHeaderTitle);
+            txt.AppendLine("CINEOPS · BAKSI v1.3.0 — " + reportHeaderTitle);
             txt.AppendLine("========================================================================");
             txt.AppendLine(Loc.Pick(lang, "Rapor Başlığı: ", "Report Title : ", "Berichtstitel: ", "Título       : ") + effTitle);
             txt.AppendLine(Loc.Pick(lang, "Tarih / Saat : ", "Date / Time  : ", "Datum / Zeit : ", "Fecha / Hora : ") + nowStr);
@@ -134,7 +138,7 @@ namespace CineOPS.Baksi.Core
                 html.AppendFormat("<span class='a4-logo-pill'><img src='{0}' alt='CINEOPS'/></span>", logoSvgDataUri);
             else
                 html.Append("<span class='a4-logo-pill'>CINEOPS</span>");
-            html.Append("<span class='a4-ver'>BAKSI v1.2.0</span></div>");
+            html.Append("<span class='a4-ver'>BAKSI v1.3.0</span></div>");
             html.AppendFormat("<div class='a4-meta'>{0}  ·  {1}</div>", H(reportHeaderTitle), H(nowStr));
             html.Append("</div><div class='a4-hr'></div>");
 
@@ -173,10 +177,49 @@ namespace CineOPS.Baksi.Core
                 AppendCell(html, Loc.Pick(lang, "ŞİFRELEME", "ENCRYPTION", "VERSCHLÜSSELUNG", "CIFRADO"), v4);
                 html.Append("</div>");
 
+                if (hasDeepVf)
+                {
+                    string ovStatusHtml = !string.IsNullOrWhiteSpace(deep.OvFolderName)
+                        ? string.Format("<strong>✓ {0}</strong> ({1} {2})",
+                            H(deep.OvFolderName),
+                            deep.ExternalOvAssetCount,
+                            H(Loc.Pick(lang, "dış OV varlığı doğrulandı", "external OV assets verified", "externe OV-Medien geprüft", "activos OV externos verificados")))
+                        : H(Loc.Pick(lang, "Seçilmedi (Yalnız VF incelendi)", "Not selected (VF checked standalone)", "Nicht gewählt (VF einzeln geprüft)", "No seleccionado (VF analizado por separado)"));
+                    html.AppendFormat("<div class='a4-box-neutral' style='margin-top:8px;padding:7px 11px;font-size:10.5px;'><strong>{0}:</strong> {1}</div>",
+                        H(Loc.Pick(lang, "Bağlı Ana OV Paketi", "Linked Base OV Package", "Verknüpftes Basis-OV-Paket", "Paquete OV Base Vinculado")),
+                        ovStatusHtml);
+                }
+
+                if (hasDeep && deep.Cpls.Count > 1)
+                {
+                    html.Append("<div class='a4-box-neutral' style='margin-top:6px;padding:7px 11px;font-size:10px;'>");
+                    foreach (var dc in deep.Cpls)
+                    {
+                        html.AppendFormat("<div style='margin:2px 0;'><strong>[{0}]</strong> {1} <span style='color:#6b7a90;'>(UUID: {2})</span></div>",
+                            H(dc.PackageType ?? "CPL"), H(dc.ContentTitle), H(dc.CplId));
+                    }
+                    html.Append("</div>");
+                }
+
                 if (primaryCpl != null)
                 {
-                    txt.AppendLine("  CPL          : " + primaryCpl.ContentTitle);
-                    txt.AppendLine("  CPL UUID     : " + primaryCpl.CplId);
+                    if (hasDeep && deep.Cpls.Count > 1)
+                    {
+                        foreach (var dc in deep.Cpls)
+                            txt.AppendLine(string.Format("  CPL [{0}]    : {1} (UUID: {2})", dc.PackageType ?? "CPL", dc.ContentTitle, dc.CplId));
+                    }
+                    else
+                    {
+                        txt.AppendLine("  CPL          : " + primaryCpl.ContentTitle);
+                        txt.AppendLine("  CPL UUID     : " + primaryCpl.CplId);
+                    }
+                    txt.AppendLine("  Package Type : " + (hasDeep ? (deep.Standard + " " + deep.PackageType) : (primaryCpl.Standard + " " + (primaryCpl.PackageType ?? "OV"))));
+                    if (hasDeepVf)
+                    {
+                        txt.AppendLine("  Linked OV    : " + (!string.IsNullOrWhiteSpace(deep.OvFolderName)
+                            ? (deep.OvFolderName + " (" + deep.ExternalOvAssetCount + " OV assets)")
+                            : Loc.Pick(lang, "Seçilmedi (Yalnız VF)", "Not selected (VF only)", "Nicht gewählt (nur VF)", "No seleccionado (solo VF)")));
+                    }
                     txt.AppendLine("  Picture/Rate : " + v1);
                     txt.AppendLine("  Sound/Dur.   : " + v2);
                     txt.AppendLine("  Encryption   : " + v4);
@@ -324,16 +367,16 @@ namespace CineOPS.Baksi.Core
             html.Append("<div class='a4-footer'>");
             html.AppendFormat("<span>{0}</span>",
                 Loc.Pick(lang,
-                    "CINEOPS · BAKSI v1.2.0 DCP Analiz Aracı ile oluşturulmuştur.",
-                    "Generated by CINEOPS · BAKSI v1.2.0 DCP Analyzer.",
-                    "Erstellt mit CINEOPS · BAKSI v1.2.0 DCP-Analysewerkzeug.",
-                    "Generado con CINEOPS · BAKSI v1.2.0 Analizador DCP."));
+                    "CINEOPS · BAKSI v1.3.0 DCP Analiz Aracı ile oluşturulmuştur.",
+                    "Generated by CINEOPS · BAKSI v1.3.0 DCP Analyzer.",
+                    "Erstellt mit CINEOPS · BAKSI v1.3.0 DCP-Analysewerkzeug.",
+                    "Generado con CINEOPS · BAKSI v1.3.0 Analizador DCP."));
             html.Append("<a class='a4-link' href='https://www.cineops.com.tr'>www.cineops.com.tr</a>");
             html.Append("</div></div>");
 
             txt.AppendLine();
             txt.AppendLine("------------------------------------------------------------------------");
-            txt.AppendLine("CINEOPS · BAKSI v1.2.0  |  https://www.cineops.com.tr");
+            txt.AppendLine("CINEOPS · BAKSI v1.3.0  |  https://www.cineops.com.tr");
 
             return new ReportPreviewResponse
             {

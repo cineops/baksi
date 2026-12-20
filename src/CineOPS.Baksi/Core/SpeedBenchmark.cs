@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -9,9 +10,25 @@ namespace CineOPS.Baksi.Core
 {
     public static class SpeedBenchmark
     {
-        public static SpeedTestResult Run(string dcpFolder, string lang, CancellationToken ct)
+        public static SpeedTestResult Run(string dcpFolder, string lang, CancellationToken ct, params string[] extraFolders)
         {
-            if (string.IsNullOrWhiteSpace(dcpFolder) || !Directory.Exists(dcpFolder))
+            List<string> validDirs = new List<string>();
+            HashSet<string> seenDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            Action<string> tryAddDir = (string raw) =>
+            {
+                if (string.IsNullOrWhiteSpace(raw) || !Directory.Exists(raw)) return;
+                string norm = Path.GetFullPath(raw).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (seenDirs.Add(norm)) validDirs.Add(norm);
+            };
+
+            tryAddDir(dcpFolder);
+            if (extraFolders != null)
+            {
+                foreach (string ef in extraFolders) tryAddDir(ef);
+            }
+
+            if (validDirs.Count == 0)
             {
                 return new SpeedTestResult
                 {
@@ -26,7 +43,14 @@ namespace CineOPS.Baksi.Core
 
             try
             {
-                FileInfo[] allFiles = Directory.GetFiles(dcpFolder, "*.*", SearchOption.AllDirectories)
+                IEnumerable<string> fileQuery = Enumerable.Empty<string>();
+                foreach (string vd in validDirs)
+                {
+                    fileQuery = fileQuery.Concat(Directory.GetFiles(vd, "*.*", SearchOption.AllDirectories));
+                }
+
+                FileInfo[] allFiles = fileQuery
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
                     .Select(p => new FileInfo(p))
                     .Where(f => f.Length > 0)
                     .OrderByDescending(f => f.Length)
@@ -120,10 +144,12 @@ namespace CineOPS.Baksi.Core
                         "Almacenamiento SSD / NVMe de alta velocidad");
                 }
 
+                string dispFolder = string.Join(" + ", validDirs.Select(d => Path.GetFileName(d)));
+
                 return new SpeedTestResult
                 {
                     Ok = true,
-                    FolderName = Path.GetFileName(dcpFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)),
+                    FolderName = dispFolder,
                     SampleFileName = sampleTarget.Name,
                     TotalPackageBytes = totalPkgBytes,
                     TotalPackageHuman = MediablockParser.FormatBytes(totalPkgBytes),
