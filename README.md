@@ -1,3 +1,7 @@
+
+
+https://github.com/user-attachments/assets/0ae1dcba-af6c-44e5-911c-52454fc676d7
+
 <div align="center">
 
 <img src="cineops-app-icon-256.svg" width="84" height="84" alt="CINEOPS BAKSI Icon" />
@@ -53,7 +57,10 @@ winget install 9NS2619HRM2T --source msstore
 
 ## Video Walkthrough
 
-https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
+
+
+https://github.com/user-attachments/assets/1b7395bf-3ced-4a37-93bc-b89b598663ff
+
 
 <p align="center">
   <strong>🎬 <a href="https://www.cineops.com.tr/baksi/en/#video-rehber">Open Interactive 8-Chapter Video Guide on cineops.com.tr/baksi (02:18 · 1080p · EN / DE / ES / TR CC)</a></strong><br/>
