@@ -1,0 +1,84 @@
+WEBVTT
+
+1
+00:01.500 --> 00:06.420 line:78%
+Merhaba. CINEOPS BAKSI; sinema makinistleri ve teknik ekipler için geliştirilmiş,
+
+2
+00:06.640 --> 00:12.340 line:78%
+tamamen çevrimdışı çalışan ücretsiz bir DCP, KDM ve sertifika doğrulama aracıdır.
+
+3
+00:12.620 --> 00:16.750 line:78%
+Sol alttaki butonla masaüstünüze tek tıkla kısayol da ekleyebilirsiniz.
+
+4
+00:17.870 --> 00:24.410 line:78%
+Salonlarım sekmesine her salonun sunucu sertifikasını veya üretici .ZIP paketini açmadan doğrudan ekleyin.
+
+5
+00:24.650 --> 00:28.990 line:78%
+BAKSI, çoklu .ZIP içinden doğru sertifika zincirini otomatik seçip kaydeder;
+
+6
+00:29.330 --> 00:34.550 line:78%
+"Salon bilgilerini Kopyala" butonuyla marka, model ve seri numarasını düz metin olarak kopyalar.
+
+7
+00:35.700 --> 00:43.720 line:78%
+Basit İnceleme ekranında "+ OV Seç" ve "+ VF Seç" butonlarıyla filmin ana ve ek versiyonlarını,
+ardından KDM anahtarını yükleyin.
+
+8
+00:44.180 --> 00:53.720 line:78%
+BAKSI; ayrıca .PEM seçmenize gerek kalmadan paketlerin birbirleriyle uyumunu,
+tarih aralığını ve anahtarın hangi kayıtlı salonunuza ait olduğunu anında doğrular.
+
+9
+00:54.910 --> 00:59.870 line:78%
+Toplu klasör seçeneğiyle dağıtımcıdan gelen tüm salon anahtarlarını tek seferde tarayabilir;
+
+10
+01:00.230 --> 01:06.660 line:78%
+uyumlu salonları, yanlış versiyona üretilmiş anahtarları veya anahtarı eksik kalan salonları tek listede görebilirsiniz.
+
+11
+01:07.830 --> 01:16.310 line:78%
+Ayrıntılı İnceleme sekmesinde ana OV klasörüyle birlikte hem altyazı hem de dublaj olmak üzere
+iki ayrı VF klasörünü aynı anda seçebilirsiniz.
+
+12
+01:16.670 --> 01:24.470 line:78%
+Başlamadan önce "Hız testi" butonuna tıkladığınızda, BAKSI gerçek MXF okuma hızını ölçer
+ve doğrulamanın kaç dakika süreceğini hesaplar.
+
+13
+01:25.740 --> 01:30.140 line:78%
+Doğrulamayı başlattığınızda ortak büyük OV dosyaları yalnızca bir kez okunur;
+
+14
+01:30.400 --> 01:38.860 line:78%
+üç paketin de tüm SMPTE şemaları, dijital imzaları, MXF başlıkları
+ve PKL SHA-1 bütünlüğü tek geçişte denetlenir.
+
+15
+01:39.460 --> 01:45.770 line:78%
+Seans öncesi acil durumlarda SHA-1 kutusunu kapatarak birkaç saniyede hızlı yapısal kontrol de yapabilirsiniz.
+
+16
+01:46.950 --> 01:50.970 line:78%
+Rapor ekranında tüm sonuçları A4 sayfa düzeninde canlı önizleyebilir;
+
+17
+01:51.250 --> 02:00.540 line:78%
+diski yeniden taramaya gerek kalmadan raporu anında Türkçe, İngilizce, Almanca veya İspanyolca dillerine çevirip
+PDF ya da metin olarak kaydedebilirsiniz.
+
+18
+02:01.700 --> 02:10.200 line:78%
+İşleminiz bittiğinde "Ekranı temizle" butonuyla kayıtlı salonlarınız silinmeden tüm çalışma alanını sıfırlayıp
+hemen yeni filme geçebilirsiniz.
+
+19
+02:10.760 --> 02:15.800 line:78%
+CINEOPS BAKSI, Windows ve Mac için ücretsiz ve açık kaynak olarak hizmetinizde.

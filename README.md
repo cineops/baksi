@@ -56,7 +56,7 @@ winget install 9NS2619HRM2T --source msstore
 https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
 
 <p align="center">
-  <strong>🎬 <a href="https://www.cineops.com.tr/baksi/en/">Open Interactive Chapter Guide on cineops.com.tr/baksi (01:44 · 1080p)</a></strong><br/>
+  <strong>🎬 <a href="https://www.cineops.com.tr/baksi/en/#video-rehber">Open Interactive 8-Chapter Video Guide on cineops.com.tr/baksi (02:18 · 1080p · EN / DE / ES / TR CC)</a></strong><br/>
   <sub>Localized step-by-step guides: <a href="https://www.cineops.com.tr/baksi/en/">English</a> · <a href="https://www.cineops.com.tr/baksi/de/">Deutsch</a> · <a href="https://www.cineops.com.tr/baksi/es/">Español</a> · <a href="https://www.cineops.com.tr/baksi/">Türkçe</a></sub>
 </p>
 
@@ -70,13 +70,13 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
       <a href="docs/screenshots/en/01-Simple-Check-3Way-Compatibility.png">
         <img src="docs/screenshots/en/01-Simple-Check-3Way-Compatibility.png" alt="Quick Check — Automatic KDM to Screen Match" />
       </a>
-      <p align="center"><sub><strong>01 · Quick Check:</strong> Instant <code>CPL ↔ KDM ↔ My Screens (.PEM)</code> hardware &amp; <code>dnQualifier</code> verification</sub></p>
+      <p align="center"><sub><strong>01 · Quick Check:</strong> <code>+ Select OV / + Select VF</code> &amp; instant 4-way <code>OV ↔ VF ↔ KDM ↔ My Screens (.PEM)</code> verification</sub></p>
     </td>
     <td width="50%">
       <a href="docs/screenshots/en/05-My-Screens-PEM-Vault.png">
         <img src="docs/screenshots/en/05-My-Screens-PEM-Vault.png" alt="My Screens (.PEM) Auditorium Vault" />
       </a>
-      <p align="center"><sub><strong>02 · My Screens (.PEM):</strong> Local auditorium vault, smart <code>.ZIP</code> chain selection &amp; 1-click plain-text copy</sub></p>
+      <p align="center"><sub><strong>02 · My Screens (.PEM):</strong> Local auditorium vault, smart <code>.ZIP</code> chain selection, 1-click plain-text copy &amp; Desktop Shortcut</sub></p>
     </td>
   </tr>
   <tr>
@@ -84,13 +84,13 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
       <a href="docs/screenshots/en/03-Storage-Speed-Benchmark.png">
         <img src="docs/screenshots/en/03-Storage-Speed-Benchmark.png" alt="Live MXF Storage Speed Benchmark" />
       </a>
-      <p align="center"><sub><strong>03 · Storage Benchmark:</strong> Real MXF block read + SHA-1 throughput test &amp; USB 2.0 bottleneck detection</sub></p>
+      <p align="center"><sub><strong>03 · Storage Benchmark:</strong> Combined <code>OV + 2 VF</code> live MXF block read + SHA-1 throughput test &amp; ETA</sub></p>
     </td>
     <td width="50%">
       <a href="docs/screenshots/en/02-Detailed-DCP-Validation-SHA1.png">
         <img src="docs/screenshots/en/02-Detailed-DCP-Validation-SHA1.png" alt="Deep DCP & PKL SHA-1 Validation" />
       </a>
-      <p align="center"><sub><strong>04 · Detailed Check:</strong> SMPTE/Interop schemas, XML-DSig, binary MXF KLV headers &amp; PKL SHA-1 audit</sub></p>
+      <p align="center"><sub><strong>04 · Detailed Check:</strong> Single-pass <code>OV + 1st VF + 2nd VF</code> check (shared OV MXFs hashed once), XML-DSig &amp; PKL SHA-1</sub></p>
     </td>
   </tr>
   <tr>
@@ -98,7 +98,7 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
       <a href="docs/screenshots/en/04-Live-A4-Technical-Report.png">
         <img src="docs/screenshots/en/04-Live-A4-Technical-Report.png" width="52%" alt="Live Multilingual Vector A4 Report" />
       </a>
-      <p align="center"><sub><strong>05 · Live A4 Technical Report:</strong> Vector PDF &amp; TXT export in <code>EN · TR · DE · ES</code> + one-click reset</sub></p>
+      <p align="center"><sub><strong>05 · Live A4 Technical Report:</strong> Instant diskless 4-language switching (<code>EN · TR · DE · ES</code>) for vector PDF &amp; TXT</sub></p>
     </td>
   </tr>
 </table>
@@ -164,27 +164,27 @@ https://github.com/user-attachments/assets/129482c0-fdef-4332-8da1-38a25902f4e9
   <tr>
     <td width="50%">
       <a href="docs/screenshots/tr/01-Simple-Check-3Way-Compatibility.png"><img src="docs/screenshots/tr/01-Simple-Check-3Way-Compatibility.png" alt="Basit İnceleme — Otomatik Salon Eşleşmesi" /></a>
-      <p align="center"><sub><strong>01 · Basit İnceleme:</strong> <code>CPL ↔ KDM ↔ Salonlarım (.PEM)</code> otomatik salon ve <code>dnQualifier</code> doğrulaması</sub></p>
+      <p align="center"><sub><strong>01 · Basit İnceleme:</strong> <code>+ OV Seç / + VF Seç</code> ve <code>OV ↔ VF ↔ KDM ↔ Salonlarım (.PEM)</code> 4'lü uyumluluk</sub></p>
     </td>
     <td width="50%">
       <a href="docs/screenshots/tr/05-My-Screens-PEM-Vault.png"><img src="docs/screenshots/tr/05-My-Screens-PEM-Vault.png" alt="Salonlarım (.PEM) Sertifika Kasası" /></a>
-      <p align="center"><sub><strong>02 · Salonlarım (.PEM):</strong> Akıllı <code>.ZIP</code> zincir seçimi ve tek tıkla düz metin salon bilgisi kopyalama</sub></p>
+      <p align="center"><sub><strong>02 · Salonlarım (.PEM):</strong> Akıllı <code>.ZIP</code> zincir seçimi, düz metin kopyalama ve Masaüstü Kısayolu</sub></p>
     </td>
   </tr>
   <tr>
     <td width="50%">
       <a href="docs/screenshots/tr/03-Storage-Speed-Benchmark.png"><img src="docs/screenshots/tr/03-Storage-Speed-Benchmark.png" alt="Ortam Hız Testi" /></a>
-      <p align="center"><sub><strong>03 · Ortam Hız Testi:</strong> Canlı MXF okuma hızı, tahmini süre ve USB 2.0 darboğaz tespiti</sub></p>
+      <p align="center"><sub><strong>03 · Ortam Hız Testi:</strong> Birleşik <code>OV + 2 VF</code> canlı MXF okuma hızı ve tahmini süre hesabı</sub></p>
     </td>
     <td width="50%">
       <a href="docs/screenshots/tr/02-Detailed-DCP-Validation-SHA1.png"><img src="docs/screenshots/tr/02-Detailed-DCP-Validation-SHA1.png" alt="Ayrıntılı DCP ve PKL SHA-1 Denetimi" /></a>
-      <p align="center"><sub><strong>04 · Ayrıntılı İnceleme:</strong> SMPTE şemaları, XML imzaları, MXF KLV başlıkları ve PKL SHA-1 bütünlüğü</sub></p>
+      <p align="center"><sub><strong>04 · Ayrıntılı İnceleme:</strong> Tek geçişte <code>OV + 1. VF + 2. VF</code> doğrulama (ortak OV MXF tek kez okunur)</sub></p>
     </td>
   </tr>
   <tr>
     <td colspan="2" align="center">
       <a href="docs/screenshots/tr/04-Live-A4-Technical-Report.png"><img src="docs/screenshots/tr/04-Live-A4-Technical-Report.png" width="52%" alt="Canlı A4 Teknik Rapor" /></a>
-      <p align="center"><sub><strong>05 · Canlı A4 Rapor:</strong> 4 dilde vektörel PDF / TXT çıktısı ve tek tıkla Ekranı Temizle</sub></p>
+      <p align="center"><sub><strong>05 · Canlı A4 Rapor:</strong> Tarama tekrarlamadan 4 dilde anında vektörel PDF / TXT çıktısı</sub></p>
     </td>
   </tr>
 </table>

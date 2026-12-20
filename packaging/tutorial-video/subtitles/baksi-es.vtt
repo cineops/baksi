@@ -1,0 +1,83 @@
+WEBVTT
+
+1
+00:01.500 --> 00:06.420 line:78%
+Hola. CINEOPS BAKSI es una herramienta gratuita y 100 % sin conexión para verificar DCP, KDM
+
+2
+00:06.640 --> 00:12.340 line:78%
+y certificados de servidor, diseñada para proyeccionistas y equipos técnicos de cine.
+
+3
+00:12.620 --> 00:16.750 line:78%
+Con el botón inferior izquierdo también puede crear un acceso directo en el escritorio en un clic.
+
+4
+00:17.870 --> 00:24.410 line:78%
+En Mis Salas (.PEM), añada el certificado de cada sala o el paquete .ZIP del fabricante sin descomprimir.
+
+5
+00:24.650 --> 00:28.990 line:78%
+BAKSI selecciona y guarda automáticamente la cadena de certificados SHA-256 oficial del .ZIP,
+
+6
+00:29.330 --> 00:34.550 line:78%
+y copia marca, modelo y número de serie como texto plano con un solo clic.
+
+7
+00:35.700 --> 00:43.720 line:78%
+En Inspección Rápida, use «+ Elegir OV» y «+ Elegir VF» para cargar la versión base y suplementaria,
+y luego añada su llave KDM.
+
+8
+00:44.180 --> 00:53.720 line:78%
+Sin volver a elegir un archivo .PEM, BAKSI verifica al instante la compatibilidad OV/VF,
+el rango de fechas y a qué sala guardada pertenece la llave.
+
+9
+00:54.910 --> 00:59.870 line:78%
+Con la opción de carpeta completa, escanee todas las llaves KDM de la distribuidora a la vez
+
+10
+01:00.230 --> 01:06.660 line:78%
+y vea en una sola lista las salas compatibles, llaves de versión errónea o salas sin KDM.
+
+11
+01:07.830 --> 01:16.310 line:78%
+En Inspección Detallada, puede elegir la carpeta OV base junto con dos carpetas VF distintas
+(como versión subtitulada y doblada) al mismo tiempo.
+
+12
+01:16.670 --> 01:24.470 line:78%
+Antes de iniciar, pulse «Prueba de velocidad» para medir la lectura MXF real
+y calcular cuántos minutos tardará la validación completa.
+
+13
+01:25.740 --> 01:30.140 line:78%
+Al iniciar la validación, los grandes archivos compartidos del OV se leen una sola vez;
+
+14
+01:30.400 --> 01:38.860 line:78%
+todos los esquemas SMPTE, firmas digitales, cabeceras MXF
+e integridad PKL SHA-1 de los tres paquetes se auditan en una sola pasada.
+
+15
+01:39.460 --> 01:45.770 line:78%
+En urgencias previas a la función, desmarque SHA-1 para una verificación estructural en pocos segundos.
+
+16
+01:46.950 --> 01:50.970 line:78%
+En la pestaña Informe, previsualice todos los resultados en vivo en formato A4
+
+17
+01:51.250 --> 02:00.540 line:78%
+y cambie al instante el informe a español, inglés, alemán o turco sin volver a escanear el disco,
+guardándolo como PDF o texto.
+
+18
+02:01.700 --> 02:10.200 line:78%
+Al terminar, pulse «Limpiar pantalla» para reiniciar todo el espacio de trabajo conservando sus salas guardadas.
+
+19
+02:10.760 --> 02:15.800 line:78%
+CINEOPS BAKSI: gratuito y de código abierto para Windows y Mac.

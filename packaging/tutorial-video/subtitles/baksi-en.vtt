@@ -1,0 +1,84 @@
+WEBVTT
+
+1
+00:01.500 --> 00:06.420 line:78%
+Hello. CINEOPS BAKSI is a free, 100% offline DCP, KDM, and certificate verification tool
+
+2
+00:06.640 --> 00:12.340 line:78%
+built specifically for cinema projectionists and technical operations teams.
+
+3
+00:12.620 --> 00:16.750 line:78%
+You can also add a Desktop Shortcut in one click using the button at the bottom left.
+
+4
+00:17.870 --> 00:24.410 line:78%
+In My Screens (.PEM), drop each auditorium's certificate or raw manufacturer .ZIP archive without extracting.
+
+5
+00:24.650 --> 00:28.990 line:78%
+BAKSI automatically selects and saves the official SHA-256 certificate chain inside multi-file zips,
+
+6
+00:29.330 --> 00:34.550 line:78%
+and copies brand, model, and MediaBlock serial number as plain text with one click.
+
+7
+00:35.700 --> 00:43.720 line:78%
+In Quick Check, use "+ Select OV" and "+ Select VF" to load base and supplemental versions,
+then add your KDM key.
+
+8
+00:44.180 --> 00:53.720 line:78%
+Without re-selecting a .PEM file, BAKSI instantly verifies OV-VF package compatibility,
+the validity window, and which saved auditorium the KDM belongs to.
+
+9
+00:54.910 --> 00:59.870 line:78%
+With batch folder selection, scan an entire distributor KDM folder at once
+
+10
+01:00.230 --> 01:06.660 line:78%
+to spot matched screens, wrong-version keys, or any saved auditoriums missing a KDM in one list.
+
+11
+01:07.830 --> 01:16.310 line:78%
+In Detailed Check, you can select the Base OV folder together with two separate VF folders
+(such as Subtitled and Dubbed versions) at the same time.
+
+12
+01:16.670 --> 01:24.470 line:78%
+Click "Speed test" before starting to measure live MXF read throughput
+and calculate how many minutes full verification will take.
+
+13
+01:25.740 --> 01:30.140 line:78%
+When validation starts, shared multi-gigabyte OV files are read and hashed only once;
+
+14
+01:30.400 --> 01:38.860 line:78%
+all SMPTE schemas, digital XML signatures, MXF headers,
+and PKL SHA-1 integrity across all three packages are audited in a single pass.
+
+15
+01:39.460 --> 01:45.770 line:78%
+Before a tight showtime, uncheck PKL SHA-1 to run a fast structural check in just a few seconds.
+
+16
+01:46.950 --> 01:50.970 line:78%
+In the Report tab, preview all findings live on a clean A4 sheet,
+
+17
+01:51.250 --> 02:00.540 line:78%
+and switch the report instantly across Turkish, English, German, or Spanish without re-scanning the drive,
+then export as vector PDF or plain text.
+
+18
+02:01.700 --> 02:10.200 line:78%
+When finished, click "Clear screen" to reset the entire workspace without deleting your saved auditoriums
+and move straight to the next film.
+
+19
+02:10.760 --> 02:15.800 line:78%
+CINEOPS BAKSI — free and open-source for Windows and Mac.

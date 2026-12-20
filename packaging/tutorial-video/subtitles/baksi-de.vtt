@@ -1,0 +1,83 @@
+WEBVTT
+
+1
+00:01.500 --> 00:06.420 line:78%
+Hallo. CINEOPS BAKSI ist ein kostenloses, zu 100 % offline arbeitendes Prüfwerkzeug für DCP, KDM
+
+2
+00:06.640 --> 00:12.340 line:78%
+und Serverzertifikate – entwickelt für Filmvorführer und Kinotechniker.
+
+3
+00:12.620 --> 00:16.750 line:78%
+Über die Schaltfläche unten links legen Sie mit einem Klick eine Desktopverknüpfung an.
+
+4
+00:17.870 --> 00:24.410 line:78%
+Laden Sie unter Meine Säle (.PEM) jedes Saalzertifikat oder das ungeöffnete Hersteller-.ZIP direkt hinein.
+
+5
+00:24.650 --> 00:28.990 line:78%
+BAKSI wählt aus mehrteiligen .ZIP-Archiven automatisch die offizielle SHA-256-Zertifikatskette aus
+
+6
+00:29.330 --> 00:34.550 line:78%
+und kopiert Marke, Modell und Seriennummer per Klick als reinen Klartext.
+
+7
+00:35.700 --> 00:43.720 line:78%
+Laden Sie in der Schnellprüfung über „+ OV wählen“ und „+ VF wählen“ die Haupt- und Zusatzfassung
+sowie Ihren KDM-Schlüssel.
+
+8
+00:44.180 --> 00:53.720 line:78%
+Ohne erneute .PEM-Auswahl prüft BAKSI sofort die OV/VF-Kompatibilität,
+das Zeitfenster und zu welchem gespeicherten Saal der Schlüssel gehört.
+
+9
+00:54.910 --> 00:59.870 line:78%
+Per Ordnerauswahl prüfen Sie den gesamten Verleiher-KDM-Ordner auf einmal
+
+10
+01:00.230 --> 01:06.660 line:78%
+und sehen passende Säle, falsche Fassungsschlüssel oder fehlende Saal-KDMs in einer Liste.
+
+11
+01:07.830 --> 01:16.310 line:78%
+In der Detailprüfung können Sie neben dem Basis-OV-Ordner gleichzeitig zwei separate VF-Ordner
+(z. B. Untertitel- und Synchronfassung) auswählen.
+
+12
+01:16.670 --> 01:24.470 line:78%
+Vor dem Start misst „Geschwindigkeitstest“ die reale MXF-Leserate
+und berechnet auf die Minute genau die voraussichtliche Prüfdauer.
+
+13
+01:25.740 --> 01:30.140 line:78%
+Beim Prüfstart werden gemeinsam genutzte große OV-Dateien nur ein einziges Mal gelesen;
+
+14
+01:30.400 --> 01:38.860 line:78%
+alle SMPTE-Schemata, digitalen Signaturen, MXF-Header
+und die PKL-SHA-1-Integrität aller drei Pakete werden in einem Durchgang geprüft.
+
+15
+01:39.460 --> 01:45.770 line:78%
+Vor Vorstellungsbeginn deaktivieren Sie einfach SHA-1 für einen sekundenschnellen Strukturcheck.
+
+16
+01:46.950 --> 01:50.970 line:78%
+Im Reiter Bericht sehen Sie alle Ergebnisse live im druckfertigen A4-Layout
+
+17
+01:51.250 --> 02:00.540 line:78%
+und wechseln ohne erneuten Festplattenscan sofort zwischen Deutsch, Englisch, Türkisch und Spanisch
+für den PDF- oder TXT-Export.
+
+18
+02:01.700 --> 02:10.200 line:78%
+Mit „Bildschirm leeren“ setzen Sie nach Abschluss alle Arbeitsbereiche zurück, während Ihre gespeicherten Säle erhalten bleiben.
+
+19
+02:10.760 --> 02:15.800 line:78%
+CINEOPS BAKSI – kostenlos und Open Source für Windows und Mac.
