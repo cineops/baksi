@@ -27,9 +27,15 @@ jobs:
       - name: Render 16 Localized HD Screenshots & 6 Store Logos
         run: node packaging/store-kit/generate_store_kit.mjs
 
-      - name: Compress Store Listing Kit ZIP
+      - name: Bundle Store Trailers & Subtitles into Store Listing Kit
         shell: pwsh
         run: |
+          $trDir = "artifacts/Store-Listing-Kit/00-Trailers-1080p"
+          New-Item -ItemType Directory -Force -Path $trDir | Out-Null
+          Invoke-WebRequest -Uri "https://www.cineops.com.tr/baksi/baksi-kullanim-rehberi.mp4?v=131" -OutFile "$trDir/BAKSI-v1.3.0-Trailer-TR-1080p.mp4"
+          Invoke-WebRequest -Uri "https://www.cineops.com.tr/baksi/baksi-walkthrough-en-sub.mp4?v=131" -OutFile "$trDir/BAKSI-v1.3.0-Trailer-EN-Subtitled-1080p.mp4"
+          Invoke-WebRequest -Uri "https://www.cineops.com.tr/baksi/baksi-poster.png?v=131" -OutFile "$trDir/BAKSI-v1.3.0-Trailer-Thumbnail-1920x1080.png"
+          Copy-Item "packaging/tutorial-video/subtitles/*.vtt" -Destination $trDir -Force
           Compress-Archive -Path "artifacts/Store-Listing-Kit/*" -DestinationPath "artifacts/CINEOPS-BAKSI-Store-Listing-Kit.zip" -Force
           Get-Item "artifacts/CINEOPS-BAKSI-Store-Listing-Kit.zip" | Select-Object Name, Length
 

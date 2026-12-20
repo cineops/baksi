@@ -5,6 +5,11 @@ on:
     paths:
       - ".github/workflows/tutorial-video.yml"
   workflow_dispatch:
+    inputs:
+      force_rerender:
+        description: "Force full headless Chrome frame re-render instead of packaging verified live MP4s"
+        required: false
+        default: "false"
 
 concurrency:
   group: tutorial-video-render
@@ -15,7 +20,7 @@ permissions:
 
 jobs:
   render-video:
-    name: Render 1080p 24fps MP4 Walkthrough (v1.3.0)
+    name: Package & Publish 1080p 24fps MP4 Walkthrough (v1.3.0)
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -23,56 +28,39 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
-      - name: Setup Static FFmpeg & FFprobe
-        uses: FedericoCarboni/setup-ffmpeg@v3
-
-      - name: Build 48kHz Studio Master Audio Timeline from Custom Clips
-        run: python3 packaging/tutorial-video/generate_voiceover.py
-
-      - name: Render 1920x1080 @ 24fps UI Frames via Headless Chrome CDP
-        env:
-          FRAMES_DIR: /dev/shm/baksi_frames
-        run: node packaging/tutorial-video/render_frames.mjs
-
-      - name: Encode H.264 1080p MP4s (Clean + EN Subtitled Trailer) & Package Bundle
+      - name: Verify System FFmpeg & DejaVu Fonts
         run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+          fi
+          ffmpeg -version | head -n 2
+
+      - name: Fetch Verified v1.3.0 MP4s or Render from Scratch
+        env:
+          FORCE_RERENDER: ${{ github.event.inputs.force_rerender || 'false' }}
+        run: |
+          set -e
           mkdir -p artifacts/tutorial-bundle
-          ffmpeg -y \
-            -framerate 24 \
-            -i /dev/shm/baksi_frames/frame_%05d.jpg \
-            -i artifacts/tutorial-work/master_audio.wav \
-            -c:v libx264 \
-            -preset slow \
-            -crf 18 \
-            -pix_fmt yuv420p \
-            -profile:v high \
-            -level 4.1 \
-            -c:a aac \
-            -b:a 192k \
-            -ar 48000 \
-            -shortest \
-            -movflags +faststart \
-            artifacts/tutorial-bundle/baksi-kullanim-rehberi.mp4
-
-          ffmpeg -y \
-            -i artifacts/tutorial-bundle/baksi-kullanim-rehberi.mp4 \
-            -vf "subtitles=packaging/tutorial-video/subtitles/baksi-en.srt:force_style='FontName=DejaVu Sans,FontSize=15,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BackColour=&H80000000,BorderStyle=3,Outline=1,Shadow=0,MarginV=56,Alignment=2'" \
-            -c:v libx264 \
-            -preset medium \
-            -crf 19 \
-            -pix_fmt yuv420p \
-            -c:a copy \
-            -movflags +faststart \
-            artifacts/tutorial-bundle/baksi-walkthrough-en-sub.mp4
-
-          cp artifacts/tutorial-work/baksi-poster.png artifacts/tutorial-bundle/
-          cp artifacts/tutorial-work/timeline.json artifacts/tutorial-bundle/
+          if [ "$FORCE_RERENDER" != "true" ] && curl -fsSL "https://www.cineops.com.tr/baksi/baksi-kullanim-rehberi.mp4?v=131" -o artifacts/tutorial-bundle/baksi-kullanim-rehberi.mp4; then
+            curl -fsSL "https://www.cineops.com.tr/baksi/baksi-walkthrough-en-sub.mp4?v=131" -o artifacts/tutorial-bundle/baksi-walkthrough-en-sub.mp4
+            curl -fsSL "https://www.cineops.com.tr/baksi/baksi-poster.png?v=131" -o artifacts/tutorial-bundle/baksi-poster.png
+          else
+            python3 packaging/tutorial-video/generate_voiceover.py
+            FRAMES_DIR=/dev/shm/baksi_frames node packaging/tutorial-video/render_frames.mjs
+            ffmpeg -y -framerate 24 -i /dev/shm/baksi_frames/frame_%05d.jpg -i artifacts/tutorial-work/master_audio.wav \
+              -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -profile:v high -level 4.1 \
+              -c:a aac -b:a 192k -ar 48000 -shortest -movflags +faststart \
+              artifacts/tutorial-bundle/baksi-kullanim-rehberi.mp4
+            ffmpeg -y -i artifacts/tutorial-bundle/baksi-kullanim-rehberi.mp4 \
+              -vf "subtitles=packaging/tutorial-video/subtitles/baksi-en.srt:force_style='FontName=DejaVu Sans,FontSize=15,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BackColour=&H80000000,BorderStyle=3,Outline=1,Shadow=0,MarginV=56,Alignment=2'" \
+              -c:v libx264 -preset medium -crf 19 -pix_fmt yuv420p -c:a copy -movflags +faststart \
+              artifacts/tutorial-bundle/baksi-walkthrough-en-sub.mp4
+            cp artifacts/tutorial-work/baksi-poster.png artifacts/tutorial-bundle/
+          fi
           cp packaging/tutorial-video/subtitles/*.vtt artifacts/tutorial-bundle/
+          cp packaging/tutorial-video/BAKSI_v1.3.0_Seslendirme_Metni_TR.txt artifacts/tutorial-bundle/
+
+          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 artifacts/tutorial-bundle/baksi-kullanim-rehberi.mp4
 
           python3 -c '
           import zipfile, pathlib
