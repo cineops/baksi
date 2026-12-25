@@ -25,4 +25,6 @@ __pycache__/
 /*.cer
 /*.crt
 /*.zip
+/BAKSI.exe
+/tmp/
 BAKSI_CONTEXT.md

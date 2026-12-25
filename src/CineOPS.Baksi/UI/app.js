@@ -20,7 +20,11 @@
     lang: detectInitialLang(),
     activeTab: "simple",
     simpleData: null,
-    vaultData: { screens: [], summaryText: "" },
+    vaultData: { activeCinemaId: "ALL", totalCinemaCount: 0, totalScreenCount: 0, cinemas: [], screens: [], allScreens: [], conflicts: [], summaryText: "" },
+    confirmDeleteCinemaId: "",
+    kdmUnmatchedFilterOnly: false,
+    moveQueue: [],
+    activeMoveCtx: null,
     deepOvPath: "",
     deepVfPath: "",
     deepVf2Path: "",
@@ -199,7 +203,11 @@
       const files = e.dataTransfer && e.dataTransfer.files ? Array.from(e.dataTransfer.files) : [];
       if (!files.length) return;
       if (window.chrome && window.chrome.webview && window.chrome.webview.postMessageWithAdditionalObjects) {
-        window.chrome.webview.postMessageWithAdditionalObjects({ action: "drop_files", mode, lang: state.lang }, files);
+        const msg = { action: "drop_files", mode, lang: state.lang };
+        if (mode === "vault" && state.vaultData && state.vaultData.activeCinemaId && state.vaultData.activeCinemaId !== "ALL") {
+          msg.cinemaId = state.vaultData.activeCinemaId;
+        }
+        window.chrome.webview.postMessageWithAdditionalObjects(msg, files);
       }
     });
   }
@@ -255,8 +263,36 @@
   document.getElementById("btnSimplePickFolder").addEventListener("click", () => send("simple_pick_folder"));
   document.getElementById("btnSimpleClear").addEventListener("click", () => {
     state.titleManuallyEdited = false;
+    state.kdmUnmatchedFilterOnly = false;
     send("simple_clear");
   });
+
+  const selSimpleScope = document.getElementById("selSimpleCinemaScope");
+  if (selSimpleScope) {
+    selSimpleScope.addEventListener("change", () => {
+      state.kdmUnmatchedFilterOnly = false;
+      send("vault_set_active_cinema", { cinemaId: selSimpleScope.value || "ALL" });
+    });
+  }
+
+  function refreshSimpleScopeBar() {
+    const bar = document.getElementById("simpleChainScopeBar");
+    const sel = document.getElementById("selSimpleCinemaScope");
+    if (!bar || !sel) return;
+    const cinemas = (state.vaultData && state.vaultData.cinemas) || [];
+    if (cinemas.length <= 1) {
+      bar.classList.add("hidden");
+      return;
+    }
+    bar.classList.remove("hidden");
+    const totalScr = state.vaultData.totalScreenCount || 0;
+    const activeId = state.vaultData.activeCinemaId || "ALL";
+    let opts = `<option value="ALL"${activeId === "ALL" ? " selected" : ""}>${esc(T("s_scope_all", cinemas.length, totalScr))}</option>`;
+    cinemas.forEach(c => {
+      opts += `<option value="${esc(c.id)}"${c.id === activeId ? " selected" : ""}>${esc(c.cinemaName)} (${c.screenCount})</option>`;
+    });
+    sel.innerHTML = opts;
+  }
 
   function renderSimple(data) {
     state.simpleData = data;
@@ -318,6 +354,69 @@
       </div>`;
     }
 
+    const activeBranchId = (!state.kdmUnmatchedFilterOnly && data.activeCinemaId && data.activeCinemaId !== "ALL" && (data.vaultCinemaCount || 0) > 1)
+      ? data.activeCinemaId
+      : "ALL";
+    const activeCovObj = (data.cinemaCoverages || []).find(c => c.cinemaId === activeBranchId) || null;
+    if (state.kdmUnmatchedFilterOnly && (!data.unmatchedKdmCount || data.unmatchedKdmCount <= 0)) {
+      state.kdmUnmatchedFilterOnly = false;
+    }
+
+    if (data.cinemaCoverages && data.cinemaCoverages.length > 0) {
+      const anyMissingAll = !!data.allMissingCopyText;
+      const showResetAllBtn = (activeBranchId !== "ALL" || state.kdmUnmatchedFilterOnly) && (data.kdms && data.kdms.length > 0);
+      html += `
+        <div class="detail-card chain-cov-card">
+          <div class="detail-head">
+            <div class="detail-head-left">
+              <span class="detail-title">${esc(T("s_cov_title"))}</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px;">
+              ${showResetAllBtn
+                ? `<button class="btn-mini" data-select-branch="ALL">${esc(T("s_cov_show_all", data.kdms.length))}</button>`
+                : ""}
+              ${anyMissingAll && data.cinemaCoverages.length > 1
+                ? `<button class="btn-mini" data-copy-missing-raw="${esc(data.allMissingCopyText)}">${esc(T("s_cov_copy_all"))}</button>`
+                : ""}
+            </div>
+          </div>
+          <div class="chain-cov-list">
+            ${data.cinemaCoverages.map(cov => {
+              const missingCnt = Math.max(0, cov.totalScreens - cov.matchedScreens);
+              const isSelected = !state.kdmUnmatchedFilterOnly && activeBranchId !== "ALL" && cov.cinemaId === activeBranchId;
+              const rowCls = (cov.state === "complete" ? "cov-complete" : (cov.state === "partial" ? "cov-partial" : "cov-none")) + (isSelected ? " branch-selected" : "");
+              const pillCls = cov.state === "complete" ? "pill-green" : (cov.state === "partial" ? "pill-amber" : "pill-red");
+              const pillTxt = cov.state === "complete"
+                ? T("s_cov_all_ok", cov.matchedScreens, cov.totalScreens)
+                : (cov.state === "partial"
+                    ? T("s_cov_partial", cov.matchedScreens, cov.totalScreens, missingCnt)
+                    : T("s_cov_none", cov.totalScreens));
+              const mailSub = cov.kdmEmail ? ` <span style="font-weight:500; color:#68768d; font-size:11px;">(${esc(cov.kdmEmail)})</span>` : "";
+              const selDot = isSelected ? `<span class="branch-sel-dot"></span>` : "";
+              return `
+                <div class="chain-cov-row ${rowCls}" data-select-branch="${esc(cov.cinemaId)}" title="${esc(T("s_cov_click_tip"))}">
+                  <div class="chain-cov-top">
+                    <span class="chain-cov-name selectable">${selDot}${esc(cov.cinemaName)}${mailSub}</span>
+                    <span class="pill ${pillCls}">${esc(pillTxt)}</span>
+                  </div>
+                  ${cov.missingScreenNames && cov.missingScreenNames.length > 0 ? `
+                    <div class="chain-cov-missing">
+                      <span class="selectable">${esc(T("s_cov_missing_lbl", cov.missingScreenNames.join(", ")))}</span>
+                      ${cov.missingCopyText ? `<button class="btn-mini" data-copy-missing-raw="${esc(cov.missingCopyText)}">${esc(T("s_cov_copy_one"))}</button>` : ""}
+                    </div>` : ""}
+                </div>`;
+            }).join("")}
+            ${data.unmatchedKdmCount > 0 ? `
+              <div class="chain-cov-row cov-none${state.kdmUnmatchedFilterOnly ? " branch-selected" : ""}" data-select-branch="__UNMATCHED__" title="${esc(T("s_cov_click_tip"))}">
+                <div class="chain-cov-top">
+                  <span class="chain-cov-name selectable">${state.kdmUnmatchedFilterOnly ? `<span class="branch-sel-dot"></span>` : ""}${esc(T("s_cov_unmatched_row"))}</span>
+                  <span class="pill pill-red">${esc(T("s_cov_unmatched_cnt", data.unmatchedKdmCount))}</span>
+                </div>
+              </div>` : ""}
+          </div>
+        </div>`;
+    }
+
     (data.cpls || []).forEach(cpl => {
       const encCls = cpl.encrypted ? "pill-amber" : "pill-green";
       const encTxt = cpl.encrypted ? T("enc_req") : T("enc_clear");
@@ -344,7 +443,15 @@
         </div>`;
     });
 
-    if (data.kdms && data.kdms.length === 1) {
+    const isKdmProblematic = k =>
+      k.validityState === "expired" ||
+      k.cplMatchState === "mismatch" ||
+      k.cplMatchState === "missing_keys" ||
+      k.pemMatchState === "mismatch";
+
+    const hasBranchContext = (data.cinemaCoverages && data.cinemaCoverages.length > 0) || activeBranchId !== "ALL" || state.kdmUnmatchedFilterOnly;
+
+    if (data.kdms && data.kdms.length === 1 && !hasBranchContext) {
       const k = data.kdms[0];
       const vCls = k.validityState === "active" ? "pill-green" : (k.validityState === "expired" ? "pill-red" : "pill-amber");
       const hallPill = k.matchedScreenName
@@ -369,61 +476,139 @@
           <div class="mono-line selectable">${esc(T("lbl_target_cpl"))}  ${esc(k.targetCplId)} ${k.cplMatchState === "matched" ? " ✓" : (k.cplMatchState === "mismatch" ? " ✗" : "")}</div>
           <div class="mono-line selectable">${esc(T("lbl_target_dnq"))}  ${esc(k.mediablock.deviceDnQualifier)} ${k.pemMatchState === "matched" ? " ✓" : (k.pemMatchState === "mismatch" ? " ✗" : "")}</div>
         </div>`;
-    } else if (data.kdms && data.kdms.length > 1) {
-      const validCnt = data.kdms.filter(x => x.validityState === "active").length;
+    } else if (data.kdms && data.kdms.length >= 1) {
+      let visibleKdms;
+      let missingScreensToRender = [];
+      let scopeBadgeHtml = "";
+
+      if (state.kdmUnmatchedFilterOnly) {
+        visibleKdms = data.kdms.filter(k => !k.matchedCinemaId);
+        scopeBadgeHtml = `<span class="pill pill-red">${esc(T("s_cov_unmatched_cnt", visibleKdms.length))}</span>`;
+      } else if (activeBranchId !== "ALL") {
+        visibleKdms = data.kdms.filter(k => k.matchedCinemaId === activeBranchId);
+        if (activeCovObj && activeCovObj.missingScreens && activeCovObj.missingScreens.length > 0) {
+          missingScreensToRender = activeCovObj.missingScreens;
+        }
+        const bLabel = (activeCovObj && activeCovObj.cinemaName) || data.activeCinemaName || "";
+        if (bLabel) {
+          scopeBadgeHtml = `<span class="pill pill-blue">${esc(bLabel)}</span>`;
+        }
+      } else {
+        visibleKdms = data.kdms.slice();
+        (data.cinemaCoverages || []).forEach(cov => {
+          if (cov.missingScreens && cov.missingScreens.length > 0) {
+            missingScreensToRender = missingScreensToRender.concat(cov.missingScreens);
+          }
+        });
+      }
+
+      // Sort: failed/expired/mismatched KDMs FIRST, then by Cinema Name -> Salon Number!
+      visibleKdms = visibleKdms.slice().sort((a, b) => {
+        const pa = isKdmProblematic(a) ? 0 : 1;
+        const pb = isKdmProblematic(b) ? 0 : 1;
+        if (pa !== pb) return pa - pb;
+        const ca = String(a.matchedCinemaName || "\uffff");
+        const cb = String(b.matchedCinemaName || "\uffff");
+        const cCmp = ca.localeCompare(cb, state.lang);
+        if (cCmp !== 0) return cCmp;
+        const sa = typeof a.matchedScreenSortOrder === "number" ? a.matchedScreenSortOrder : 999;
+        const sb = typeof b.matchedScreenSortOrder === "number" ? b.matchedScreenSortOrder : 999;
+        return sa - sb;
+      });
+
+      const okCnt = visibleKdms.filter(x => !isKdmProblematic(x)).length;
+      const denomCnt = visibleKdms.length + missingScreensToRender.length;
+      const allHealthy = denomCnt > 0 && okCnt === denomCnt;
+
+      const missingRowsHtml = missingScreensToRender.map(ms => {
+        const hallDisp = activeBranchId !== "ALL" ? ms.screenName : (ms.fullDisplayName || ms.screenName);
+        return `
+          <div class="kdm-row-card mismatched">
+            <div class="kdm-row-top">
+              <span class="kv-val selectable"><span class="pill pill-red" style="margin-right:6px;">${esc(hallDisp)}</span>${esc(ms.manufacturer)} · ${esc(ms.modelLabel)} (${esc(ms.serialDisplay)})</span>
+              <span class="pill pill-red">${esc(T("s_kdm_missing_badge"))}</span>
+            </div>
+            <div class="kdm-row-bot">
+              <span class="selectable" style="color:#96271b; font-weight:600;">${esc(ms.cinemaName ? (ms.cinemaName + " · " + ms.screenName) : ms.screenName)}</span>
+              <span class="selectable">dnQ: ${esc(ms.deviceDnQualifier)}</span>
+            </div>
+          </div>`;
+      }).join("");
+
+      const kdmRowsHtml = visibleKdms.map((k, idx) => {
+        const dispScreenLabel = (activeBranchId !== "ALL" && k.matchedScreenShortName)
+          ? k.matchedScreenShortName
+          : k.matchedScreenName;
+
+        let tagTxt = k.validityBadgeText;
+        let tagCls = k.validityState === "active" ? "pill-green" : "pill-red";
+        let rowCls = "";
+
+        if (k.cplMatchState === "mismatch") {
+          tagTxt = T("tag_cpl_err");
+          tagCls = "pill-red";
+          rowCls = "mismatched";
+        } else if (k.cplMatchState === "missing_keys") {
+          tagTxt = T("s_kdm_missing_keys_badge");
+          tagCls = "pill-red";
+          rowCls = "mismatched";
+        } else if (k.pemMatchState === "mismatch") {
+          tagTxt = T("kdm_hall_none");
+          tagCls = "pill-red";
+          rowCls = "mismatched";
+        } else if (k.validityState === "expired") {
+          tagTxt = k.validityBadgeText;
+          tagCls = "pill-red";
+          rowCls = "mismatched";
+        } else if (k.cplMatchState === "matched" && k.pemMatchState === "matched") {
+          tagTxt = dispScreenLabel ? `✓ ${dispScreenLabel} · CPL + PEM` : T("tag_cpl_pem_ok");
+          tagCls = "pill-green";
+          rowCls = "matched-pem";
+        } else if (k.pemMatchState === "matched" && k.cplMatchState === "none") {
+          tagTxt = T("kdm_hall_ok", dispScreenLabel || "PEM");
+          tagCls = "pill-green";
+          rowCls = "matched-pem";
+        } else if (k.cplMatchState === "matched") {
+          tagTxt = T("tag_cpl_ok");
+          tagCls = "pill-blue";
+        }
+
+        const hallPillCls = rowCls === "mismatched" ? "pill-red" : "pill-green";
+        const hallPrefix = dispScreenLabel
+          ? `<span class="pill ${hallPillCls}" style="margin-right:6px;">${esc(dispScreenLabel)}</span>`
+          : "";
+        return `
+          <div class="kdm-row-card ${rowCls}">
+            <div class="kdm-row-top">
+              <span class="kv-val selectable">${String(idx + 1).padStart(2, "0")}&nbsp;&nbsp;${hallPrefix}${esc(k.mediablock.manufacturer)} · ${esc(k.mediablock.modelLabel)} (${esc(k.mediablock.serialDisplay)})</span>
+              <span class="pill ${tagCls}">${esc(tagTxt)}</span>
+            </div>
+            <div class="kdm-row-bot">
+              <span class="selectable">${esc(k.windowCompactText)}</span>
+              <span class="selectable">dnQ: ${esc(k.mediablock.deviceDnQualifier)}</span>
+            </div>
+          </div>`;
+      }).join("");
+
+      const emptyBranchHtml = (!missingRowsHtml && !kdmRowsHtml)
+        ? `<div class="empty-hint" style="padding:14px 4px;">${esc(T("s_kdm_empty_branch"))}</div>`
+        : "";
+
       html += `
         <div class="detail-card kdm-scroll-card">
           <div class="detail-head">
             <div class="detail-head-left">
               <span class="pill pill-kdm">KDM</span>
               <span class="detail-title">${esc(T("kdm_details"))}</span>
-              <span class="pill pill-muted">${data.kdms.length} KDM · ${esc(T("lbl_scrollable"))}</span>
+              ${scopeBadgeHtml}
+              <span class="pill pill-muted">${visibleKdms.length} KDM</span>
             </div>
-            <span class="pill ${validCnt === data.kdms.length ? "pill-green" : "pill-amber"}">${validCnt} / ${data.kdms.length} ${esc(T("lbl_valid_cnt"))}</span>
+            <span class="pill ${allHealthy ? "pill-green" : "pill-amber"}">${okCnt} / ${denomCnt} ${esc(T("lbl_valid_cnt"))}</span>
           </div>
           <div class="kdm-list-viewport">
-            ${data.kdms.map((k, idx) => {
-              let tagTxt = k.validityBadgeText;
-              let tagCls = k.validityState === "active" ? "pill-green" : "pill-red";
-              let rowCls = "";
-              if (k.cplMatchState === "matched" && k.pemMatchState === "matched") {
-                tagTxt = k.matchedScreenName ? `✓ ${k.matchedScreenName} · CPL + PEM` : T("tag_cpl_pem_ok");
-                tagCls = "pill-green";
-                rowCls = "matched-pem";
-              } else if (k.pemMatchState === "matched" && k.cplMatchState === "none") {
-                tagTxt = T("kdm_hall_ok", k.matchedScreenName || "PEM");
-                tagCls = "pill-green";
-                rowCls = "matched-pem";
-              } else if (k.cplMatchState === "matched" && k.pemMatchState === "mismatch") {
-                tagTxt = T("kdm_hall_none");
-                tagCls = "pill-amber";
-              } else if (k.cplMatchState === "matched") {
-                tagTxt = T("tag_cpl_ok");
-                tagCls = "pill-blue";
-              } else if (k.cplMatchState === "mismatch" || k.cplMatchState === "missing_keys") {
-                tagTxt = T("tag_cpl_err");
-                tagCls = "pill-red";
-                rowCls = "mismatched";
-              } else if (k.pemMatchState === "mismatch") {
-                tagTxt = T("kdm_hall_none");
-                tagCls = "pill-red";
-                rowCls = "mismatched";
-              }
-              const hallPrefix = k.matchedScreenName
-                ? `<span class="pill pill-green" style="margin-right:6px;">${esc(k.matchedScreenName)}</span>`
-                : "";
-              return `
-                <div class="kdm-row-card ${rowCls}">
-                  <div class="kdm-row-top">
-                    <span class="kv-val selectable">${String(idx + 1).padStart(2, "0")}&nbsp;&nbsp;${hallPrefix}${esc(k.mediablock.manufacturer)} · ${esc(k.mediablock.modelLabel)} (${esc(k.mediablock.serialDisplay)})</span>
-                    <span class="pill ${tagCls}">${esc(tagTxt)}</span>
-                  </div>
-                  <div class="kdm-row-bot">
-                    <span class="selectable">${esc(k.windowCompactText)}</span>
-                    <span class="selectable">dnQ: ${esc(k.mediablock.deviceDnQualifier)}</span>
-                  </div>
-                </div>`;
-            }).join("")}
+            ${missingRowsHtml}
+            ${kdmRowsHtml}
+            ${emptyBranchHtml}
           </div>
         </div>`;
     }
@@ -457,30 +642,210 @@
     rightEl.innerHTML = html;
 
     rightEl.querySelectorAll("[data-save-loaded-pem]").forEach(btn => {
-      btn.addEventListener("click", () => send("vault_save_loaded_pem", { path: btn.dataset.saveLoadedPem }));
+      btn.addEventListener("click", () => {
+        const cid = state.vaultData && state.vaultData.activeCinemaId !== "ALL" ? state.vaultData.activeCinemaId : null;
+        send("vault_save_loaded_pem", { path: btn.dataset.saveLoadedPem, cinemaId: cid });
+      });
+    });
+
+    rightEl.querySelectorAll("[data-copy-missing-raw]").forEach(btn => {
+      btn.addEventListener("click", e => {
+        e.stopPropagation();
+        send("copy_text", { text: btn.dataset.copyMissingRaw });
+      });
+    });
+
+    rightEl.querySelectorAll("[data-select-branch]").forEach(el => {
+      el.addEventListener("click", () => {
+        const target = el.dataset.selectBranch;
+        if (target === "__UNMATCHED__") {
+          state.kdmUnmatchedFilterOnly = !state.kdmUnmatchedFilterOnly;
+          renderSimple(state.simpleData);
+          return;
+        }
+        state.kdmUnmatchedFilterOnly = false;
+        const curActive = (state.simpleData && state.simpleData.activeCinemaId) || "ALL";
+        const nextId = (target === "ALL" || target === curActive) ? "ALL" : target;
+        send("vault_set_active_cinema", { cinemaId: nextId });
+      });
     });
   }
 
-  // ---------------- TAB 2B: SALONLARIM (.PEM) ----------------
-  document.getElementById("btnVaultPickFiles").addEventListener("click", () => send("vault_pick_files"));
-  document.getElementById("btnVaultPickFolder").addEventListener("click", () => send("vault_pick_folder"));
+  // ---------------- TAB 2B: SİNEMALARIM & SALONLAR (.PEM) ----------------
+  function currentSpecificVaultCinemaId() {
+    const cid = state.vaultData && state.vaultData.activeCinemaId;
+    return cid && cid !== "ALL" ? cid : null;
+  }
+
+  const btnVaultMerkut = document.getElementById("btnVaultPickMerkut");
+  if (btnVaultMerkut) btnVaultMerkut.addEventListener("click", () => send("vault_pick_merkut"));
+
+  document.getElementById("btnVaultPickFiles").addEventListener("click", () => {
+    send("vault_pick_files", { cinemaId: currentSpecificVaultCinemaId() });
+  });
+  document.getElementById("btnVaultPickFolder").addEventListener("click", () => {
+    send("vault_pick_folder", { cinemaId: currentSpecificVaultCinemaId() });
+  });
+  const btnVaultExport = document.getElementById("btnVaultExportChain");
+  if (btnVaultExport) {
+    btnVaultExport.addEventListener("click", () => send("vault_export_chain", { cinemaId: "ALL" }));
+  }
   document.getElementById("btnVaultClearAll").addEventListener("click", () => send("vault_clear_all"));
 
+  // New Cinema Modal wiring
+  function openNewCinemaModal() {
+    const modal = document.getElementById("cinemaModal");
+    const inpName = document.getElementById("inpNewCinemaName");
+    const inpCity = document.getElementById("inpNewCinemaCity");
+    const inpMail = document.getElementById("inpNewCinemaEmail");
+    inpName.placeholder = T("v_ph_cinema_name");
+    inpCity.placeholder = T("v_ph_city");
+    inpMail.placeholder = T("v_ph_kdm_email");
+    inpName.value = "";
+    inpCity.value = "";
+    inpMail.value = "";
+    modal.classList.remove("hidden");
+    setTimeout(() => inpName.focus(), 40);
+  }
+  function closeNewCinemaModal() {
+    document.getElementById("cinemaModal").classList.add("hidden");
+  }
+  function submitNewCinemaModal() {
+    const cName = document.getElementById("inpNewCinemaName").value.trim();
+    const city = document.getElementById("inpNewCinemaCity").value.trim();
+    const mail = document.getElementById("inpNewCinemaEmail").value.trim();
+    closeNewCinemaModal();
+    send("vault_create_cinema", { cinemaName: cName, city, kdmEmail: mail });
+  }
+  document.getElementById("btnCloseCinemaModal").addEventListener("click", closeNewCinemaModal);
+  document.getElementById("btnCloseCinemaModal2").addEventListener("click", closeNewCinemaModal);
+  document.getElementById("btnCreateCinemaConfirm").addEventListener("click", submitNewCinemaModal);
+  document.getElementById("inpNewCinemaName").addEventListener("keydown", e => {
+    if (e.key === "Enter") submitNewCinemaModal();
+  });
+
   function renderVault(vData) {
-    state.vaultData = vData || { screens: [], summaryText: "" };
+    state.vaultData = vData || { activeCinemaId: "ALL", totalCinemaCount: 0, totalScreenCount: 0, cinemas: [], screens: [], summaryText: "" };
+    state.confirmDeleteCinemaId = "";
+    const cinemas = state.vaultData.cinemas || [];
     const screens = state.vaultData.screens || [];
+    const activeCid = state.vaultData.activeCinemaId || "ALL";
+    const totalScreenCount = typeof state.vaultData.totalScreenCount === "number" ? state.vaultData.totalScreenCount : screens.length;
 
     const navBadge = document.getElementById("navHallsCount");
-    if (navBadge) navBadge.textContent = String(screens.length);
+    if (navBadge) navBadge.textContent = String(totalScreenCount);
+
+    refreshSimpleScopeBar();
 
     document.getElementById("vaultFooterStatus").textContent = state.vaultData.summaryText || "";
-    document.getElementById("btnVaultClearAll").classList.toggle("hidden", screens.length === 0);
+    document.getElementById("btnVaultClearAll").classList.toggle("hidden", cinemas.length === 0 && totalScreenCount === 0);
+    if (btnVaultExport) btnVaultExport.classList.toggle("hidden", totalScreenCount === 0);
+
+    // 1) Render Cinema Tabs Strip
+    const tabsEl = document.getElementById("vaultCinemaTabs");
+    if (tabsEl) {
+      let tabsHtml = "";
+      if (cinemas.length >= 2) {
+        tabsHtml += `<button class="cinema-tab-btn${activeCid === "ALL" ? " active" : ""}" data-cinema-tab="ALL">
+          <span>${esc(T("v_tab_all"))}</span>
+          <span class="cinema-tab-cnt">${totalScreenCount}</span>
+        </button>`;
+      }
+      cinemas.forEach(c => {
+        const isAct = c.id === activeCid || (cinemas.length === 1 && activeCid === "ALL");
+        const mkBadge = c.sourceTag === "MERKUT" ? `<span class="cinema-tab-merkut">MERKÜT</span>` : "";
+        tabsHtml += `<button class="cinema-tab-btn${isAct ? " active" : ""}" data-cinema-tab="${esc(c.id)}">
+          <span>${esc(c.cinemaName)}</span>
+          ${mkBadge}
+          <span class="cinema-tab-cnt">${c.screenCount}</span>
+        </button>`;
+      });
+      tabsHtml += `<button class="cinema-tab-btn cinema-tab-add" id="btnVaultAddCinemaTab">${esc(T("v_btn_new_cinema"))}</button>`;
+      tabsEl.innerHTML = tabsHtml;
+
+      tabsEl.querySelectorAll("[data-cinema-tab]").forEach(btn => {
+        btn.addEventListener("click", () => send("vault_set_active_cinema", { cinemaId: btn.dataset.cinemaTab }));
+      });
+      const btnAddTab = document.getElementById("btnVaultAddCinemaTab");
+      if (btnAddTab) btnAddTab.addEventListener("click", openNewCinemaModal);
+    }
+
+    // 2) Render Active Cinema Metadata Bar (when a single cinema is selected)
+    const metaBar = document.getElementById("vaultCinemaMetaBar");
+    const activeCinObj = cinemas.find(c => c.id === activeCid) || (cinemas.length === 1 ? cinemas[0] : null);
+    if (metaBar) {
+      if (activeCinObj && activeCid !== "ALL") {
+        metaBar.classList.remove("hidden");
+        metaBar.innerHTML = `
+          <div class="vault-cmeta-fields">
+            <input type="text" class="vault-cmeta-inp inp-cname" id="inpActiveCinName" value="${esc(activeCinObj.cinemaName)}" title="${esc(T("v_lbl_cinema_name"))}" />
+            <input type="text" class="vault-cmeta-inp inp-ccity" id="inpActiveCinCity" value="${esc(activeCinObj.city || "")}" placeholder="${esc(T("v_cmeta_city_ph"))}" />
+            <input type="text" class="vault-cmeta-inp inp-cmail" id="inpActiveCinMail" value="${esc(activeCinObj.kdmEmail || "")}" placeholder="${esc(T("v_cmeta_mail_ph"))}" />
+          </div>
+          <div class="vault-cmeta-actions">
+            ${screens.length > 0 ? `<button class="btn-mini" id="btnCopyEntireCinema">${esc(T("v_btn_copy_cinema"))}</button>` : ""}
+            <button class="btn-mini btn-mini-danger" id="btnDeleteActiveCinema">${esc(T("v_btn_del_cinema"))}</button>
+          </div>`;
+
+        const pushCinemaMeta = () => {
+          const nm = document.getElementById("inpActiveCinName").value.trim();
+          const ct = document.getElementById("inpActiveCinCity").value.trim();
+          const ml = document.getElementById("inpActiveCinMail").value.trim();
+          if (nm) send("vault_update_cinema", { cinemaId: activeCinObj.id, cinemaName: nm, city: ct, kdmEmail: ml });
+        };
+        ["inpActiveCinName", "inpActiveCinCity", "inpActiveCinMail"].forEach(id => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.addEventListener("change", pushCinemaMeta);
+          el.addEventListener("keydown", e => { if (e.key === "Enter") el.blur(); });
+        });
+
+        const btnCopyCin = document.getElementById("btnCopyEntireCinema");
+        if (btnCopyCin) {
+          btnCopyCin.addEventListener("click", () => {
+            const headParts = [activeCinObj.cinemaName];
+            if (activeCinObj.city) headParts.push(activeCinObj.city);
+            if (activeCinObj.kdmEmail) headParts.push("KDM: " + activeCinObj.kdmEmail);
+            const lines = [headParts.join(" · ")];
+            screens.forEach(s => {
+              const cSn = stripHexFromSerial(s.mediablock.serialDisplay);
+              const extras = [];
+              if (s.soundFormat) extras.push(s.soundFormat);
+              if (s.screenFormat) extras.push(s.screenFormat);
+              if (s.seatCount) extras.push(s.seatCount + " " + T("v_seats_word"));
+              const extSuffix = extras.length ? " (" + extras.join(" · ") + ")" : "";
+              lines.push(`- ${s.screenName}${extSuffix} | ${s.mediablock.manufacturer} ${s.mediablock.modelLabel} | MediaBlock: ${cSn}`);
+            });
+            send("copy_text", { text: lines.join("\n") });
+          });
+        }
+
+        const btnDelCin = document.getElementById("btnDeleteActiveCinema");
+        if (btnDelCin) {
+          btnDelCin.addEventListener("click", () => {
+            if (state.confirmDeleteCinemaId !== activeCinObj.id) {
+              state.confirmDeleteCinemaId = activeCinObj.id;
+              btnDelCin.textContent = T("v_btn_del_confirm");
+              return;
+            }
+            send("vault_delete_cinema", { cinemaId: activeCinObj.id });
+          });
+        }
+      } else {
+        metaBar.classList.add("hidden");
+        metaBar.innerHTML = "";
+      }
+    }
 
     const emptyEl = document.getElementById("vaultEmptyState");
     const gridEl = document.getElementById("vaultCardsGrid");
 
     if (screens.length === 0) {
       emptyEl.classList.remove("hidden");
+      const subEl = emptyEl.querySelector(".empty-results-sub");
+      if (subEl) {
+        subEl.innerHTML = cinemas.length > 0 ? esc(T("v_empty_cinema_sub")) : T("v_empty_sub");
+      }
       gridEl.classList.add("hidden");
       gridEl.innerHTML = "";
       return;
@@ -489,18 +854,40 @@
     emptyEl.classList.add("hidden");
     gridEl.classList.remove("hidden");
 
+    const showCinemaBadgeOnCard = activeCid === "ALL" && cinemas.length >= 2;
+
     gridEl.innerHTML = screens.map(s => {
       const vCls = s.validityState === "valid" ? "pill-green" : "pill-red";
       const cleanSn = stripHexFromSerial(s.mediablock.serialDisplay);
       const fileTip = s.originalFileName + (s.addedAtText ? " · " + s.addedAtText : "");
+      const cinBadge = showCinemaBadgeOnCard && s.cinemaName
+        ? `<span class="vault-cinema-pill" title="${esc(s.cinemaName)}">${esc(s.cinemaName)}</span>`
+        : "";
+
+      const techChips = [];
+      if (s.screenFormat) techChips.push(s.screenFormat);
+      if (s.soundFormat) techChips.push(s.soundFormat);
+      if (s.seatCount) techChips.push(`${s.seatCount} ${T("v_seats_word")}`);
+      if (s.projectorSummary) techChips.push(s.projectorSummary);
+      const techRowHtml = techChips.length > 0
+        ? `<div class="vault-tech-tags">${techChips.map(tc => `<span class="vault-tech-tag selectable">${esc(tc)}</span>`).join("")}</div>`
+        : "";
+
+      const copyScreenTitle = (cinemas.length >= 2 || (activeCinObj && !activeCinObj.isDefaultCinema)) && s.cinemaName
+        ? `${s.cinemaName} — ${s.screenName}`
+        : s.screenName;
+
       return `
         <div class="vault-card">
           <div class="vault-card-head">
             <div class="vault-name-wrap">
+              ${cinBadge}
               <input type="text" class="vault-name-inp" data-vault-rename="${esc(s.id)}" value="${esc(s.screenName)}" title="${esc(T("v_name_tip"))}" />
             </div>
             <span class="pill ${vCls}">${esc(s.validityBadgeText)}</span>
           </div>
+
+          ${techRowHtml}
 
           <div class="vault-meta-grid">
             <div><div class="kv-lbl">${esc(T("lbl_brand"))}</div><div class="kv-val selectable">${esc(s.mediablock.manufacturer)}</div></div>
@@ -509,12 +896,13 @@
           </div>
 
           <div class="vault-copy-row">
-            <button class="btn-mini btn-copy-hall" data-copy-hall="${esc(s.id)}" data-screen="${esc(s.screenName)}" data-brand="${esc(s.mediablock.manufacturer)}" data-model="${esc(s.mediablock.modelLabel)}" data-sn="${esc(cleanSn)}">${esc(T("v_btn_copy_info"))}</button>
+            <button class="btn-mini btn-copy-hall" data-copy-hall="${esc(s.id)}" data-cinema="${esc(s.cinemaName || "")}" data-use-cin="${(cinemas.length >= 2 || (activeCinObj && !activeCinObj.isDefaultCinema)) ? "1" : "0"}" data-screen="${esc(copyScreenTitle)}" data-brand="${esc(s.mediablock.manufacturer)}" data-model="${esc(s.mediablock.modelLabel)}" data-sn="${esc(cleanSn)}">${esc(T("v_btn_copy_info"))}</button>
           </div>
 
           <div class="vault-card-foot">
             <div class="mono-line vault-dnq-foot selectable" title="${esc(s.mediablock.deviceDnQualifier)}"><strong>${esc(T("lbl_dev_dnq"))}</strong> ${esc(s.mediablock.deviceDnQualifier)}</div>
             <div class="vault-foot-btns">
+              <button class="btn-mini" data-vault-move="${esc(s.id)}">${esc(T("v_btn_move_dev"))}</button>
               <button class="btn-mini" data-vault-replace="${esc(s.id)}" title="${esc(fileTip)}">${esc(T("v_btn_replace"))}</button>
               <button class="btn-mini btn-mini-danger" data-vault-remove="${esc(s.id)}">${esc(T("v_btn_delete"))}</button>
             </div>
@@ -536,7 +924,10 @@
       btn.addEventListener("click", () => {
         const card = btn.closest(".vault-card");
         const nameInp = card ? card.querySelector("[data-vault-rename]") : null;
-        const screenLabel = (nameInp && nameInp.value.trim()) ? nameInp.value.trim() : (btn.dataset.screen || "");
+        const rawScr = (nameInp && nameInp.value.trim()) ? nameInp.value.trim() : "";
+        const screenLabel = (btn.dataset.useCin === "1" && btn.dataset.cinema && rawScr)
+          ? `${btn.dataset.cinema} — ${rawScr}`
+          : (rawScr || btn.dataset.screen || "");
         const copyLine = T("v_copy_tpl")
           .replace("{0}", screenLabel)
           .replace("{1}", btn.dataset.brand || "-")
@@ -544,6 +935,10 @@
           .replace("{3}", btn.dataset.sn || "-");
         send("copy_text", { text: copyLine });
       });
+    });
+
+    gridEl.querySelectorAll("[data-vault-move]").forEach(btn => {
+      btn.addEventListener("click", () => openManualMoveDeviceModal(btn.dataset.vaultMove));
     });
 
     gridEl.querySelectorAll("[data-vault-replace]").forEach(btn => {
@@ -554,6 +949,228 @@
       btn.addEventListener("click", () => send("vault_remove", { id: btn.dataset.vaultRemove }));
     });
   }
+
+  // ---------------- DEVICE MOVE & CROSS-CINEMA CONFLICT MODAL ----------------
+  function guessNextScreenNameForCinema(cinemaId) {
+    const allScr = (state.vaultData && state.vaultData.allScreens) || (state.vaultData && state.vaultData.screens) || [];
+    const word = state.lang === "tr" ? "Salon" : (state.lang === "de" ? "Saal" : (state.lang === "es" ? "Sala" : "Screen"));
+    if (!cinemaId || cinemaId === "__NEW__") return `${word} 1`;
+    const cScreens = allScr.filter(s => s.cinemaId === cinemaId);
+    const used = new Set();
+    cScreens.forEach(s => {
+      const m = String(s.screenName || "").match(/(\d{1,3})/);
+      if (m) used.add(parseInt(m[1], 10));
+    });
+    for (let i = 1; i <= 99; i++) {
+      if (!used.has(i)) return `${word} ${i}`;
+    }
+    return `${word} ${cScreens.length + 1}`;
+  }
+
+  function openManualMoveDeviceModal(sourceScreenId) {
+    const allScr = (state.vaultData && state.vaultData.allScreens) || (state.vaultData && state.vaultData.screens) || [];
+    const src = allScr.find(s => s.id === sourceScreenId);
+    if (!src) return;
+    const cinemas = (state.vaultData && state.vaultData.cinemas) || [];
+    const otherCin = cinemas.find(c => c.id !== src.cinemaId);
+    const defaultTargetCid = otherCin ? otherCin.id : (cinemas.length === 1 ? "__NEW__" : src.cinemaId);
+
+    state.moveQueue = [{
+      isConflict: false,
+      sourceScreenId: src.id,
+      existingCinemaId: src.cinemaId,
+      existingCinemaName: src.cinemaName || "",
+      existingScreenName: src.screenName || "",
+      targetCinemaId: defaultTargetCid,
+      targetScreenId: "NEW",
+      suggestedNewScreenName: guessNextScreenNameForCinema(defaultTargetCid),
+      incomingRawCertBase64: "",
+      incomingFileName: "",
+      deviceBrandModel: `${src.mediablock.manufacturer} ${src.mediablock.modelLabel}`.trim(),
+      deviceSerial: stripHexFromSerial(src.mediablock.serialDisplay)
+    }];
+    presentNextMoveModalItem();
+  }
+
+  function enqueueVaultConflicts(conflicts) {
+    if (!conflicts || !conflicts.length) return;
+    state.moveQueue = conflicts.map(c => ({
+      isConflict: true,
+      sourceScreenId: c.existingScreenId,
+      existingCinemaId: c.existingCinemaId,
+      existingCinemaName: c.existingCinemaName || "",
+      existingScreenName: c.existingScreenName || "",
+      targetCinemaId: c.targetCinemaId || "",
+      targetScreenId: c.targetScreenId || "NEW",
+      suggestedNewScreenName: c.suggestedNewScreenName || guessNextScreenNameForCinema(c.targetCinemaId),
+      incomingRawCertBase64: c.incomingRawCertBase64 || "",
+      incomingFileName: c.incomingFileName || "",
+      deviceBrandModel: c.incomingMediablock ? `${c.incomingMediablock.manufacturer} ${c.incomingMediablock.modelLabel}`.trim() : "",
+      deviceSerial: c.incomingMediablock ? stripHexFromSerial(c.incomingMediablock.serialDisplay) : "-"
+    }));
+    presentNextMoveModalItem();
+  }
+
+  function presentNextMoveModalItem() {
+    const modal = document.getElementById("moveDeviceModal");
+    if (!state.moveQueue || state.moveQueue.length === 0) {
+      state.activeMoveCtx = null;
+      if (modal) modal.classList.add("hidden");
+      return;
+    }
+
+    const ctx = state.moveQueue[0];
+    state.activeMoveCtx = ctx;
+
+    const badgeEl = document.getElementById("moveModalBadge");
+    const titleEl = document.getElementById("moveModalTitle");
+    const bannerEl = document.getElementById("moveSourceBanner");
+    const counterEl = document.getElementById("moveQueueCounter");
+
+    if (ctx.isConflict) {
+      badgeEl.className = "pill pill-amber";
+      badgeEl.textContent = T("mv_badge_conflict");
+      titleEl.textContent = T("mv_title_conflict");
+      bannerEl.className = "move-source-banner is-conflict selectable";
+      bannerEl.textContent = T("mv_banner_conflict", ctx.deviceBrandModel, ctx.deviceSerial, ctx.existingCinemaName, ctx.existingScreenName);
+    } else {
+      badgeEl.className = "pill pill-blue";
+      badgeEl.textContent = T("mv_badge_move");
+      titleEl.textContent = T("mv_title_move");
+      bannerEl.className = "move-source-banner selectable";
+      bannerEl.textContent = T("mv_banner_move", ctx.deviceBrandModel, ctx.deviceSerial, ctx.existingCinemaName, ctx.existingScreenName);
+    }
+
+    counterEl.textContent = state.moveQueue.length > 1 ? `1 / ${state.moveQueue.length}` : "";
+
+    const cinemas = (state.vaultData && state.vaultData.cinemas) || [];
+    const selCin = document.getElementById("selMoveTargetCinema");
+    let cinOpts = cinemas.map(c => {
+      const sel = c.id === ctx.targetCinemaId ? " selected" : "";
+      return `<option value="${esc(c.id)}"${sel}>${esc(c.cinemaName)} (${c.screenCount})</option>`;
+    }).join("");
+    cinOpts += `<option value="__NEW__"${ctx.targetCinemaId === "__NEW__" ? " selected" : ""}>${esc(T("mv_opt_new_cinema"))}</option>`;
+    selCin.innerHTML = cinOpts;
+
+    const inpNewCin = document.getElementById("inpMoveNewCinemaName");
+    inpNewCin.placeholder = T("v_ph_cinema_name");
+    inpNewCin.value = "";
+
+    populateMoveTargetScreens(ctx.targetScreenId, ctx.suggestedNewScreenName);
+    modal.classList.remove("hidden");
+  }
+
+  function populateMoveTargetScreens(preferredScreenId, preferredNewName) {
+    const ctx = state.activeMoveCtx;
+    if (!ctx) return;
+    const selCinVal = document.getElementById("selMoveTargetCinema").value;
+    const wrapNewCin = document.getElementById("wrapMoveNewCinemaName");
+    wrapNewCin.classList.toggle("hidden", selCinVal !== "__NEW__");
+
+    const allScr = (state.vaultData && state.vaultData.allScreens) || (state.vaultData && state.vaultData.screens) || [];
+    const targetScreens = selCinVal === "__NEW__"
+      ? []
+      : allScr.filter(s => s.cinemaId === selCinVal && s.id !== ctx.sourceScreenId);
+
+    const nextNewLabel = preferredNewName || guessNextScreenNameForCinema(selCinVal);
+    const selScr = document.getElementById("selMoveTargetScreen");
+    let scrOpts = "";
+    const hasPreferredExisting = preferredScreenId && preferredScreenId !== "NEW" && targetScreens.some(s => s.id === preferredScreenId);
+
+    targetScreens.forEach(s => {
+      const cSn = stripHexFromSerial(s.mediablock.serialDisplay);
+      const bm = `${s.mediablock.manufacturer} ${s.mediablock.modelLabel}`.trim();
+      const sel = hasPreferredExisting && s.id === preferredScreenId ? " selected" : "";
+      scrOpts += `<option value="${esc(s.id)}" data-sn="${esc(cSn)}" data-bm="${esc(bm)}" data-sname="${esc(s.screenName)}"${sel}>${esc(T("mv_opt_overwrite_screen", s.screenName, cSn, bm))}</option>`;
+    });
+    scrOpts += `<option value="NEW"${!hasPreferredExisting ? " selected" : ""}>${esc(T("mv_opt_new_screen", nextNewLabel))}</option>`;
+    selScr.innerHTML = scrOpts;
+
+    const inpNewScr = document.getElementById("inpMoveNewScreenName");
+    inpNewScr.value = nextNewLabel;
+
+    refreshMoveImpactWarning();
+  }
+
+  function refreshMoveImpactWarning() {
+    const ctx = state.activeMoveCtx;
+    if (!ctx) return;
+
+    const selCin = document.getElementById("selMoveTargetCinema");
+    const selCinVal = selCin.value;
+    const cinemas = (state.vaultData && state.vaultData.cinemas) || [];
+    const cinObj = cinemas.find(c => c.id === selCinVal);
+    const dstCinName = selCinVal === "__NEW__"
+      ? (document.getElementById("inpMoveNewCinemaName").value.trim() || T("v_modal_badge"))
+      : (cinObj ? cinObj.cinemaName : "");
+
+    const selScr = document.getElementById("selMoveTargetScreen");
+    const selScrVal = selScr.value;
+    const isNewScr = !selScrVal || selScrVal === "NEW";
+    document.getElementById("wrapMoveNewScreenName").classList.toggle("hidden", !isNewScr);
+
+    const impactBox = document.getElementById("moveImpactBox");
+    const btnConfirm = document.getElementById("btnConfirmMoveModal");
+
+    if (!isNewScr) {
+      const opt = selScr.options[selScr.selectedIndex];
+      const dstScrName = (opt && opt.dataset.sname) || "";
+      const existingSn = (opt && opt.dataset.sn) || "-";
+      const existingBm = (opt && opt.dataset.bm) || "";
+      const snWithModel = existingBm ? `${existingSn} (${existingBm})` : existingSn;
+      impactBox.className = "move-impact-box impact-overwrite selectable";
+      impactBox.textContent = T("mv_impact_overwrite", ctx.existingCinemaName, ctx.existingScreenName, dstCinName, dstScrName, snWithModel);
+      btnConfirm.textContent = T("mv_btn_confirm_overwrite");
+    } else {
+      const newScrName = document.getElementById("inpMoveNewScreenName").value.trim() || guessNextScreenNameForCinema(selCinVal);
+      impactBox.className = "move-impact-box selectable";
+      impactBox.textContent = T("mv_impact_new", ctx.existingCinemaName, ctx.existingScreenName, dstCinName, newScrName, ctx.deviceSerial);
+      btnConfirm.textContent = T("mv_btn_confirm");
+    }
+  }
+
+  function dismissCurrentMoveItem() {
+    if (state.moveQueue && state.moveQueue.length > 0) {
+      state.moveQueue.shift();
+    }
+    presentNextMoveModalItem();
+  }
+
+  function confirmCurrentMoveItem() {
+    const ctx = state.activeMoveCtx;
+    if (!ctx) return;
+
+    const dstCinemaId = document.getElementById("selMoveTargetCinema").value;
+    const newCinemaName = document.getElementById("inpMoveNewCinemaName").value.trim();
+    const dstScreenId = document.getElementById("selMoveTargetScreen").value || "NEW";
+    const newScreenName = document.getElementById("inpMoveNewScreenName").value.trim();
+
+    state.moveQueue.shift();
+    state.activeMoveCtx = null;
+    document.getElementById("moveDeviceModal").classList.add("hidden");
+
+    send("vault_move_device", {
+      sourceScreenId: ctx.sourceScreenId,
+      targetCinemaId: dstCinemaId,
+      newCinemaName,
+      targetScreenId: dstScreenId,
+      newScreenName,
+      incomingRawCertBase64: ctx.incomingRawCertBase64 || "",
+      incomingFileName: ctx.incomingFileName || ""
+    });
+
+    if (state.moveQueue.length > 0) {
+      setTimeout(presentNextMoveModalItem, 160);
+    }
+  }
+
+  document.getElementById("selMoveTargetCinema").addEventListener("change", () => populateMoveTargetScreens("NEW", ""));
+  document.getElementById("selMoveTargetScreen").addEventListener("change", refreshMoveImpactWarning);
+  document.getElementById("inpMoveNewScreenName").addEventListener("input", refreshMoveImpactWarning);
+  document.getElementById("inpMoveNewCinemaName").addEventListener("input", refreshMoveImpactWarning);
+  document.getElementById("btnCloseMoveModal").addEventListener("click", dismissCurrentMoveItem);
+  document.getElementById("btnCancelMoveModal").addEventListener("click", dismissCurrentMoveItem);
+  document.getElementById("btnConfirmMoveModal").addEventListener("click", confirmCurrentMoveItem);
 
   // ---------------- TAB 2: AYRINTILI İNCELEME & HIZ TESTİ ----------------
   function resetDeepVisualsOnly() {
@@ -1085,6 +1702,11 @@
 
         case "vault_result":
           renderVault(p);
+          if (p && p.conflicts && p.conflicts.length > 0) {
+            enqueueVaultConflicts(p.conflicts);
+          } else if (state.moveQueue && state.moveQueue.length > 0 && !state.activeMoveCtx) {
+            presentNextMoveModalItem();
+          }
           break;
 
         case "simple_result":

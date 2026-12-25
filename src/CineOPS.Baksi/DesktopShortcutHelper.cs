@@ -34,6 +34,34 @@ namespace CineOPS.Baksi
             IntPtr dwItem1,
             IntPtr dwItem2);
 
+        [DllImport("shell32.dll", EntryPoint = "SHChangeNotify", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        private static extern void SHChangeNotifyPath(
+            int wEventId,
+            uint uFlags,
+            [MarshalAs(UnmanagedType.LPWStr)] string dwItem1,
+            IntPtr dwItem2);
+
+        public static void NotifyShellExeIconRefresh()
+        {
+            try
+            {
+                string exePath = Environment.ProcessPath;
+                if (!string.IsNullOrWhiteSpace(exePath))
+                {
+                    // SHCNE_UPDATEITEM (0x00002000), SHCNF_PATHW | SHCNF_FLUSHNOWAIT (0x3005)
+                    SHChangeNotifyPath(0x00002000, 0x3005, exePath, IntPtr.Zero);
+                }
+                string lnkPath = GetShortcutPath();
+                if (!string.IsNullOrWhiteSpace(lnkPath) && File.Exists(lnkPath))
+                {
+                    SHChangeNotifyPath(0x00002000, 0x3005, lnkPath, IntPtr.Zero);
+                }
+                // SHCNE_ASSOCCHANGED (0x08000000), SHCNF_IDLIST (0x0000)
+                SHChangeNotify(0x08000000, 0x0000, IntPtr.Zero, IntPtr.Zero);
+            }
+            catch { }
+        }
+
         [ComImport]
         [Guid("00021401-0000-0000-C000-000000000046")]
         private class ShellLinkCoClass

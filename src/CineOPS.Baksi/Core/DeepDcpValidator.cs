@@ -1660,8 +1660,10 @@ namespace CineOPS.Baksi.Core
                                 SavedScreenPemView hitVault = ScreenPemVault.FindMatchingScreen(kdm.Mediablock, vVault);
                                 if (hitVault != null)
                                 {
+                                    kdm.MatchedCinemaId = hitVault.CinemaId;
+                                    kdm.MatchedCinemaName = hitVault.CinemaName;
                                     kdm.MatchedScreenId = hitVault.Id;
-                                    kdm.MatchedScreenName = hitVault.ScreenName;
+                                    kdm.MatchedScreenName = !string.IsNullOrEmpty(hitVault.FullDisplayName) ? hitVault.FullDisplayName : hitVault.ScreenName;
                                     kdm.PemMatchState = "matched";
                                     kdm.PemMatchSource = "vault";
                                 }

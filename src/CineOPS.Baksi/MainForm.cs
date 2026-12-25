@@ -18,7 +18,7 @@ namespace CineOPS.Baksi
 {
     public class MainForm : Form
     {
-        public const string APP_VERSION = "1.3.0";
+        public const string APP_VERSION = "1.4.0";
         public const string GITHUB_REPO_URL = "https://github.com/cineops/baksi";
         public const string GITHUB_API_LATEST = "https://api.github.com/repos/cineops/baksi/releases/latest";
         public const string CINEOPS_WEB_URL = "https://www.cineops.com.tr";
@@ -59,22 +59,26 @@ namespace CineOPS.Baksi
             MinimumSize = new Size(1120, 760);
             BackColor = Color.FromArgb(245, 247, 251);
 
-            string icoPath = Path.Combine(AppContext.BaseDirectory, "Assets", "baksi.ico");
-            if (File.Exists(icoPath))
+            bool iconLoaded = false;
+            try
             {
-                try { Icon = new Icon(icoPath); } catch { }
+                using (Stream s = typeof(MainForm).Assembly.GetManifestResourceStream("Baksi.Assets.baksi.ico"))
+                {
+                    if (s != null) { Icon = new Icon(s); iconLoaded = true; }
+                }
             }
-            else
+            catch { }
+            if (!iconLoaded)
             {
                 try
                 {
-                    using (Stream s = typeof(MainForm).Assembly.GetManifestResourceStream("Baksi.Assets.baksi.ico"))
-                    {
-                        if (s != null) Icon = new Icon(s);
-                    }
+                    string exePath = Environment.ProcessPath;
+                    if (!string.IsNullOrWhiteSpace(exePath) && File.Exists(exePath))
+                        Icon = Icon.ExtractAssociatedIcon(exePath);
                 }
                 catch { }
             }
+            Task.Run(() => DesktopShortcutHelper.NotifyShellExeIconRefresh());
 
             _webView = new WebView2
             {
@@ -185,7 +189,9 @@ namespace CineOPS.Baksi
                 "i18n.js",
                 "app.js",
                 "cineops-logo.svg",
-                "cineops-app-icon-256.svg"
+                "cineops-app-icon-256.svg",
+                "baksi-icon-256.png",
+                "favicon.ico"
             };
 
             var asm = typeof(MainForm).Assembly;
@@ -284,7 +290,8 @@ namespace CineOPS.Baksi
                                     string mode = root.TryGetProperty("mode", out JsonElement mEl) ? mEl.GetString() : "simple";
                                     if (mode == "vault")
                                     {
-                                        ImportIntoVaultAndNotify(droppedPaths);
+                                        string targetCid = root.TryGetProperty("cinemaId", out JsonElement vcEl) ? vcEl.GetString() : null;
+                                        ImportIntoVaultAndNotify(droppedPaths, targetCid);
                                     }
                                     else if (mode == "deep_vf" || mode == "deep_vf2")
                                     {
@@ -396,38 +403,144 @@ namespace CineOPS.Baksi
                             break;
 
                         case "vault_pick_files":
+                            {
+                                string targetCid = root.TryGetProperty("cinemaId", out JsonElement vcEl) ? vcEl.GetString() : null;
+                                using (OpenFileDialog dlg = new OpenFileDialog())
+                                {
+                                    dlg.Title = Loc.Pick(_uiLang,
+                                        "Salonlarım İçin .PEM / .CER / .CRT, MERKÜT .ZIP veya Zincir Yedeği Seçin",
+                                        "Select .PEM / .CER / .CRT, MERKÜT .ZIP, or Chain Backup Files",
+                                        ".PEM / .CER / .CRT, MERKÜT-.ZIP oder Kinoketten-Backup auswählen",
+                                        "Seleccionar .PEM / .CER / .CRT, paquete MERKÜT .ZIP o respaldo de cadena");
+                                    dlg.Filter = "DCI Certificates, MERKÜT ZIP & Chain (*.pem;*.cer;*.crt;*.zip;*.json)|*.pem;*.cer;*.crt;*.zip;*.json|All Files (*.*)|*.*";
+                                    dlg.Multiselect = true;
+                                    if (dlg.ShowDialog(this) == DialogResult.OK)
+                                        ImportIntoVaultAndNotify(dlg.FileNames, targetCid);
+                                }
+                            }
+                            break;
+
+                        case "vault_pick_merkut":
                             using (OpenFileDialog dlg = new OpenFileDialog())
                             {
                                 dlg.Title = Loc.Pick(_uiLang,
-                                    "Salonlarım İçin .PEM / .CER / .CRT veya .ZIP Sertifika Paketlerini Seçin",
-                                    "Select .PEM / .CER / .CRT or .ZIP Certificate Archives for My Screens",
-                                    ".PEM- / .CER- / .CRT- oder .ZIP-Zertifikatspakete für Meine Säle auswählen",
-                                    "Seleccionar certificados .PEM / .CER / .CRT o paquetes .ZIP para Mis Salas");
-                                dlg.Filter = "DCI Certificates & ZIP (*.pem;*.cer;*.crt;*.zip)|*.pem;*.cer;*.crt;*.zip|All Files (*.*)|*.*";
+                                    "MERKÜT Sinema Bilgi Paketi (.ZIP) veya Zincir Yedeği (.json) Seçin",
+                                    "Select MERKÜT Cinema Package (.ZIP) or Chain Backup (.json)",
+                                    "MERKÜT-Kinopaket (.ZIP) oder Kinoketten-Backup (.json) auswählen",
+                                    "Seleccionar paquete de cine MERKÜT (.ZIP) o respaldo de cadena (.json)");
+                                dlg.Filter = "MERKÜT Cinema Package & Chain Backup (*.zip;*.json)|*.zip;*.json|All Files (*.*)|*.*";
                                 dlg.Multiselect = true;
                                 if (dlg.ShowDialog(this) == DialogResult.OK)
-                                    ImportIntoVaultAndNotify(dlg.FileNames);
+                                    ImportIntoVaultAndNotify(dlg.FileNames, null);
                             }
                             break;
 
                         case "vault_pick_folder":
-                            using (FolderBrowserDialog fd = new FolderBrowserDialog())
                             {
-                                fd.Description = Loc.Pick(_uiLang,
-                                    "Salon .PEM Sertifikalarını İçeren Klasörü Seçin",
-                                    "Select Folder Containing Screen .PEM Certificates",
-                                    "Ordner mit Saal-.PEM-Zertifikaten auswählen",
-                                    "Seleccionar carpeta con certificados .PEM de salas");
-                                if (fd.ShowDialog(this) == DialogResult.OK)
-                                    ImportIntoVaultAndNotify(new[] { fd.SelectedPath });
+                                string targetCid = root.TryGetProperty("cinemaId", out JsonElement vcEl) ? vcEl.GetString() : null;
+                                using (FolderBrowserDialog fd = new FolderBrowserDialog())
+                                {
+                                    fd.Description = Loc.Pick(_uiLang,
+                                        "Sinema / Salon .PEM Sertifikalarını İçeren Klasörü Seçin (Alt klasörler otomatik sinema olarak tanınır)",
+                                        "Select Folder Containing Cinema / Screen .PEM Certificates (Subfolders auto-detected as cinemas)",
+                                        "Ordner mit Kino-/Saal-.PEM-Zertifikaten auswählen (Unterordner werden als Kinos erkannt)",
+                                        "Seleccionar carpeta con certificados .PEM (las subcarpetas se detectan como cines)");
+                                    if (fd.ShowDialog(this) == DialogResult.OK)
+                                        ImportIntoVaultAndNotify(new[] { fd.SelectedPath }, targetCid);
+                                }
                             }
                             break;
 
                         case "vault_save_loaded_pem":
                             {
                                 string pemPath = root.TryGetProperty("path", out JsonElement pp) ? pp.GetString() : "";
+                                string targetCid = root.TryGetProperty("cinemaId", out JsonElement vcEl) ? vcEl.GetString() : null;
                                 if (!string.IsNullOrWhiteSpace(pemPath))
-                                    ImportIntoVaultAndNotify(new[] { pemPath });
+                                    ImportIntoVaultAndNotify(new[] { pemPath }, targetCid);
+                            }
+                            break;
+
+                        case "vault_set_active_cinema":
+                            {
+                                string cid = root.TryGetProperty("cinemaId", out JsonElement cidEl) ? cidEl.GetString() : ScreenPemVault.ALL_CINEMAS_ID;
+                                PostToUi("vault_result", _screenVault.SetActiveCinema(cid, _uiLang));
+                                PostToUi("simple_result", _simpleAnalyzer.GetCurrent(_uiLang));
+                            }
+                            break;
+
+                        case "vault_create_cinema":
+                            {
+                                string cName = root.TryGetProperty("cinemaName", out JsonElement cnEl) ? cnEl.GetString() : "";
+                                string city = root.TryGetProperty("city", out JsonElement ctEl) ? ctEl.GetString() : "";
+                                string mail = root.TryGetProperty("kdmEmail", out JsonElement kmEl) ? kmEl.GetString() : "";
+                                string createdId;
+                                var vRes = _screenVault.CreateCinema(cName, city, mail, _uiLang, out createdId);
+                                PostToUi("vault_result", vRes);
+                                PostToUi("simple_result", _simpleAnalyzer.GetCurrent(_uiLang));
+                                PostToUi("toast", new
+                                {
+                                    message = Loc.Pick(_uiLang,
+                                        "✓ Yeni sinema grubu oluşturuldu — şimdi .PEM veya .ZIP sertifikalarını ekleyebilirsiniz.",
+                                        "✓ New cinema created — you can now add its .PEM or .ZIP certificates.",
+                                        "✓ Neues Kino erstellt — Sie können nun .PEM- oder .ZIP-Zertifikate hinzufügen.",
+                                        "✓ Nuevo cine creado — ahora puede añadir sus certificados .PEM o .ZIP.")
+                                });
+                            }
+                            break;
+
+                        case "vault_update_cinema":
+                            {
+                                string cid = root.TryGetProperty("cinemaId", out JsonElement cidEl) ? cidEl.GetString() : "";
+                                string cName = root.TryGetProperty("cinemaName", out JsonElement cnEl) ? cnEl.GetString() : null;
+                                string city = root.TryGetProperty("city", out JsonElement ctEl) ? ctEl.GetString() : null;
+                                string mail = root.TryGetProperty("kdmEmail", out JsonElement kmEl) ? kmEl.GetString() : null;
+                                PostToUi("vault_result", _screenVault.UpdateCinemaMeta(cid, cName, city, mail, _uiLang));
+                                PostToUi("simple_result", _simpleAnalyzer.GetCurrent(_uiLang));
+                            }
+                            break;
+
+                        case "vault_delete_cinema":
+                            {
+                                string cid = root.TryGetProperty("cinemaId", out JsonElement cidEl) ? cidEl.GetString() : "";
+                                PostToUi("vault_result", _screenVault.DeleteCinema(cid, _uiLang));
+                                PostToUi("simple_result", _simpleAnalyzer.GetCurrent(_uiLang));
+                                PostToUi("toast", new
+                                {
+                                    message = Loc.Pick(_uiLang,
+                                        "Sinema grubu ve altındaki salon sertifikaları kaldırıldı.",
+                                        "Cinema group and its screen certificates removed.",
+                                        "Kino und zugehörige Saal-Zertifikate entfernt.",
+                                        "Cine y sus certificados de sala eliminados.")
+                                });
+                            }
+                            break;
+
+                        case "vault_export_chain":
+                            {
+                                string cid = root.TryGetProperty("cinemaId", out JsonElement cidEl) ? cidEl.GetString() : ScreenPemVault.ALL_CINEMAS_ID;
+                                using (SaveFileDialog sfd = new SaveFileDialog())
+                                {
+                                    sfd.Title = Loc.Pick(_uiLang,
+                                        "Sinema Zinciri (.PEM Kasası) Yedeğini Dışa Aktar",
+                                        "Export Cinema Chain (.PEM Vault) Backup",
+                                        "Kinoketten-Backup (.PEM-Tresor) exportieren",
+                                        "Exportar respaldo de cadena de cines (.PEM)");
+                                    sfd.Filter = "CineOPS Cinema Chain (*.cineops.json)|*.cineops.json|JSON (*.json)|*.json";
+                                    sfd.FileName = string.Format("CineOPS_Sinemalarim_{0:yyyy-MM-dd}.cineops.json", DateTime.Now);
+                                    if (sfd.ShowDialog(this) == DialogResult.OK)
+                                    {
+                                        string jsonOut = _screenVault.ExportChainBackupJson(cid);
+                                        File.WriteAllText(sfd.FileName, jsonOut, new UTF8Encoding(false));
+                                        PostToUi("toast", new
+                                        {
+                                            message = Loc.Pick(_uiLang,
+                                                "✓ Sinema zinciri yedeği kaydedildi: ",
+                                                "✓ Cinema chain backup saved: ",
+                                                "✓ Kinoketten-Backup gespeichert: ",
+                                                "✓ Respaldo de cines guardado: ") + Path.GetFileName(sfd.FileName)
+                                        });
+                                    }
+                                }
                             }
                             break;
 
@@ -453,18 +566,49 @@ namespace CineOPS.Baksi
                                     dlg.Filter = "DCI Certificates & ZIP (*.pem;*.cer;*.crt;*.zip)|*.pem;*.cer;*.crt;*.zip|All Files (*.*)|*.*";
                                     if (dlg.ShowDialog(this) == DialogResult.OK)
                                     {
-                                        bool replaced;
-                                        var vRes = _screenVault.ReplaceScreenPem(vid, dlg.FileName, _uiLang, out replaced);
+                                        bool replaced, hasConflict;
+                                        var vRes = _screenVault.ReplaceScreenPem(vid, dlg.FileName, _uiLang, out replaced, out hasConflict);
                                         PostToUi("vault_result", vRes);
                                         PostToUi("simple_result", _simpleAnalyzer.GetCurrent(_uiLang));
-                                        PostToUi("toast", new
+                                        if (!hasConflict)
                                         {
-                                            message = replaced
-                                                ? Loc.Pick(_uiLang, "Salon sertifikası güncellendi.", "Screen certificate updated.", "Saal-Zertifikat aktualisiert.", "Certificado de sala actualizado.")
-                                                : Loc.Pick(_uiLang, "Geçerli bir X.509 .PEM sertifikası okunamadı.", "Could not parse a valid X.509 .PEM certificate.", "Kein gültiges X.509-.PEM-Zertifikat erkannt.", "No se pudo leer un certificado X.509 .PEM válido.")
-                                        });
+                                            PostToUi("toast", new
+                                            {
+                                                message = replaced
+                                                    ? Loc.Pick(_uiLang, "Salon sertifikası güncellendi.", "Screen certificate updated.", "Saal-Zertifikat aktualisiert.", "Certificado de sala actualizado.")
+                                                    : Loc.Pick(_uiLang, "Geçerli bir X.509 .PEM sertifikası okunamadı.", "Could not parse a valid X.509 .PEM certificate.", "Kein gültiges X.509-.PEM-Zertifikat erkannt.", "No se pudo leer un certificado X.509 .PEM válido.")
+                                            });
+                                        }
                                     }
                                 }
+                            }
+                            break;
+
+                        case "vault_move_device":
+                            {
+                                string srcScreenId = root.TryGetProperty("sourceScreenId", out JsonElement ssEl) ? ssEl.GetString() : "";
+                                string dstCinemaId = root.TryGetProperty("targetCinemaId", out JsonElement tcEl) ? tcEl.GetString() : "";
+                                string dstScreenId = root.TryGetProperty("targetScreenId", out JsonElement tsEl) ? tsEl.GetString() : "";
+                                string newScrName = root.TryGetProperty("newScreenName", out JsonElement nsEl) ? nsEl.GetString() : "";
+                                string optCertB64 = root.TryGetProperty("incomingRawCertBase64", out JsonElement cbEl) ? cbEl.GetString() : "";
+                                string optFileName = root.TryGetProperty("incomingFileName", out JsonElement fnEl) ? fnEl.GetString() : "";
+
+                                // Support creating a brand-new cinema inline during device move if targetCinemaId == "__NEW__"
+                                if (string.Equals(dstCinemaId, "__NEW__", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    string newCinName = root.TryGetProperty("newCinemaName", out JsonElement ncEl) ? ncEl.GetString() : "";
+                                    _screenVault.CreateCinema(newCinName, "", "", _uiLang, out dstCinemaId);
+                                    dstScreenId = "NEW";
+                                }
+
+                                bool moved;
+                                string moveMsg;
+                                var vRes = _screenVault.MoveOrTransferDevice(
+                                    srcScreenId, dstCinemaId, dstScreenId, newScrName, optCertB64, optFileName, _uiLang, out moved, out moveMsg);
+                                PostToUi("vault_result", vRes);
+                                PostToUi("simple_result", _simpleAnalyzer.GetCurrent(_uiLang));
+                                if (!string.IsNullOrEmpty(moveMsg))
+                                    PostToUi("toast", new { message = moveMsg });
                             }
                             break;
 
@@ -628,7 +772,7 @@ namespace CineOPS.Baksi
                                         "Iniciando validación detallada del DCP...")
                                 });
 
-                                var vaultSnapshot = _screenVault.GetViews(runLang);
+                                var vaultSnapshot = _screenVault.GetViews(runLang, ScreenPemVault.ALL_CINEMAS_ID);
                                 DeepCheckResult dRes = await Task.Run(() => DeepDcpValidator.ValidateSlots(
                                     ovPath,
                                     vfPath,
@@ -704,9 +848,28 @@ namespace CineOPS.Baksi
                         case "show_licenses":
                             {
                                 string licPath = Path.Combine(AppContext.BaseDirectory, "THIRD-PARTY-NOTICES.md");
-                                string txt = File.Exists(licPath)
-                                    ? File.ReadAllText(licPath, Encoding.UTF8)
-                                    : "MIT License — CINEOPS · BAKSI v" + APP_VERSION;
+                                string txt = null;
+                                if (File.Exists(licPath))
+                                {
+                                    txt = File.ReadAllText(licPath, Encoding.UTF8);
+                                }
+                                else
+                                {
+                                    try
+                                    {
+                                        using (Stream s = typeof(MainForm).Assembly.GetManifestResourceStream("Baksi.THIRD-PARTY-NOTICES.md"))
+                                        {
+                                            if (s != null)
+                                            {
+                                                using (StreamReader sr = new StreamReader(s, Encoding.UTF8))
+                                                    txt = sr.ReadToEnd();
+                                            }
+                                        }
+                                    }
+                                    catch { }
+                                }
+                                if (string.IsNullOrWhiteSpace(txt))
+                                    txt = "MIT License — CINEOPS · BAKSI v" + APP_VERSION;
                                 PostToUi("licenses_content", new { text = txt });
                             }
                             break;
@@ -889,21 +1052,34 @@ namespace CineOPS.Baksi
             }
         }
 
-        private void ImportIntoVaultAndNotify(IEnumerable<string> paths)
+        private void ImportIntoVaultAndNotify(IEnumerable<string> paths, string targetCinemaId = null)
         {
-            int added, updated;
-            var vRes = _screenVault.ImportPaths(paths, _uiLang, out added, out updated);
+            int added, updated, importedCinemas;
+            var vRes = _screenVault.ImportPaths(paths, targetCinemaId, _uiLang, out added, out updated, out importedCinemas);
             PostToUi("vault_result", vRes);
             PostToUi("simple_result", _simpleAnalyzer.GetCurrent(_uiLang));
 
             string msg;
-            if (added == 0 && updated == 0)
+            int conflictCnt = vRes.Conflicts != null ? vRes.Conflicts.Count : 0;
+            if (added == 0 && updated == 0 && importedCinemas == 0)
             {
+                if (conflictCnt > 0)
+                    return; // Conflict confirmation modal opens automatically on the frontend!
                 msg = Loc.Pick(_uiLang,
-                    "Geçerli bir X.509 .PEM / .CER / .CRT sertifikası bulunamadı.",
-                    "No valid X.509 .PEM / .CER / .CRT certificate found.",
-                    "Kein gültiges X.509-.PEM-/.CER-/.CRT-Zertifikat gefunden.",
-                    "No se encontró ningún certificado X.509 .PEM / .CER / .CRT válido.");
+                    "Geçerli bir X.509 .PEM sertifikası veya MERKÜT sinema paketi bulunamadı.",
+                    "No valid X.509 .PEM certificate or MERKÜT cinema package found.",
+                    "Kein gültiges X.509-.PEM-Zertifikat oder MERKÜT-Kinopaket gefunden.",
+                    "No se encontró ningún certificado X.509 .PEM o paquete MERKÜT válido.");
+            }
+            else if (importedCinemas > 0)
+            {
+                msg = string.Format(
+                    Loc.Pick(_uiLang,
+                        "✓ {0} sinema içeri alındı ({1} salon eklendi, {2} güncellendi).",
+                        "✓ {0} cinema(s) imported ({1} screen(s) added, {2} updated).",
+                        "✓ {0} Kino(s) importiert ({1} Saal/Säle neu, {2} aktualisiert).",
+                        "✓ {0} cine(s) importados ({1} salas nuevas, {2} actualizadas)."),
+                    importedCinemas, added, updated);
             }
             else
             {

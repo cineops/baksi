@@ -4,11 +4,13 @@ https://github.com/user-attachments/assets/0ae1dcba-af6c-44e5-911c-52454fc676d7
 
 <div align="center">
 
-<img src="cineops-app-icon-256.svg" width="84" height="84" alt="CINEOPS BAKSI Icon" />
+<img src="src/CineOPS.Baksi/UI/baksi-icon-256.png" width="92" height="92" alt="CINEOPS BAKSI Stone Emblem" />
 
 # CINEOPS · BAKSI
 
 **Free, 100% Offline, Open-Source DCP, KDM & MediaBlock `.PEM` Analyzer for Digital Cinema**
+
+> *In ancient Turkic tradition, the **Baksı** is a keen observer who reads hidden signs and diagnoses issues at their root. CineOPS BAKSI applies the same clarity to your digital cinema files.*
 
 [![Get it from Microsoft Store](https://get.microsoft.com/images/en-us%20dark.svg)](https://apps.microsoft.com/detail/9NS2619HRM2T)
 
@@ -25,7 +27,7 @@ https://github.com/user-attachments/assets/0ae1dcba-af6c-44e5-911c-52454fc676d7
 
 ---
 
-**CINEOPS · BAKSI** (`v1.3.0`) is a zero-telemetry, **100% offline** desktop utility for **Windows 10 / 11** and **macOS 11+ (`Apple Silicon` & `Intel`)** engineered by [**CINEOPS**](https://www.cineops.com.tr/baksi/en/) for cinema projectionists, field engineers, post-production laboratories, and theatrical distributors. Built natively in pure C# (`.NET 8`, `WebView2` on Windows, native `AppKit + WKWebView` on macOS) with instant **4-language switching (`English`, `Türkçe`, `Deutsch`, `Español`)**, it cross-validates Digital Cinema Packages (**DCP** — including single-pass **`OV + VF 1 + VF 2`** multi-version checks), Composition Playlists (**CPL**), Key Delivery Messages (**KDM**), and X.509 DCI MediaBlock server certificates (**`.pem / .cer / .crt / .zip`**) in seconds before showtime—featuring a local **`My Screens (.PEM)`** auditorium vault and 1-click **Desktop Shortcut** creation.
+**CINEOPS · BAKSI** (`v1.4.0`) is a zero-telemetry, **100% offline** desktop utility for **Windows 10 / 11** and **macOS 11+ (`Apple Silicon` & `Intel`)** engineered by [**CINEOPS**](https://www.cineops.com.tr/baksi/en/) for cinema projectionists, multi-cinema chains, field engineers, post-production laboratories, and theatrical distributors. Built natively in pure C# (`.NET 8`, `WebView2` on Windows, native `AppKit + WKWebView` on macOS) with instant **4-language switching (`English`, `Türkçe`, `Deutsch`, `Español`)**, it cross-validates Digital Cinema Packages (**DCP** — including single-pass **`OV + VF 1 + VF 2`** multi-version checks), Composition Playlists (**CPL**), Key Delivery Messages (**KDM**), and X.509 DCI MediaBlock server certificates (**`.pem / .cer / .crt / .zip`**) in seconds before showtime—featuring multi-branch **`My Cinemas & Screens (.PEM)`** chain management, 1-click **`MERKÜT (.ZIP)`** cinema ecosystem import, cross-branch **`⇄ Move Device`** transfer, and 1-click **Desktop Shortcut** creation.
 
 ---
 
@@ -114,7 +116,13 @@ https://github.com/user-attachments/assets/1b7395bf-3ced-4a37-93bc-b89b598663ff
 
 ## Key Features
 
-### 1. Single-Pass `OV + VF 1 + VF 2` Validation & In-App Desktop Shortcut (`New in v1.3.0`)
+### 0. Multi-Cinema Chain Management, `MERKÜT (.ZIP)` Ecosystem Import & `⇄ Move Device` (`New in v1.4.0`)
+- **Multi-Branch Cinema Tabs (`My Cinemas & Screens .PEM`):** Organize multi-location cinema chains under dedicated branch tabs with city & KDM e-mail metadata, auto-create branches by dropping a master folder tree (`Cinemas/BranchA/*.pem`), and back up or share your entire chain in one `.cineops.json` file.
+- **1-Click `CINEOPS · MERKÜT (.ZIP)` Import:** Drop `.ZIP` readiness bundles scanned on-site by **CineOPS MERKÜT** directly into BAKSI—automatically importing the cinema name, KDM e-mail, auditorium numbers, `.PEM` certificates, and auditorium format badges (`Atmos · 3D · Seats · Projector`).
+- **Branch-Filtered KDM Coverage & Failure Pinpointing:** Click any branch in *Cinema & Screen KDM Coverage* (or choose a target branch) to filter *KDM Details* exclusively to that cinema, floating expired, mismatched, or missing-KDM screens to the top in red and copying a ready-to-send `Missing KDM` request in 1 click.
+- **Cross-Branch Hardware Relocation (`⇄ Move Device`) & Duplicate Conflict Guard:** Relocate repaired/swapped MediaBlocks across branches (as a new screen or overwriting an existing screen) with automatic cross-cinema duplicate `.PEM` detection.
+
+### 1. Single-Pass `OV + VF 1 + VF 2` Validation & In-App Desktop Shortcut (`v1.3.0`)
 - **3-Slot Multi-Package Deep Validation (`OV` + `VF 1` + `VF 2`):** Validate a Base **Original Version (`OV`)** alongside up to **two supplemental Version Files (`VF 1` e.g. subtitled + `VF 2` e.g. dubbed)** in a single pass. Every package undergoes full `ASSETMAP`, `VOLINDEX`, `PKL`, `SMPTE ST 430-2` X.509 signature, `CPL` reel sync/ISDCF, `OV ↔ VF` external asset linkage, and `MXF KLV` + `PKL SHA-1` verification—while deduplicating shared `OV` MXF essences so 150+ GB base files are hashed **only once**. Automatically ignores inline SMPTE ST 429-7 / ST 429-16 CPL metadata pseudo-assets (`MainMarkers`, `CompositionMetadataAsset`).
 - **4-Way Quick Check (`OV ↔ VF ↔ KDM ↔ My Screens .PEM`):** Dedicated **`+ Select OV`** and **`+ Select VF`** folder pickers verify supplemental VF-to-OV asset references (including virtual multi-reel split VFs) and warn whenever a KDM unlocks only the Base OV instead of a loaded encrypted VF cut.
 - **Instant Diskless 4-Language Report & Findings Switching:** Switch live A4 PDF/TXT reports or Detailed Check findings across **English, Türkçe, Deutsch, and Español** in `<1 ms` without re-scanning or keeping the external DCP drive plugged in.
@@ -160,7 +168,9 @@ https://github.com/user-attachments/assets/1b7395bf-3ced-4a37-93bc-b89b598663ff
 <summary><strong>🇹🇷 Türkçe Dokümantasyon ve Ekran Görüntüleri (Turkish)</strong></summary>
 <br/>
 
-**CINEOPS · BAKSI (`v1.3.0`)**, sinema makinistleri, teknik operasyon ekipleri, post-prodüksiyon stüdyoları ve dağıtımcılar için [**CINEOPS**](https://www.cineops.com.tr/baksi/) tarafından geliştirilmiş **%100 çevrimdışı (offline), ücretsiz ve MIT açık kaynak lisanslı** bir DCP, CPL, KDM ve DCI MediaBlock sertifikası (`.pem / .zip`) analiz uygulamasıdır. `v1.3.0` ile **tek geçişte `OV + 1. VF + 2. VF` (örn. Ana OV + TR Altyazı + TR Dublaj) tam paket doğrulaması**, Basit İnceleme'de **`OV ↔ VF ↔ KDM ↔ Salonlarım (.PEM)`** 4'lü uyumluluk kontrolü, tarama tekrarlamadan 4 dilde anlık A4 PDF/TXT rapor çevirisi ve uygulama içi **Masaüstü Kısayolu Oluşturucu** eklendi.
+> *Eski Türk kültüründe **Baksı**, gizli işaretleri okuyan, sorunu kaynağında tespit eden bilge gözlemcidir. CineOPS BAKSI, aynı ilkeyle dijital sinema dosyalarınızın yapısını şeffaf biçimde ortaya koyar.*
+
+**CINEOPS · BAKSI (`v1.4.0`)**, sinema makinistleri, sinema zincirleri, teknik operasyon ekipleri, post-prodüksiyon stüdyoları ve dağıtımcılar için [**CINEOPS**](https://www.cineops.com.tr/baksi/) tarafından geliştirilmiş **%100 çevrimdışı (offline), ücretsiz ve MIT açık kaynak lisanslı** bir DCP, CPL, KDM ve DCI MediaBlock sertifikası (`.pem / .zip`) analiz uygulamasıdır. `v1.4.0` ile **Çoklu Sinema Zinciri (`Sinemalarım & Salonlar .PEM`)**, sahada taranan **`MERKÜT (.ZIP)` paketlerini tek tıkla sinema olarak içeri alma**, şube bazlı KDM kapsama/filtreleme ve sinemalar arası **`⇄ Cihaz Taşı`** eklendi.
 
 - 🟢 [**Microsoft Store'dan İndir (Windows 10 / 11 Resmi Kurulum)**](https://apps.microsoft.com/detail/9NS2619HRM2T)
 - 🍎 [**macOS İndir (`.DMG` — Apple Silicon M1–M4 & Intel Mac)**](https://github.com/cineops/baksi/releases/latest) *(İlk açılışta Terminal'de bir kez `xattr -cr "/Applications/CineOPS BAKSI.app"` çalıştırın)*
@@ -203,7 +213,9 @@ https://github.com/user-attachments/assets/1b7395bf-3ced-4a37-93bc-b89b598663ff
 <summary><strong>🇩🇪 Deutsche Programmoberfläche &amp; Kurzübersicht (German)</strong></summary>
 <br/>
 
-**CINEOPS · BAKSI (`v1.3.0`)** ist ein kostenloses, quelloffenes (`MIT-Lizenz`) und zu **100 % offline** arbeitendes Prüfwerkzeug für Windows & macOS zur schnellen Validierung von **DCPs** (inklusive kombinierter **`OV + 1. VF + 2. VF`**-Prüfung in einem Durchgang), **CPLs**, **KDM-Schlüsseln** und **X.509-MediaBlock-Zertifikaten (`.pem / .zip`)** – mit lokalem **`Meine Säle (.PEM)`**-Zertifikatsspeicher, sofortiger 4-Sprachen-Berichtsumschaltung und 1-Klick-Desktop-Verknüpfung.
+> *In der alttürkischen Tradition ist der **Baksı** ein scharfsinniger Beobachter, der verborgene Zeichen deutet und Fehler an der Wurzel erkennt. CineOPS BAKSI bringt dieselbe Transparenz in Ihre digitalen Kinodateien.*
+
+**CINEOPS · BAKSI (`v1.4.0`)** ist ein kostenloses, quelloffenes (`MIT-Lizenz`) und zu **100 % offline** arbeitendes Prüfwerkzeug für Windows & macOS zur schnellen Validierung von **DCPs** (inklusive kombinierter **`OV + 1. VF + 2. VF`**-Prüfung in einem Durchgang), **CPLs**, **KDM-Schlüsseln** und **X.509-MediaBlock-Zertifikaten (`.pem / .zip`)** – mit Multi-Kino-Zertifikatsspeicher (`Meine Kinos & Säle`), direktem **`MERKÜT (.ZIP)`**-Import, standortbezogener KDM-Filterung, **`⇄ Gerät verschieben`** und 1-Klick-Desktop-Verknüpfung.
 
 - 🟢 [**Aus dem Microsoft Store laden (Windows 10 / 11)**](https://apps.microsoft.com/detail/9NS2619HRM2T)
 - 🎬 [**Interaktive Schritt-für-Schritt-Anleitung auf Deutsch (`cineops.com.tr/baksi/de`)**](https://www.cineops.com.tr/baksi/de/)
@@ -244,7 +256,9 @@ https://github.com/user-attachments/assets/1b7395bf-3ced-4a37-93bc-b89b598663ff
 <summary><strong>🇪🇸 Interfaz en Español y Resumen (Spanish)</strong></summary>
 <br/>
 
-**CINEOPS · BAKSI (`v1.3.0`)** es una herramienta gratuita, de código abierto (`Licencia MIT`) y **100 % sin conexión (offline)** para Windows y macOS que permite validar paquetes **DCP** (incluyendo validación conjunta **`OV + VF 1 + VF 2`** en una sola pasada), **CPL**, llaves **KDM** y certificados **MediaBlock X.509 (`.pem / .zip`)** en segundos — con bóveda local **`Mis Salas (.PEM)`**, informes A4 multilingües instantáneos y creación de acceso directo en el escritorio.
+> *En la tradición túrquica antigua, el **Baksı** es el observador sabio que lee lo oculto y detecta cualquier anomalía en su raíz. CineOPS BAKSI ofrece esa misma claridad sobre tus archivos de cine digital.*
+
+**CINEOPS · BAKSI (`v1.4.0`)** es una herramienta gratuita, de código abierto (`Licencia MIT`) y **100 % sin conexión (offline)** para Windows y macOS que permite validar paquetes **DCP** (incluyendo validación conjunta **`OV + VF 1 + VF 2`** en una sola pasada), **CPL**, llaves **KDM** y certificados **MediaBlock X.509 (`.pem / .zip`)** en segundos — con gestión multicines (`Mis Cines y Salas .PEM`), importación directa de paquetes **`MERKÜT (.ZIP)`**, filtrado de KDM por sucursal, **`⇄ Mover dispositivo`** y acceso directo en el escritorio.
 
 - 🟢 [**Obtener en Microsoft Store (Windows 10 / 11)**](https://apps.microsoft.com/detail/9NS2619HRM2T)
 - 🎬 [**Guía Interactiva Paso a Paso en Español (`cineops.com.tr/baksi/es`)**](https://www.cineops.com.tr/baksi/es/)
@@ -296,8 +310,8 @@ cd baksi
 
 ```bash
 # macOS 11+ (Apple Silicon arm64 or Intel x64 .app + .dmg)
-./packaging/macos/build_macos_dmg.sh v1.3.0 arm64
-./packaging/macos/build_macos_dmg.sh v1.3.0 x64
+./packaging/macos/build_macos_dmg.sh v1.4.0 arm64
+./packaging/macos/build_macos_dmg.sh v1.4.0 x64
 ```
 
 ---

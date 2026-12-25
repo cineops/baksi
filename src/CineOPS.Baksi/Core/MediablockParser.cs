@@ -156,7 +156,8 @@ namespace CineOPS.Baksi.Core
             else if (metaUp.Contains("DOLBY") || metaUp.Contains("CINEA"))
             {
                 mb.Manufacturer = "Dolby";
-                string entNoCid = Regex.Replace(entityClean, @"_CID\d+.*$", "", RegexOptions.IgnoreCase);
+                string entNoCid = Regex.Replace(entityClean, @"[-_\.]*CID\d+(?:[-_\.](?:SMPTE|INTEROP|MPEG2?))?", "", RegexOptions.IgnoreCase);
+                entNoCid = Regex.Replace(entNoCid, @"[-_\.](?:SMPTE|INTEROP)(?=$|[-_\.])", "", RegexOptions.IgnoreCase);
                 string entNoPrefix = Regex.Replace(entNoCid, @"^(?:Dolby(?:256)?[-_\.\s]+)", "", RegexOptions.IgnoreCase);
 
                 string rawMod = "-", rawSn = "-";

@@ -834,16 +834,25 @@ namespace CineOPS.Baksi.Core
                 }
             }
 
-            List<SavedScreenPemView> vaultScreens = _vault != null ? _vault.GetViews(lang) : new List<SavedScreenPemView>();
+            List<SavedScreenPemView> vaultScreens = _vault != null ? _vault.GetViews(lang, ScreenPemVault.ALL_CINEMAS_ID) : new List<SavedScreenPemView>();
+            List<SavedCinemaGroupView> vaultCinemas = _vault != null ? _vault.GetCinemaViews(lang) : new List<SavedCinemaGroupView>();
+            string activeCid = _vault != null ? _vault.GetActiveCinemaId() : ScreenPemVault.ALL_CINEMAS_ID;
+            var activeCinemaObj = vaultCinemas.FirstOrDefault(c => c.Id == activeCid);
+
+            res.VaultCinemaCount = vaultCinemas.Count;
             res.VaultScreenCount = vaultScreens.Count;
+            res.ActiveCinemaId = activeCid;
+            res.ActiveCinemaName = activeCinemaObj != null ? activeCinemaObj.CinemaName : "";
 
             foreach (var pemItem in res.Pems)
             {
                 SavedScreenPemView hitVault = ScreenPemVault.FindMatchingScreen(pemItem.Mediablock, vaultScreens);
                 if (hitVault != null)
                 {
+                    pemItem.MatchedCinemaId = hitVault.CinemaId;
+                    pemItem.MatchedCinemaName = hitVault.CinemaName;
                     pemItem.MatchedScreenId = hitVault.Id;
-                    pemItem.MatchedScreenName = hitVault.ScreenName;
+                    pemItem.MatchedScreenName = !string.IsNullOrEmpty(hitVault.FullDisplayName) ? hitVault.FullDisplayName : hitVault.ScreenName;
                 }
             }
 
@@ -852,20 +861,24 @@ namespace CineOPS.Baksi.Core
                 SavedScreenPemView hitVault = ScreenPemVault.FindMatchingScreen(kdmItem.Mediablock, vaultScreens);
                 if (hitVault != null)
                 {
+                    kdmItem.MatchedCinemaId = hitVault.CinemaId;
+                    kdmItem.MatchedCinemaName = hitVault.CinemaName;
                     kdmItem.MatchedScreenId = hitVault.Id;
-                    kdmItem.MatchedScreenName = hitVault.ScreenName;
+                    kdmItem.MatchedScreenName = !string.IsNullOrEmpty(hitVault.FullDisplayName) ? hitVault.FullDisplayName : hitVault.ScreenName;
+                    kdmItem.MatchedScreenShortName = hitVault.ScreenName;
+                    kdmItem.MatchedScreenSortOrder = hitVault.SortOrder;
                     var fRow = res.Files.FirstOrDefault(f => f.Kind == "KDM" && string.Equals(f.FilePath, kdmItem.FilePath, StringComparison.OrdinalIgnoreCase));
                     if (fRow != null)
                     {
                         fRow.MetaSummary = string.Format("✓ {0} · {1} ({2})",
-                            hitVault.ScreenName,
+                            kdmItem.MatchedScreenName,
                             kdmItem.Mediablock.ModelLabel,
                             kdmItem.Mediablock.SerialDisplay);
                     }
                 }
             }
 
-            EvaluateCompatibility(res, vaultScreens, lang);
+            EvaluateCompatibility(res, vaultScreens, vaultCinemas, activeCid, lang);
 
             string fileUnit = Loc.Pick(lang, "dosya", "file(s)", "Datei(en)", "archivo(s)");
             if (res.Files.Count == 0)
@@ -1035,7 +1048,12 @@ namespace CineOPS.Baksi.Core
             }
         }
 
-        private static void EvaluateCompatibility(SimpleAnalysisResponse res, List<SavedScreenPemView> vaultScreens, string lang)
+        private static void EvaluateCompatibility(
+            SimpleAnalysisResponse res,
+            List<SavedScreenPemView> vaultScreens,
+            List<SavedCinemaGroupView> vaultCinemas,
+            string activeCinemaId,
+            string lang)
         {
             EvaluateOvVfLinks(res, lang);
 
@@ -1145,11 +1163,12 @@ namespace CineOPS.Baksi.Core
                         pemMatchedCount++;
                         if (!matchedScreenNames.Contains(kdm.MatchedScreenName))
                             matchedScreenNames.Add(kdm.MatchedScreenName);
-                        if (!hasCpl || kdm.CplMatchState == "matched")
+                        if (kdm.ValidityState != "expired" && (!hasCpl || kdm.CplMatchState == "matched"))
                             coveredScreenIds.Add(kdm.MatchedScreenId);
                     }
                     else
                     {
+                        res.UnmatchedKdmCount++;
                         kdm.PemMatchState = "mismatch";
                         kdm.PemMatchSource = "vault";
                         kdm.PemMatchNote = Loc.Pick(lang,
@@ -1161,13 +1180,9 @@ namespace CineOPS.Baksi.Core
                 }
             }
 
-            if (hasVaultPem && res.Kdms.Count >= 2)
+            if (hasVaultPem && res.Kdms.Count >= 1 && !hasLoadedPem)
             {
-                foreach (var vs in vaultScreens)
-                {
-                    if (!coveredScreenIds.Contains(vs.Id))
-                        res.MissingVaultScreens.Add(vs.ScreenName);
-                }
+                BuildChainCinemaCoverages(res, vaultScreens, vaultCinemas, activeCinemaId, coveredScreenIds, lang);
             }
 
             if (!hasKdm || (!hasCpl && !hasAnyPemSource))
@@ -1442,12 +1457,222 @@ namespace CineOPS.Baksi.Core
             {
                 res.Compatibility.Details.Add(string.Format(
                     Loc.Pick(lang,
-                        "Bu listede KDM bulunmayan kayıtlı salonlar: {0}",
-                        "Saved screens without a KDM in this set: {0}",
-                        "Gespeicherte Säle ohne KDM in diesem Satz: {0}",
-                        "Salas guardadas sin KDM en este lote: {0}"),
+                        "Sorunlu veya KDM bulunmayan salonlar: {0}",
+                        "Screens with missing or invalid KDM: {0}",
+                        "Säle mit fehlendem oder ungültigem KDM: {0}",
+                        "Salas con KDM faltante o no válido: {0}"),
                     string.Join(", ", res.MissingVaultScreens)));
             }
+
+            // When a specific target cinema is selected in multi-cinema mode, focus the top banner on that selected cinema
+            if (useVaultForPem && !string.IsNullOrWhiteSpace(activeCinemaId) &&
+                !string.Equals(activeCinemaId, ScreenPemVault.ALL_CINEMAS_ID, StringComparison.OrdinalIgnoreCase) &&
+                vaultCinemas != null && vaultCinemas.Count > 1)
+            {
+                var targetCov = res.CinemaCoverages.FirstOrDefault(c => string.Equals(c.CinemaId, activeCinemaId, StringComparison.OrdinalIgnoreCase));
+                if (targetCov != null && !ovVfFailed)
+                {
+                    if (targetCov.State == "complete" && !kdmOnlyUnlocksOv && !partialVfUncovered)
+                    {
+                        res.Compatibility.Level = "ok";
+                        res.Compatibility.Headline = string.Format(
+                            Loc.Pick(lang,
+                                "{0} KDM Kontrolü: {1} / {1} salonun tamamı uyumlu ve geçerli",
+                                "{0} KDM Check: All {1} / {1} screens matched and valid",
+                                "{0} KDM-Prüfung: Alle {1} / {1} Säle kompatibel und gültig",
+                                "Control KDM {0}: Las {1} / {1} salas coinciden y son válidas"),
+                            targetCov.CinemaName, targetCov.TotalScreens);
+                        res.Compatibility.KdmPemState = "ok";
+                        res.Compatibility.KdmPemPillText = string.Format(
+                            Loc.Pick(lang, "✓  {0} :  {1} / {1} salon tamam", "✓  {0} :  {1} / {1} screens complete", "✓  {0} :  {1} / {1} Säle komplett", "✓  {0} :  {1} / {1} salas completas"),
+                            targetCov.CinemaName, targetCov.TotalScreens);
+                    }
+                    else if (targetCov.State != "complete")
+                    {
+                        res.Compatibility.Level = targetCov.MatchedScreens == 0 ? "error" : "warn";
+                        res.Compatibility.Headline = string.Format(
+                            Loc.Pick(lang,
+                                "{0} KDM Kontrolü: {1} / {2} salon hazır — Eksik / Hatalı: {3}",
+                                "{0} KDM Check: {1} / {2} screens ready — Missing / Invalid: {3}",
+                                "{0} KDM-Prüfung: {1} / {2} Säle bereit — Fehlend / Fehlerhaft: {3}",
+                                "Control KDM {0}: {1} / {2} salas listas — Faltantes / Con error: {3}"),
+                            targetCov.CinemaName,
+                            targetCov.MatchedScreens,
+                            targetCov.TotalScreens,
+                            string.Join(", ", targetCov.MissingScreenNames));
+                        res.Compatibility.KdmPemState = targetCov.MatchedScreens == 0 ? "error" : "warn";
+                        res.Compatibility.KdmPemPillText = string.Format(
+                            "{0}  {1} :  {2} / {3}",
+                            targetCov.MatchedScreens == 0 ? "✗" : "⚠",
+                            targetCov.CinemaName,
+                            targetCov.MatchedScreens,
+                            targetCov.TotalScreens);
+                    }
+                }
+            }
+        }
+
+        private static void BuildChainCinemaCoverages(
+            SimpleAnalysisResponse res,
+            List<SavedScreenPemView> vaultScreens,
+            List<SavedCinemaGroupView> vaultCinemas,
+            string activeCinemaId,
+            HashSet<string> coveredScreenIds,
+            string lang)
+        {
+            if (vaultScreens == null || vaultScreens.Count == 0) return;
+
+            var screensByCinema = vaultScreens
+                .GroupBy(s => s.CinemaId ?? "")
+                .ToDictionary(g => g.Key, g => g.OrderBy(x => x.SortOrder).ToList(), StringComparer.OrdinalIgnoreCase);
+
+            HashSet<string> matchedCinemaIds = new HashSet<string>(
+                res.Kdms.Where(k => !string.IsNullOrEmpty(k.MatchedCinemaId)).Select(k => k.MatchedCinemaId),
+                StringComparer.OrdinalIgnoreCase);
+
+            bool specificTarget = !string.IsNullOrWhiteSpace(activeCinemaId) &&
+                                  !string.Equals(activeCinemaId, ScreenPemVault.ALL_CINEMAS_ID, StringComparison.OrdinalIgnoreCase) &&
+                                  screensByCinema.ContainsKey(activeCinemaId);
+
+            // When only 1 single KDM is inspected in "ALL" scope without a specific target cinema, don't show missing hall warnings
+            if (!specificTarget && res.Kdms.Count < 2 && (vaultCinemas == null || vaultCinemas.Count <= 1))
+                return;
+            if (!specificTarget && res.Kdms.Count < 2 && matchedCinemaIds.Count == 0)
+                return;
+
+            // Keep stable natural cinema order so rows never jump around when clicked!
+            List<string> orderedCinemaIds = new List<string>();
+            foreach (var c in (vaultCinemas ?? new List<SavedCinemaGroupView>()))
+            {
+                if (!screensByCinema.ContainsKey(c.Id)) continue;
+                bool isActiveTarget = specificTarget && string.Equals(c.Id, activeCinemaId, StringComparison.OrdinalIgnoreCase);
+                if (isActiveTarget || matchedCinemaIds.Contains(c.Id) || matchedCinemaIds.Count >= 2 || (vaultCinemas.Count == 1 && res.Kdms.Count >= 2))
+                {
+                    orderedCinemaIds.Add(c.Id);
+                }
+            }
+            if (specificTarget && !orderedCinemaIds.Contains(activeCinemaId, StringComparer.OrdinalIgnoreCase))
+            {
+                orderedCinemaIds.Add(activeCinemaId);
+            }
+
+            List<string> allCopyBlocks = new List<string>();
+
+            foreach (string cid in orderedCinemaIds)
+            {
+                List<SavedScreenPemView> cScreens;
+                if (!screensByCinema.TryGetValue(cid, out cScreens) || cScreens.Count == 0)
+                    continue;
+
+                SavedCinemaGroupView cMeta = (vaultCinemas ?? new List<SavedCinemaGroupView>()).FirstOrDefault(x => x.Id == cid);
+                string cName = cMeta != null ? cMeta.CinemaName : cScreens[0].CinemaName;
+                string kdmMail = cMeta != null ? (cMeta.KdmEmail ?? "") : (cScreens[0].KdmEmail ?? "");
+                int cinKdmCnt = res.Kdms.Count(k => string.Equals(k.MatchedCinemaId, cid, StringComparison.OrdinalIgnoreCase));
+
+                int matchedCnt = 0;
+                List<string> missingNames = new List<string>();
+                List<MissingScreenDetailItem> missingDetails = new List<MissingScreenDetailItem>();
+                List<string> missingCopyLines = new List<string>();
+
+                foreach (var scr in cScreens)
+                {
+                    if (coveredScreenIds.Contains(scr.Id))
+                    {
+                        matchedCnt++;
+                    }
+                    else
+                    {
+                        var scrKdms = res.Kdms.Where(k => k.MatchedScreenId == scr.Id).ToList();
+                        string cleanSn = System.Text.RegularExpressions.Regex.Replace(
+                            scr.Mediablock?.SerialDisplay ?? "-",
+                            @"\s*\((?:H\d+\s*\/\s*)?Hex:\s*[0-9A-Fa-f]+\)",
+                            "",
+                            System.Text.RegularExpressions.RegexOptions.IgnoreCase).Trim();
+
+                        string issueTag;
+                        if (scrKdms.Count == 0)
+                        {
+                            issueTag = Loc.Pick(lang, "KDM Yok", "No KDM", "Kein KDM", "Sin KDM");
+                            missingDetails.Add(new MissingScreenDetailItem
+                            {
+                                ScreenId = scr.Id,
+                                CinemaId = cid,
+                                CinemaName = cName,
+                                ScreenName = scr.ScreenName,
+                                FullDisplayName = !string.IsNullOrEmpty(scr.FullDisplayName) ? scr.FullDisplayName : scr.ScreenName,
+                                SortOrder = scr.SortOrder,
+                                Manufacturer = scr.Mediablock?.Manufacturer ?? "-",
+                                ModelLabel = scr.Mediablock?.ModelLabel ?? "-",
+                                SerialDisplay = cleanSn,
+                                DeviceDnQualifier = scr.Mediablock?.DeviceDnQualifier ?? "-"
+                            });
+                        }
+                        else if (scrKdms.Any(k => k.CplMatchState == "mismatch"))
+                        {
+                            issueTag = Loc.Pick(lang, "CPL Uyumsuz", "CPL Mismatch", "CPL abweichend", "CPL incompatible");
+                        }
+                        else if (scrKdms.Any(k => k.CplMatchState == "missing_keys"))
+                        {
+                            issueTag = Loc.Pick(lang, "Eksik KeyId", "Missing KeyId", "KeyId fehlt", "Falta KeyId");
+                        }
+                        else if (scrKdms.Any(k => k.ValidityState == "expired"))
+                        {
+                            issueTag = Loc.Pick(lang, "Süresi Dolmuş", "Expired", "Abgelaufen", "Caducado");
+                        }
+                        else
+                        {
+                            issueTag = Loc.Pick(lang, "Hatalı", "Invalid", "Ungültig", "No válido");
+                        }
+
+                        string scrIssueLabel = scrKdms.Count == 0 ? scr.ScreenName : string.Format("{0} ({1})", scr.ScreenName, issueTag);
+                        missingNames.Add(scrIssueLabel);
+
+                        string fullLabel = (vaultCinemas != null && vaultCinemas.Count > 1)
+                            ? (cName + " · " + scrIssueLabel)
+                            : scrIssueLabel;
+                        if (!specificTarget || cid == activeCinemaId)
+                            res.MissingVaultScreens.Add(fullLabel);
+
+                        missingCopyLines.Add(string.Format("  - {0} [{1}] | {2} {3} | MediaBlock: {4}",
+                            scr.ScreenName,
+                            issueTag,
+                            scr.Mediablock?.Manufacturer ?? "-",
+                            scr.Mediablock?.ModelLabel ?? "-",
+                            cleanSn));
+                    }
+                }
+
+                string state = matchedCnt == cScreens.Count
+                    ? "complete"
+                    : (matchedCnt > 0 ? "partial" : "none");
+
+                string copyBlock = "";
+                if (missingCopyLines.Count > 0)
+                {
+                    string head = !string.IsNullOrWhiteSpace(kdmMail)
+                        ? string.Format(Loc.Pick(lang, "Eksik / Yenilenecek KDM — {0} (KDM E-posta: {1}):", "Missing / Replacement KDM — {0} (KDM Email: {1}):", "Fehlende / Neue KDM — {0} (KDM-E-Mail: {1}):", "KDM faltante / reemplazo — {0} (Email KDM: {1}):"), cName, kdmMail)
+                        : string.Format(Loc.Pick(lang, "Eksik / Yenilenecek KDM — {0}:", "Missing / Replacement KDM — {0}:", "Fehlende / Neue KDM — {0}:", "KDM faltante / reemplazo — {0}:"), cName);
+                    copyBlock = head + "\n" + string.Join("\n", missingCopyLines);
+                    allCopyBlocks.Add(copyBlock);
+                }
+
+                res.CinemaCoverages.Add(new CinemaKdmCoverageItem
+                {
+                    CinemaId = cid,
+                    CinemaName = cName,
+                    KdmEmail = kdmMail,
+                    TotalScreens = cScreens.Count,
+                    MatchedScreens = matchedCnt,
+                    CinemaKdmCount = cinKdmCnt,
+                    State = state,
+                    MissingScreenNames = missingNames,
+                    MissingScreens = missingDetails,
+                    MissingCopyText = copyBlock
+                });
+            }
+
+            if (allCopyBlocks.Count > 0)
+                res.AllMissingCopyText = string.Join("\n\n", allCopyBlocks);
         }
     }
 }

@@ -83,8 +83,12 @@ namespace CineOPS.Baksi.Core
         public string PemMatchState { get; set; } = "none"; // "none", "matched", "mismatch"
         public string PemMatchNote { get; set; } = "";
         public string PemMatchSource { get; set; } = "none"; // "none", "loaded", "vault"
+        public string MatchedCinemaId { get; set; } = "";
+        public string MatchedCinemaName { get; set; } = "";
         public string MatchedScreenId { get; set; } = "";
         public string MatchedScreenName { get; set; } = "";
+        public string MatchedScreenShortName { get; set; } = "";
+        public int MatchedScreenSortOrder { get; set; } = 999;
     }
 
     public class PemAnalysisItem
@@ -102,6 +106,8 @@ namespace CineOPS.Baksi.Core
         public string ValidityState { get; set; } // "valid", "expired", "future"
         public string ValidityBadgeText { get; set; }
         public MediablockInfo Mediablock { get; set; } = new MediablockInfo();
+        public string MatchedCinemaId { get; set; } = "";
+        public string MatchedCinemaName { get; set; } = "";
         public string MatchedScreenId { get; set; } = "";
         public string MatchedScreenName { get; set; } = "";
     }
@@ -129,26 +135,113 @@ namespace CineOPS.Baksi.Core
         public List<CplAnalysisItem> Cpls { get; set; } = new List<CplAnalysisItem>();
         public List<KdmAnalysisItem> Kdms { get; set; } = new List<KdmAnalysisItem>();
         public List<PemAnalysisItem> Pems { get; set; } = new List<PemAnalysisItem>();
+        public int VaultCinemaCount { get; set; }
         public int VaultScreenCount { get; set; }
+        public int UnmatchedKdmCount { get; set; }
+        public string ActiveCinemaId { get; set; } = "ALL";
+        public string ActiveCinemaName { get; set; } = "";
         public List<string> MissingVaultScreens { get; set; } = new List<string>();
+        public List<CinemaKdmCoverageItem> CinemaCoverages { get; set; } = new List<CinemaKdmCoverageItem>();
+        public string AllMissingCopyText { get; set; } = "";
+    }
+
+    public class MissingScreenDetailItem
+    {
+        public string ScreenId { get; set; } = "";
+        public string CinemaId { get; set; } = "";
+        public string CinemaName { get; set; } = "";
+        public string ScreenName { get; set; } = "";
+        public string FullDisplayName { get; set; } = "";
+        public int SortOrder { get; set; } = 999;
+        public string Manufacturer { get; set; } = "";
+        public string ModelLabel { get; set; } = "";
+        public string SerialDisplay { get; set; } = "";
+        public string DeviceDnQualifier { get; set; } = "";
+    }
+
+    public class CinemaKdmCoverageItem
+    {
+        public string CinemaId { get; set; } = "";
+        public string CinemaName { get; set; } = "";
+        public string KdmEmail { get; set; } = "";
+        public int TotalScreens { get; set; }
+        public int MatchedScreens { get; set; }
+        public int CinemaKdmCount { get; set; }
+        public string State { get; set; } = "none"; // "complete", "partial", "none"
+        public List<string> MissingScreenNames { get; set; } = new List<string>();
+        public List<MissingScreenDetailItem> MissingScreens { get; set; } = new List<MissingScreenDetailItem>();
+        public string MissingCopyText { get; set; } = "";
+    }
+
+    public class SavedCinemaVaultFile
+    {
+        public string Schema { get; set; } = "cineops.baksi.chain";
+        public int SchemaVersion { get; set; } = 2;
+        public string ActiveCinemaId { get; set; } = "ALL";
+        public string ExportedAt { get; set; } = "";
+        public List<SavedCinemaGroup> Cinemas { get; set; } = new List<SavedCinemaGroup>();
+    }
+
+    public class SavedCinemaGroup
+    {
+        public string Id { get; set; } = "";
+        public string CinemaName { get; set; } = "";
+        public bool IsDefaultCinema { get; set; }
+        public string City { get; set; } = "";
+        public string KdmEmail { get; set; } = "";
+        public string SecondaryEmail { get; set; } = "";
+        public string ContactPerson { get; set; } = "";
+        public string ContactPhone { get; set; } = "";
+        public string SourceTag { get; set; } = ""; // "MERKUT" or ""
+        public string UpdatedAtText { get; set; } = "";
+        public List<SavedScreenPemEntry> Screens { get; set; } = new List<SavedScreenPemEntry>();
     }
 
     public class SavedScreenPemEntry
     {
         public string Id { get; set; } = "";
+        public string CinemaId { get; set; } = "";
         public string ScreenName { get; set; } = "";
         public string OriginalFileName { get; set; } = "";
         public string RawCertBase64 { get; set; } = "";
         public string AddedAtText { get; set; } = "";
+        public string SeatCount { get; set; } = "";
+        public string ScreenFormat { get; set; } = "";
+        public string SoundFormat { get; set; } = "";
+        public string ProjectorSummary { get; set; } = "";
+        public string ProjectorSerial { get; set; } = "";
+    }
+
+    public class SavedCinemaGroupView
+    {
+        public string Id { get; set; } = "";
+        public string CinemaName { get; set; } = "";
+        public bool IsDefaultCinema { get; set; }
+        public string City { get; set; } = "";
+        public string KdmEmail { get; set; } = "";
+        public string ContactPerson { get; set; } = "";
+        public string ContactPhone { get; set; } = "";
+        public string SourceTag { get; set; } = "";
+        public string UpdatedAtText { get; set; } = "";
+        public int ScreenCount { get; set; }
     }
 
     public class SavedScreenPemView
     {
         public string Id { get; set; } = "";
+        public string CinemaId { get; set; } = "";
+        public string CinemaName { get; set; } = "";
         public string ScreenName { get; set; } = "";
+        public string FullDisplayName { get; set; } = "";
         public int SortOrder { get; set; } = 999;
         public string OriginalFileName { get; set; } = "";
         public string AddedAtText { get; set; } = "";
+        public string SeatCount { get; set; } = "";
+        public string ScreenFormat { get; set; } = "";
+        public string SoundFormat { get; set; } = "";
+        public string ProjectorSummary { get; set; } = "";
+        public string KdmEmail { get; set; } = "";
+        public string SourceTag { get; set; } = "";
         public int ChainCount { get; set; }
         public string NotBeforeText { get; set; } = "";
         public string NotAfterText { get; set; } = "";
@@ -158,9 +251,34 @@ namespace CineOPS.Baksi.Core
         public MediablockInfo Mediablock { get; set; } = new MediablockInfo();
     }
 
+    public class VaultDeviceConflictItem
+    {
+        public string ConflictId { get; set; } = "";
+        public string ExistingCinemaId { get; set; } = "";
+        public string ExistingCinemaName { get; set; } = "";
+        public string ExistingScreenId { get; set; } = "";
+        public string ExistingScreenName { get; set; } = "";
+        public string TargetCinemaId { get; set; } = "";
+        public string TargetCinemaName { get; set; } = "";
+        public string TargetScreenId { get; set; } = "";
+        public string TargetScreenName { get; set; } = "";
+        public string TargetExistingSerial { get; set; } = "";
+        public string TargetExistingBrandModel { get; set; } = "";
+        public string SuggestedNewScreenName { get; set; } = "";
+        public string IncomingFileName { get; set; } = "";
+        public string IncomingRawCertBase64 { get; set; } = "";
+        public MediablockInfo IncomingMediablock { get; set; } = new MediablockInfo();
+    }
+
     public class ScreenVaultResponse
     {
+        public string ActiveCinemaId { get; set; } = "ALL";
+        public int TotalCinemaCount { get; set; }
+        public int TotalScreenCount { get; set; }
+        public List<SavedCinemaGroupView> Cinemas { get; set; } = new List<SavedCinemaGroupView>();
         public List<SavedScreenPemView> Screens { get; set; } = new List<SavedScreenPemView>();
+        public List<SavedScreenPemView> AllScreens { get; set; } = new List<SavedScreenPemView>();
+        public List<VaultDeviceConflictItem> Conflicts { get; set; } = new List<VaultDeviceConflictItem>();
         public string SummaryText { get; set; } = "";
     }
 
