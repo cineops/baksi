@@ -1,7 +1,5 @@
 
 
-https://github.com/user-attachments/assets/0ae1dcba-af6c-44e5-911c-52454fc676d7
-
 <div align="center">
 
 <img src="src/CineOPS.Baksi/UI/baksi-icon-256.png" width="92" height="92" alt="CINEOPS BAKSI Stone Emblem" />
@@ -59,14 +57,15 @@ winget install 9NS2619HRM2T --source msstore
 
 ## Video Walkthrough
 
-
-
-https://github.com/user-attachments/assets/1b7395bf-3ced-4a37-93bc-b89b598663ff
-
+<p align="center">
+  <a href="https://www.cineops.com.tr/baksi/en/#video-rehber">
+    <img src="docs/screenshots/baksi-video-poster-v1.4.0.png" width="88%" alt="Watch CINEOPS BAKSI v1.4.0 Video Walkthrough (1080p · 02:36 · EN / DE / ES / TR Subtitles)" />
+  </a>
+</p>
 
 <p align="center">
-  <strong>🎬 <a href="https://www.cineops.com.tr/baksi/en/#video-rehber">Open Interactive 8-Chapter Video Guide on cineops.com.tr/baksi (02:18 · 1080p · EN / DE / ES / TR CC)</a></strong><br/>
-  <sub>Localized step-by-step guides: <a href="https://www.cineops.com.tr/baksi/en/">English</a> · <a href="https://www.cineops.com.tr/baksi/de/">Deutsch</a> · <a href="https://www.cineops.com.tr/baksi/es/">Español</a> · <a href="https://www.cineops.com.tr/baksi/">Türkçe</a></sub>
+  <strong>🎬 <a href="https://www.cineops.com.tr/baksi/en/#video-rehber">Watch Interactive 8-Chapter Video Walkthrough on cineops.com.tr/baksi (02:36 · 1080p · EN / DE / ES / TR CC)</a></strong><br/>
+  <sub>Localized step-by-step guides &amp; players: <a href="https://www.cineops.com.tr/baksi/en/">English</a> · <a href="https://www.cineops.com.tr/baksi/">Türkçe</a> · <a href="https://www.cineops.com.tr/baksi/de/">Deutsch</a> · <a href="https://www.cineops.com.tr/baksi/es/">Español</a></sub>
 </p>
 
 ---
@@ -77,15 +76,15 @@ https://github.com/user-attachments/assets/1b7395bf-3ced-4a37-93bc-b89b598663ff
   <tr>
     <td width="50%">
       <a href="docs/screenshots/en/01-Simple-Check-3Way-Compatibility.png">
-        <img src="docs/screenshots/en/01-Simple-Check-3Way-Compatibility.png" alt="Quick Check — Automatic KDM to Screen Match" />
+        <img src="docs/screenshots/en/01-Simple-Check-3Way-Compatibility.png" alt="Quick Check — Branch-Filtered KDM Coverage" />
       </a>
-      <p align="center"><sub><strong>01 · Quick Check:</strong> <code>+ Select OV / + Select VF</code> &amp; instant 4-way <code>OV ↔ VF ↔ KDM ↔ My Screens (.PEM)</code> verification</sub></p>
+      <p align="center"><sub><strong>01 · Quick Check:</strong> Branch-filtered KDM coverage matrix, <code>+ Select OV / + Select VF</code> &amp; 4-way match</sub></p>
     </td>
     <td width="50%">
       <a href="docs/screenshots/en/05-My-Screens-PEM-Vault.png">
-        <img src="docs/screenshots/en/05-My-Screens-PEM-Vault.png" alt="My Screens (.PEM) Auditorium Vault" />
+        <img src="docs/screenshots/en/05-My-Screens-PEM-Vault.png" alt="My Cinemas & Screens (.PEM) Chain Vault" />
       </a>
-      <p align="center"><sub><strong>02 · My Screens (.PEM):</strong> Local auditorium vault, smart <code>.ZIP</code> chain selection, 1-click plain-text copy &amp; Desktop Shortcut</sub></p>
+      <p align="center"><sub><strong>02 · My Cinemas &amp; .PEM:</strong> Multi-branch tabs, 1-click <code>MERKÜT (.ZIP)</code> import, <code>⇄ Move Device</code> &amp; smart <code>.ZIP</code> picker</sub></p>
     </td>
   </tr>
   <tr>
@@ -103,11 +102,17 @@ https://github.com/user-attachments/assets/1b7395bf-3ced-4a37-93bc-b89b598663ff
     </td>
   </tr>
   <tr>
-    <td colspan="2" align="center">
+    <td width="50%">
       <a href="docs/screenshots/en/04-Live-A4-Technical-Report.png">
-        <img src="docs/screenshots/en/04-Live-A4-Technical-Report.png" width="52%" alt="Live Multilingual Vector A4 Report" />
+        <img src="docs/screenshots/en/04-Live-A4-Technical-Report.png" alt="Live Multilingual Vector A4 Report" />
       </a>
-      <p align="center"><sub><strong>05 · Live A4 Technical Report:</strong> Instant diskless 4-language switching (<code>EN · TR · DE · ES</code>) for vector PDF &amp; TXT</sub></p>
+      <p align="center"><sub><strong>05 · Live A4 Technical Report:</strong> Branch &amp; screen header with instant diskless 4-language (<code>EN · TR · DE · ES</code>) PDF &amp; TXT</sub></p>
+    </td>
+    <td width="50%">
+      <a href="docs/screenshots/en/06-Help-About-Turkic-Mythology-Baksi.png">
+        <img src="docs/screenshots/en/06-Help-About-Turkic-Mythology-Baksi.png" alt="Help / About — Baksı in Turkic Mythology" />
+      </a>
+      <p align="center"><sub><strong>06 · Help / About:</strong> Baksı in Turkic Mythology, 100% offline booth guarantee &amp; 1-click Desktop Shortcut</sub></p>
     </td>
   </tr>
 </table>
@@ -180,12 +185,12 @@ https://github.com/user-attachments/assets/1b7395bf-3ced-4a37-93bc-b89b598663ff
 <table>
   <tr>
     <td width="50%">
-      <a href="docs/screenshots/tr/01-Simple-Check-3Way-Compatibility.png"><img src="docs/screenshots/tr/01-Simple-Check-3Way-Compatibility.png" alt="Basit İnceleme — Otomatik Salon Eşleşmesi" /></a>
-      <p align="center"><sub><strong>01 · Basit İnceleme:</strong> <code>+ OV Seç / + VF Seç</code> ve <code>OV ↔ VF ↔ KDM ↔ Salonlarım (.PEM)</code> 4'lü uyumluluk</sub></p>
+      <a href="docs/screenshots/tr/01-Simple-Check-3Way-Compatibility.png"><img src="docs/screenshots/tr/01-Simple-Check-3Way-Compatibility.png" alt="Basit İnceleme — Şube Filtreli KDM Kapsama Durumu" /></a>
+      <p align="center"><sub><strong>01 · Basit İnceleme:</strong> Şube filtreli KDM kapsama durumu, <code>+ OV Seç / + VF Seç</code> ve 4'lü uyumluluk</sub></p>
     </td>
     <td width="50%">
-      <a href="docs/screenshots/tr/05-My-Screens-PEM-Vault.png"><img src="docs/screenshots/tr/05-My-Screens-PEM-Vault.png" alt="Salonlarım (.PEM) Sertifika Kasası" /></a>
-      <p align="center"><sub><strong>02 · Salonlarım (.PEM):</strong> Akıllı <code>.ZIP</code> zincir seçimi, düz metin kopyalama ve Masaüstü Kısayolu</sub></p>
+      <a href="docs/screenshots/tr/05-My-Screens-PEM-Vault.png"><img src="docs/screenshots/tr/05-My-Screens-PEM-Vault.png" alt="Sinemalarım ve Salonlar (.PEM) Zincir Kasası" /></a>
+      <p align="center"><sub><strong>02 · Sinemalar &amp; .PEM:</strong> Şube sekmeleri, tek tıkla <code>MERKÜT (.ZIP)</code> içe aktarma ve <code>⇄ Cihaz Taşı</code></sub></p>
     </td>
   </tr>
   <tr>
@@ -199,9 +204,13 @@ https://github.com/user-attachments/assets/1b7395bf-3ced-4a37-93bc-b89b598663ff
     </td>
   </tr>
   <tr>
-    <td colspan="2" align="center">
-      <a href="docs/screenshots/tr/04-Live-A4-Technical-Report.png"><img src="docs/screenshots/tr/04-Live-A4-Technical-Report.png" width="52%" alt="Canlı A4 Teknik Rapor" /></a>
-      <p align="center"><sub><strong>05 · Canlı A4 Rapor:</strong> Tarama tekrarlamadan 4 dilde anında vektörel PDF / TXT çıktısı</sub></p>
+    <td width="50%">
+      <a href="docs/screenshots/tr/04-Live-A4-Technical-Report.png"><img src="docs/screenshots/tr/04-Live-A4-Technical-Report.png" alt="Canlı A4 Teknik Rapor" /></a>
+      <p align="center"><sub><strong>05 · Canlı A4 Rapor:</strong> Şube ve salon başlıklı, tarama tekrarlamadan 4 dilde PDF / TXT çıktısı</sub></p>
+    </td>
+    <td width="50%">
+      <a href="docs/screenshots/tr/06-Help-About-Turkic-Mythology-Baksi.png"><img src="docs/screenshots/tr/06-Help-About-Turkic-Mythology-Baksi.png" alt="Yardım / Hakkında — Türk Mitolojisinde Baksı" /></a>
+      <p align="center"><sub><strong>06 · Yardım / Hakkında:</strong> Türk Mitolojisinde Baksı, %100 çevrimdışı garanti ve Masaüstü Kısayolu</sub></p>
     </td>
   </tr>
 </table>
@@ -223,12 +232,12 @@ https://github.com/user-attachments/assets/1b7395bf-3ced-4a37-93bc-b89b598663ff
 <table>
   <tr>
     <td width="50%">
-      <a href="docs/screenshots/de/01-Simple-Check-3Way-Compatibility.png"><img src="docs/screenshots/de/01-Simple-Check-3Way-Compatibility.png" alt="Schnellprüfung — Automatischer Saalabgleich" /></a>
-      <p align="center"><sub><strong>01 · Schnellprüfung:</strong> Automatischer Abgleich <code>CPL ↔ KDM ↔ Meine Säle (.PEM)</code></sub></p>
+      <a href="docs/screenshots/de/01-Simple-Check-3Way-Compatibility.png"><img src="docs/screenshots/de/01-Simple-Check-3Way-Compatibility.png" alt="Schnellprüfung — Standortgefilterte KDM-Abdeckung" /></a>
+      <p align="center"><sub><strong>01 · Schnellprüfung:</strong> Standortgefilterte KDM-Abdeckung &amp; 4-Wege-Abgleich <code>OV ↔ VF ↔ KDM ↔ .PEM</code></sub></p>
     </td>
     <td width="50%">
-      <a href="docs/screenshots/de/05-My-Screens-PEM-Vault.png"><img src="docs/screenshots/de/05-My-Screens-PEM-Vault.png" alt="Meine Säle (.PEM)" /></a>
-      <p align="center"><sub><strong>02 · Meine Säle (.PEM):</strong> Direkter <code>.ZIP</code>-Import &amp; 1-Klick-Klartext-Kopie der Saaldaten</sub></p>
+      <a href="docs/screenshots/de/05-My-Screens-PEM-Vault.png"><img src="docs/screenshots/de/05-My-Screens-PEM-Vault.png" alt="Meine Kinos & Säle (.PEM)" /></a>
+      <p align="center"><sub><strong>02 · Kinos &amp; .PEM:</strong> Standort-Tabs, 1-Klick-<code>MERKÜT (.ZIP)</code>-Import &amp; <code>⇄ Gerät verschieben</code></sub></p>
     </td>
   </tr>
   <tr>
@@ -238,13 +247,17 @@ https://github.com/user-attachments/assets/1b7395bf-3ced-4a37-93bc-b89b598663ff
     </td>
     <td width="50%">
       <a href="docs/screenshots/de/02-Detailed-DCP-Validation-SHA1.png"><img src="docs/screenshots/de/02-Detailed-DCP-Validation-SHA1.png" alt="Detailprüfung & PKL-SHA-1" /></a>
-      <p align="center"><sub><strong>04 · Detailprüfung:</strong> SMPTE-Struktur, XML-Signaturen, MXF-Header &amp; PKL-SHA-1</sub></p>
+      <p align="center"><sub><strong>04 · Detailprüfung:</strong> <code>OV + 1. VF + 2. VF</code> in einem Durchgang, XML-Signaturen &amp; PKL-SHA-1</sub></p>
     </td>
   </tr>
   <tr>
-    <td colspan="2" align="center">
-      <a href="docs/screenshots/de/04-Live-A4-Technical-Report.png"><img src="docs/screenshots/de/04-Live-A4-Technical-Report.png" width="52%" alt="Live-A4-Bericht" /></a>
-      <p align="center"><sub><strong>05 · Live-A4-Bericht:</strong> Druckfertiger PDF- und TXT-Export in 4 Sprachen</sub></p>
+    <td width="50%">
+      <a href="docs/screenshots/de/04-Live-A4-Technical-Report.png"><img src="docs/screenshots/de/04-Live-A4-Technical-Report.png" alt="Live-A4-Bericht" /></a>
+      <p align="center"><sub><strong>05 · Live-A4-Bericht:</strong> Druckfertiger PDF- und TXT-Export in 4 Sprachen ohne Neuscan</sub></p>
+    </td>
+    <td width="50%">
+      <a href="docs/screenshots/de/06-Help-About-Turkic-Mythology-Baksi.png"><img src="docs/screenshots/de/06-Help-About-Turkic-Mythology-Baksi.png" alt="Hilfe / Info — Baksı in der türkischen Mythologie" /></a>
+      <p align="center"><sub><strong>06 · Hilfe / Info:</strong> Baksı in der türkischen Mythologie, 100 % Offline-Schutz &amp; Desktopverknüpfung</sub></p>
     </td>
   </tr>
 </table>
@@ -266,12 +279,12 @@ https://github.com/user-attachments/assets/1b7395bf-3ced-4a37-93bc-b89b598663ff
 <table>
   <tr>
     <td width="50%">
-      <a href="docs/screenshots/es/01-Simple-Check-3Way-Compatibility.png"><img src="docs/screenshots/es/01-Simple-Check-3Way-Compatibility.png" alt="Inspección Rápida — Coincidencia Automática de Sala" /></a>
-      <p align="center"><sub><strong>01 · Inspección Rápida:</strong> Validación automática <code>CPL ↔ KDM ↔ Mis Salas (.PEM)</code></sub></p>
+      <a href="docs/screenshots/es/01-Simple-Check-3Way-Compatibility.png"><img src="docs/screenshots/es/01-Simple-Check-3Way-Compatibility.png" alt="Inspección Rápida — Cobertura KDM por Sucursal" /></a>
+      <p align="center"><sub><strong>01 · Inspección Rápida:</strong> Cobertura KDM filtrada por sucursal y validación <code>OV ↔ VF ↔ KDM ↔ .PEM</code></sub></p>
     </td>
     <td width="50%">
-      <a href="docs/screenshots/es/05-My-Screens-PEM-Vault.png"><img src="docs/screenshots/es/05-My-Screens-PEM-Vault.png" alt="Mis Salas (.PEM)" /></a>
-      <p align="center"><sub><strong>02 · Mis Salas (.PEM):</strong> Selección inteligente desde <code>.ZIP</code> y copia de datos en texto plano</sub></p>
+      <a href="docs/screenshots/es/05-My-Screens-PEM-Vault.png"><img src="docs/screenshots/es/05-My-Screens-PEM-Vault.png" alt="Mis Cines y Salas (.PEM)" /></a>
+      <p align="center"><sub><strong>02 · Cines y .PEM:</strong> Pestañas multicines, importación <code>MERKÜT (.ZIP)</code> en 1 clic y <code>⇄ Mover dispositivo</code></sub></p>
     </td>
   </tr>
   <tr>
@@ -281,13 +294,17 @@ https://github.com/user-attachments/assets/1b7395bf-3ced-4a37-93bc-b89b598663ff
     </td>
     <td width="50%">
       <a href="docs/screenshots/es/02-Detailed-DCP-Validation-SHA1.png"><img src="docs/screenshots/es/02-Detailed-DCP-Validation-SHA1.png" alt="Validación Profunda DCP y PKL SHA-1" /></a>
-      <p align="center"><sub><strong>04 · Inspección Detallada:</strong> Esquemas SMPTE, firmas XML, MXF KLV y PKL SHA-1</sub></p>
+      <p align="center"><sub><strong>04 · Inspección Detallada:</strong> <code>OV + 1.ª VF + 2.ª VF</code> en una pasada, firmas XML y PKL SHA-1</sub></p>
     </td>
   </tr>
   <tr>
-    <td colspan="2" align="center">
-      <a href="docs/screenshots/es/04-Live-A4-Technical-Report.png"><img src="docs/screenshots/es/04-Live-A4-Technical-Report.png" width="52%" alt="Informe Técnico A4 en Vivo" /></a>
-      <p align="center"><sub><strong>05 · Informe Técnico A4:</strong> Exportación vectorial PDF / TXT en 4 idiomas</sub></p>
+    <td width="50%">
+      <a href="docs/screenshots/es/04-Live-A4-Technical-Report.png"><img src="docs/screenshots/es/04-Live-A4-Technical-Report.png" alt="Informe Técnico A4 en Vivo" /></a>
+      <p align="center"><sub><strong>05 · Informe Técnico A4:</strong> Exportación vectorial PDF / TXT en 4 idiomas sin reescanear</sub></p>
+    </td>
+    <td width="50%">
+      <a href="docs/screenshots/es/06-Help-About-Turkic-Mythology-Baksi.png"><img src="docs/screenshots/es/06-Help-About-Turkic-Mythology-Baksi.png" alt="Ayuda / Acerca de — El Baksı en la Mitología Túrquica" /></a>
+      <p align="center"><sub><strong>06 · Ayuda / Acerca de:</strong> Legado del Baksı en la mitología túrquica, garantía 100 % offline y acceso directo</sub></p>
     </td>
   </tr>
 </table>
