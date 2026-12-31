@@ -186,8 +186,9 @@ namespace CineOPS.Baksi.Mac
                         case "simple_add_paths":
                             {
                                 string[] paths = ReadPathsArray(root);
+                                bool forceDcp = root.TryGetProperty("forceDcp", out JsonElement fdEl) && fdEl.ValueKind == JsonValueKind.True;
                                 if (paths.Length > 0)
-                                    PostToHost("simple_result", _simpleAnalyzer.AddPaths(paths, _uiLang));
+                                    PostToHost("simple_result", _simpleAnalyzer.AddPaths(paths, _uiLang, forceDcp));
                             }
                             break;
 

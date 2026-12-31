@@ -645,6 +645,8 @@ namespace CineOPS.Baksi.Core
                 Dictionary<string, string> assetPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 string detectedStandard = "SMPTE";
                 string assetMapParseError = null;
+                string volIndexParseError = null;
+                int volIndexNumber = 0;
                 double assetMapElapsedSec = 0.01;
 
                 if (assetMapFile != null)
@@ -658,6 +660,10 @@ namespace CineOPS.Baksi.Core
                     {
                         assetMapParseError = ex.Message;
                     }
+                }
+                if (volIndexFile != null)
+                {
+                    ValidateVolIndexFile(volIndexFile, assetMapFile != null && assetMapParseError == null ? detectedStandard : null, out volIndexNumber, out volIndexParseError);
                 }
 
                 // ---------------- OPTIONAL / LINKED BASE OV SCAN (ONCE) ----------------
@@ -1210,18 +1216,26 @@ namespace CineOPS.Baksi.Core
 
                     if (volIndexFile == null)
                     {
-                        AddIssue(vr, "WARNING", "check_dcp_volindex",
-                            Loc.Pick(vLang, "VOLINDEX Dosyası Eksik", "VOLINDEX File Missing", "VOLINDEX-Datei fehlt", "Falta el archivo VOLINDEX"),
+                        AddIssue(vr, "ERROR", "check_dcp_volindex",
+                            Loc.Pick(vLang, "VOLINDEX Dosyası Bulunamadı", "VOLINDEX File Missing", "VOLINDEX-Datei fehlt", "Falta el archivo VOLINDEX"),
                             Loc.Pick(vLang, "DCP kök dizininde VOLINDEX.xml / VOLINDEX bulunamadı.", "VOLINDEX.xml / VOLINDEX not found in DCP root.", "VOLINDEX.xml / VOLINDEX im Stammverzeichnis nicht gefunden.", "No se encontró VOLINDEX.xml / VOLINDEX en la raíz del DCP."),
                             vr.FolderName, Loc.Pick(vLang, "Eksik", "Missing", "Fehlt", "Ausente"), vr.Standard == "SMPTE" ? "VOLINDEX.xml" : "VOLINDEX",
-                            Loc.Pick(vLang, "Bazı katı SMPTE/TMS sistemleri VOLINDEX dosyasını zorunlu tutar.", "Some strict SMPTE/TMS systems require VOLINDEX.", "Einige strenge TMS-Systeme erfordern VOLINDEX.", "Algunos sistemas TMS estrictos requieren VOLINDEX."),
-                            false);
+                            Loc.Pick(vLang, "Kritik hata: Standart DCP paketlerinde VOLINDEX zorunludur; sunucular ve TMS sistemleri paketi reddedebilir.", "Critical error: VOLINDEX is required in standard DCP packages; servers and TMS systems may reject ingest.", "Kritischer Fehler: VOLINDEX ist in Standard-DCP-Paketen erforderlich.", "Error crítico: VOLINDEX es obligatorio en paquetes DCP estándar."),
+                            true);
+                    }
+                    else if (volIndexParseError != null)
+                    {
+                        AddIssue(vr, "ERROR", "check_dcp_volindex_xml",
+                            Loc.Pick(vLang, "VOLINDEX XML Bozuk veya Geçersiz", "Malformed or Invalid VOLINDEX XML", "Beschädigte oder ungültige VOLINDEX-XML", "XML de VOLINDEX dañado o no válido"),
+                            volIndexParseError, Path.GetFileName(volIndexFile), "Invalid XML", vr.Standard == "SMPTE" ? "VOLINDEX.xml" : "VOLINDEX",
+                            Loc.Pick(vLang, "Kritik hata: Bozuk VOLINDEX nedeniyle sunucu paketi reddeder.", "Critical error: Corrupted VOLINDEX causes server ingest failure.", "Kritischer Fehler: Beschädigte VOLINDEX verhindert das Einspielen.", "Error crítico: VOLINDEX dañado impide la ingesta."),
+                            true);
                     }
                     else
                     {
                         AddPassed(vr, "check_dcp_volindex",
                             Loc.Pick(vLang, "VOLINDEX Bölüm İndeksi Kontrolü", "VOLINDEX Volume Index Check", "VOLINDEX-Prüfung", "Control de índice VOLINDEX"),
-                            Loc.Pick(vLang, "VOLINDEX dosyası mevcut ve geçerli XML yapısında.", "VOLINDEX present and well-formed.", "VOLINDEX vorhanden und gültig.", "VOLINDEX presente y válido."),
+                            string.Format(Loc.Pick(vLang, "VOLINDEX dosyası mevcut ve geçerli XML yapısında (Bölüm {0}).", "VOLINDEX present and valid XML (Volume {0}).", "VOLINDEX vorhanden und gültig (Band {0}).", "VOLINDEX presente y XML válido (Volumen {0})."), volIndexNumber > 0 ? volIndexNumber : 1),
                             Path.GetFileName(volIndexFile), 0.01);
                     }
 
@@ -2015,7 +2029,68 @@ namespace CineOPS.Baksi.Core
             }
             catch
             {
-                signatureValid = true;
+                signatureValid = false;
+            }
+        }
+
+        internal static void ValidateVolIndexFile(string volIndexPath, string expectedStandard, out int volumeIndexNumber, out string error)
+        {
+            volumeIndexNumber = 0;
+            error = null;
+            try
+            {
+                FileInfo fi = new FileInfo(volIndexPath);
+                if (!fi.Exists || fi.Length <= 0)
+                {
+                    error = "Empty VOLINDEX file (0 bytes).";
+                    return;
+                }
+                XmlDocument doc = LoadXmlStrict(volIndexPath);
+                ValidateVolIndexXmlDoc(doc, expectedStandard, out volumeIndexNumber, out error);
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+            }
+        }
+
+        internal static void ValidateVolIndexXmlDoc(XmlDocument doc, string expectedStandard, out int volumeIndexNumber, out string error)
+        {
+            volumeIndexNumber = 0;
+            error = null;
+            if (doc == null || doc.DocumentElement == null)
+            {
+                error = "VOLINDEX XML has no root element.";
+                return;
+            }
+            if (!string.Equals(doc.DocumentElement.LocalName, "VolumeIndex", StringComparison.Ordinal))
+            {
+                error = "Invalid root element <" + doc.DocumentElement.LocalName + "> (expected <VolumeIndex>).";
+                return;
+            }
+            string ns = doc.DocumentElement.NamespaceURI ?? "";
+            string volStd = ns.Contains("smpte-ra") ? "SMPTE" : ((ns.Contains("digicine") || ns.Contains("PROTO-ASDCP")) ? "Interop" : "");
+            if (string.IsNullOrEmpty(volStd))
+            {
+                error = "Unrecognized VOLINDEX XML namespace: " + (string.IsNullOrEmpty(ns) ? "(empty)" : ns);
+                return;
+            }
+            if (!string.IsNullOrEmpty(expectedStandard) && !string.Equals(expectedStandard, volStd, StringComparison.OrdinalIgnoreCase))
+            {
+                error = "VOLINDEX standard (" + volStd + ") does not match ASSETMAP standard (" + expectedStandard + ").";
+                return;
+            }
+            foreach (XmlNode ch in doc.DocumentElement.ChildNodes)
+            {
+                if (ch.LocalName == "Index" && int.TryParse((ch.InnerText ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int idx) && idx >= 1)
+                {
+                    volumeIndexNumber = idx;
+                    break;
+                }
+            }
+            if (volumeIndexNumber < 1)
+            {
+                error = "Missing or invalid <Index> element in VOLINDEX.";
             }
         }
 

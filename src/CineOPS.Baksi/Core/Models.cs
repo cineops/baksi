@@ -53,8 +53,43 @@ namespace CineOPS.Baksi.Core
         public List<string> AllReelAssetIds { get; set; } = new List<string>();
         public List<string> OwnPackageAssetIds { get; set; } = new List<string>();
         public List<string> ExternalReelAssetIds { get; set; } = new List<string>();
+        public string SourcePackagePath { get; set; } = "";
+        public bool IsStandaloneCplFile { get; set; }
+        public int MatchedKdmCount { get; set; }
         public string OvLinkState { get; set; } = "none"; // "none", "matched", "mismatch", "needs_ov"
         public string OvLinkNote { get; set; } = "";
+        public List<string> Warnings { get; set; } = new List<string>();
+    }
+
+    public class DcpPillarStatus
+    {
+        public string Name { get; set; } = ""; // "ASSETMAP", "VOLINDEX", "PKL", "CPL"
+        public string State { get; set; } = "error"; // "ok", "warn", "error"
+        public bool Present { get; set; }
+        public bool Valid { get; set; }
+        public string FileName { get; set; } = "-";
+        public string BadgeText { get; set; } = "";
+        public string SummaryText { get; set; } = "";
+    }
+
+    public class DcpPackageQuickCheckItem
+    {
+        public string PackageId { get; set; } = "";
+        public string PackagePath { get; set; } = "";
+        public string FolderName { get; set; } = "";
+        public bool IsZipArchive { get; set; }
+        public string Standard { get; set; } = "-"; // "SMPTE", "Interop", or "-"
+        public string PackageType { get; set; } = "OV"; // "OV" or "VF"
+        public bool Valid { get; set; }
+        public bool HasWarnings { get; set; }
+        public int ErrorCount { get; set; }
+        public int WarningCount { get; set; }
+        public string StatusBadgeText { get; set; } = "";
+        public DcpPillarStatus AssetMap { get; set; } = new DcpPillarStatus { Name = "ASSETMAP" };
+        public DcpPillarStatus VolIndex { get; set; } = new DcpPillarStatus { Name = "VOLINDEX" };
+        public DcpPillarStatus Pkl { get; set; } = new DcpPillarStatus { Name = "PKL" };
+        public DcpPillarStatus Cpl { get; set; } = new DcpPillarStatus { Name = "CPL" };
+        public List<string> Errors { get; set; } = new List<string>();
         public List<string> Warnings { get; set; } = new List<string>();
     }
 
@@ -80,6 +115,7 @@ namespace CineOPS.Baksi.Core
         public string CplMatchState { get; set; } = "none"; // "none", "matched", "missing_keys", "mismatch"
         public string CplMatchNote { get; set; } = "";
         public string MatchedCplPackageType { get; set; } = ""; // "OV", "VF", or ""
+        public string MatchedCplTitle { get; set; } = "";
         public string PemMatchState { get; set; } = "none"; // "none", "matched", "mismatch"
         public string PemMatchNote { get; set; } = "";
         public string PemMatchSource { get; set; } = "none"; // "none", "loaded", "vault"
@@ -117,6 +153,8 @@ namespace CineOPS.Baksi.Core
         public bool Visible { get; set; }
         public string Level { get; set; } = "info"; // "ok", "warn", "error", "info"
         public string Headline { get; set; } = "";
+        public string DcpPkgPillText { get; set; } = "";
+        public string DcpPkgState { get; set; } = "none"; // "ok", "warn", "error", "none"
         public string OvVfPillText { get; set; } = "";
         public string OvVfState { get; set; } = "none"; // "ok", "warn", "error", "none"
         public string CplKdmPillText { get; set; } = "";
@@ -129,6 +167,7 @@ namespace CineOPS.Baksi.Core
     public class SimpleAnalysisResponse
     {
         public List<LoadedFileItem> Files { get; set; } = new List<LoadedFileItem>();
+        public List<DcpPackageQuickCheckItem> Packages { get; set; } = new List<DcpPackageQuickCheckItem>();
         public string TotalSummaryText { get; set; } = "Henüz dosya eklenmedi";
         public string BottomStatusText { get; set; } = "CPL, KDM veya .PEM dosyalarınızı sürükleyip bırakın";
         public CompatibilitySummary Compatibility { get; set; } = new CompatibilitySummary();

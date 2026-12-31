@@ -23,6 +23,7 @@
     vaultData: { activeCinemaId: "ALL", totalCinemaCount: 0, totalScreenCount: 0, cinemas: [], screens: [], allScreens: [], conflicts: [], summaryText: "" },
     confirmDeleteCinemaId: "",
     kdmUnmatchedFilterOnly: false,
+    selectedCplFilterId: "",
     moveQueue: [],
     activeMoveCtx: null,
     deepOvPath: "",
@@ -250,6 +251,7 @@
   // ---------------- FULL RESET ("EKRANI TEMİZLE") ----------------
   function triggerFullReset() {
     state.titleManuallyEdited = false;
+    state.selectedCplFilterId = "";
     document.getElementById("inpReportTitle").value = "";
     send("reset_all");
   }
@@ -264,6 +266,7 @@
   document.getElementById("btnSimpleClear").addEventListener("click", () => {
     state.titleManuallyEdited = false;
     state.kdmUnmatchedFilterOnly = false;
+    state.selectedCplFilterId = "";
     send("simple_clear");
   });
 
@@ -304,7 +307,12 @@
       listEl.innerHTML = `<div class="empty-hint">${esc(T("empty_files"))}</div>`;
     } else {
       listEl.innerHTML = data.files.map(f => {
-        const cls = f.kind === "CPL" ? "pill-cpl" : (f.kind === "KDM" ? "pill-kdm" : (f.kind === "PEM" ? "pill-pem" : "pill-muted"));
+        let cls = "pill-muted";
+        if (f.kind === "CPL") cls = "pill-cpl";
+        else if (f.kind === "KDM") cls = "pill-kdm";
+        else if (f.kind === "PEM") cls = "pill-pem";
+        else if (f.kind === "DCP" || f.kind === "PKL" || f.kind === "AMAP" || f.kind === "VOL") cls = f.valid ? "pill-blue" : "pill-red";
+        const stCls = f.valid === false ? "file-status err" : "file-status";
         return `
           <div class="file-row">
             <div class="file-badge ${cls}">${esc(f.kind)}</div>
@@ -312,7 +320,7 @@
               <div class="file-name selectable" title="${esc(f.fileName)}">${esc(f.fileName)}</div>
               <div class="file-meta selectable">${esc(f.metaSummary)}</div>
             </div>
-            <span class="file-status">${esc(f.statusText)}</span>
+            <span class="${stCls}">${esc(f.statusText)}</span>
             <button class="file-remove" data-remove="${esc(f.filePath)}" title="×">×</button>
           </div>`;
       }).join("");
@@ -323,7 +331,7 @@
     }
 
     const rightEl = document.getElementById("simpleResultsPane");
-    const hasAny = (data.cpls && data.cpls.length) || (data.kdms && data.kdms.length) || (data.pems && data.pems.length);
+    const hasAny = (data.packages && data.packages.length) || (data.cpls && data.cpls.length) || (data.kdms && data.kdms.length) || (data.pems && data.pems.length);
     if (!hasAny) {
       rightEl.innerHTML = `
         <div class="empty-results-card">
@@ -342,10 +350,11 @@
       const detailsHtml = (c.details && c.details.length)
         ? `<div class="compat-details-note selectable">ⓘ  ${c.details.map(d => esc(d)).join("  ·  ")}</div>`
         : "";
-      const hasAnyPill = c.ovVfPillText || c.cplKdmPillText || c.kdmPemPillText;
+      const hasAnyPill = c.dcpPkgPillText || c.ovVfPillText || c.cplKdmPillText || c.kdmPemPillText;
       html += `<div class="compat-banner ${lvlCls}">
         <div class="compat-headline selectable">${icon}${esc(c.headline)}</div>
         ${hasAnyPill ? `<div class="compat-pills">
+          ${c.dcpPkgPillText ? `<div class="compat-pill ${c.dcpPkgState === "error" ? "error" : (c.dcpPkgState === "warn" ? "warn" : "")} selectable">${esc(c.dcpPkgPillText)}</div>` : ""}
           ${c.ovVfPillText ? `<div class="compat-pill ${c.ovVfState === "error" ? "error" : (c.ovVfState === "warn" ? "warn" : "")} selectable">${esc(c.ovVfPillText)}</div>` : ""}
           ${c.cplKdmPillText ? `<div class="compat-pill ${c.cplKdmState === "error" ? "error" : (c.cplKdmState === "warn" ? "warn" : "")} selectable">${esc(c.cplKdmPillText)}</div>` : ""}
           ${c.kdmPemPillText ? `<div class="compat-pill ${c.kdmPemState === "error" ? "error" : (c.kdmPemState === "warn" ? "warn" : "")} selectable">${esc(c.kdmPemPillText)}</div>` : ""}
@@ -353,6 +362,46 @@
         ${detailsHtml}
       </div>`;
     }
+
+    (data.packages || []).forEach(pkg => {
+      const cardStateCls = !pkg.valid ? "pkg-invalid" : (pkg.hasWarnings ? "pkg-warn" : "");
+      const verdictPillCls = !pkg.valid ? "pill-red" : (pkg.hasWarnings ? "pill-amber" : "pill-green");
+      const stdBadgeTxt = (pkg.standard && pkg.standard !== "-") ? `${pkg.standard} · ${pkg.packageType || "OV"}` : (pkg.packageType || "DCP");
+      const pkgTypeCls = pkg.packageType === "VF" ? "pill-amber" : "pill-blue";
+      const pillars = [pkg.assetMap, pkg.volIndex, pkg.pkl, pkg.cpl].filter(Boolean);
+      const pillarsHtml = pillars.map(p => {
+        const boxCls = p.state === "error" ? "error" : (p.state === "warn" ? "warn" : "ok");
+        return `
+          <div class="dcp-pillar-box ${boxCls}">
+            <div class="dcp-pillar-top">
+              <span class="dcp-pillar-name">${esc(p.name)}</span>
+              <span class="dcp-pillar-badge selectable">${esc(p.badgeText)}</span>
+            </div>
+            <div class="dcp-pillar-file selectable" title="${esc(p.fileName)}">${esc(p.fileName || "-")}</div>
+            <div class="dcp-pillar-sum selectable" title="${esc(p.summaryText)}">${esc(p.summaryText || "")}</div>
+          </div>`;
+      }).join("");
+
+      const errLinesHtml = (pkg.errors || []).map(e => `<div class="dcp-pkg-issue-line err selectable">✗  ${esc(e)}</div>`).join("");
+      const warnLinesHtml = (pkg.warnings || []).map(w => `<div class="dcp-pkg-issue-line warn selectable">⚠  ${esc(w)}</div>`).join("");
+      const issuesWrapHtml = (errLinesHtml || warnLinesHtml)
+        ? `<div class="dcp-pkg-issues">${errLinesHtml}${warnLinesHtml}</div>`
+        : "";
+
+      html += `
+        <div class="detail-card dcp-pkg-card ${cardStateCls}">
+          <div class="detail-head">
+            <div class="detail-head-left" style="min-width:0;">
+              <span class="pill ${pkg.valid ? "pill-blue" : "pill-red"}">DCP</span>
+              <span class="pill ${pkgTypeCls}">${esc(stdBadgeTxt)}</span>
+              <span class="detail-title selectable" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${esc(pkg.folderName)}">${esc(pkg.folderName)}</span>
+            </div>
+            <span class="pill ${verdictPillCls}">${esc(pkg.statusBadgeText)}</span>
+          </div>
+          <div class="dcp-pillars-grid">${pillarsHtml}</div>
+          ${issuesWrapHtml}
+        </div>`;
+    });
 
     const activeBranchId = (!state.kdmUnmatchedFilterOnly && data.activeCinemaId && data.activeCinemaId !== "ALL" && (data.vaultCinemaCount || 0) > 1)
       ? data.activeCinemaId
@@ -417,31 +466,55 @@
         </div>`;
     }
 
-    (data.cpls || []).forEach(cpl => {
-      const encCls = cpl.encrypted ? "pill-amber" : "pill-green";
-      const encTxt = cpl.encrypted ? T("enc_req") : T("enc_clear");
-      const pkgType = cpl.packageType || "OV";
-      const pkgCls = pkgType === "VF" ? "pill-amber" : "pill-blue";
-      html += `
-        <div class="detail-card">
-          <div class="detail-head">
-            <div class="detail-head-left">
-              <span class="pill pill-cpl">CPL</span>
-              <span class="pill ${pkgCls}">${esc(pkgType)}</span>
-              <span class="detail-title">${esc(T("cpl_details"))}</span>
+    const totalCpls = (data.cpls || []).length;
+    const hasLoadedKdms = !!(data.kdms && data.kdms.length > 0);
+    if (state.selectedCplFilterId && !(data.cpls || []).some(c => c.cplId === state.selectedCplFilterId)) {
+      state.selectedCplFilterId = "";
+    }
+
+    if (totalCpls > 0) {
+      const canFilterByCpl = totalCpls > 1 && hasLoadedKdms;
+      const cplCardsHtml = (data.cpls || []).map((cpl, cIdx) => {
+        const encCls = cpl.encrypted ? "pill-amber" : "pill-green";
+        const encTxt = cpl.encrypted ? T("enc_req") : T("enc_clear");
+        const pkgType = cpl.packageType || "OV";
+        const pkgCls = pkgType === "VF" ? "pill-amber" : "pill-blue";
+        const isSelCpl = canFilterByCpl && state.selectedCplFilterId === cpl.cplId;
+        const cardExtraCls = (canFilterByCpl ? " cpl-filterable" : "") + (isSelCpl ? " cpl-selected" : "");
+        const idxPrefix = totalCpls > 1 ? ` #${cIdx + 1}` : "";
+        let kdmCountBadge = "";
+        if (hasLoadedKdms) {
+          kdmCountBadge = cpl.matchedKdmCount > 0
+            ? `<span class="pill pill-green">${esc(T("cpl_kdm_cnt_badge", cpl.matchedKdmCount))}</span>`
+            : (cpl.encrypted ? `<span class="pill pill-muted">${esc(T("cpl_no_kdm_badge"))}</span>` : "");
+        }
+        return `
+          <div class="detail-card${cardExtraCls}" ${canFilterByCpl ? `data-select-cpl="${esc(cpl.cplId)}" title="${esc(T("cpl_filter_tip"))}"` : ""}>
+            <div class="detail-head">
+              <div class="detail-head-left">
+                <span class="pill pill-cpl">CPL${idxPrefix}</span>
+                <span class="pill ${pkgCls}">${esc(pkgType)}</span>
+                <span class="detail-title">${esc(T("cpl_details"))}</span>
+                ${kdmCountBadge}
+              </div>
+              <span class="pill ${encCls}">${esc(encTxt)}</span>
             </div>
-            <span class="pill ${encCls}">${esc(encTxt)}</span>
-          </div>
-          <div class="cpl-main-title selectable">${esc(cpl.contentTitle)}</div>
-          <div class="kv-grid3">
-            <div><div class="kv-lbl">${esc(T("lbl_std_fps"))}</div><div class="kv-val selectable">${esc(cpl.standard)} · ${esc(cpl.frameRateText)}</div></div>
-            <div><div class="kv-lbl">${esc(T("lbl_pic_snd"))}</div><div class="kv-val selectable">${esc(cpl.resolutionText)} · ${esc(cpl.soundText)}</div></div>
-            <div><div class="kv-lbl">${esc(T("lbl_duration"))}</div><div class="kv-val selectable">${esc(cpl.durationText)}</div></div>
-          </div>
-          <div class="mono-line selectable">CPL UUID:  ${esc(cpl.cplId)}</div>
-          ${cpl.ovLinkState && cpl.ovLinkState !== "none" && cpl.ovLinkNote ? `<div class="ov-link-line ${esc(cpl.ovLinkState)} selectable">${esc(cpl.ovLinkNote)}</div>` : ""}
-        </div>`;
-    });
+            <div class="cpl-main-title selectable">${esc(cpl.contentTitle)}</div>
+            <div class="kv-grid3">
+              <div><div class="kv-lbl">${esc(T("lbl_std_fps"))}</div><div class="kv-val selectable">${esc(cpl.standard)} · ${esc(cpl.frameRateText)}</div></div>
+              <div><div class="kv-lbl">${esc(T("lbl_pic_snd"))}</div><div class="kv-val selectable">${esc(cpl.resolutionText)} · ${esc(cpl.soundText)}</div></div>
+              <div><div class="kv-lbl">${esc(T("lbl_duration"))}</div><div class="kv-val selectable">${esc(cpl.durationText)}</div></div>
+            </div>
+            <div class="mono-line selectable">CPL UUID:  ${esc(cpl.cplId)}</div>
+            ${cpl.ovLinkState && cpl.ovLinkState !== "none" && cpl.ovLinkNote ? `<div class="ov-link-line ${esc(cpl.ovLinkState)} selectable">${esc(cpl.ovLinkNote)}</div>` : ""}
+            ${cpl.isStandaloneCplFile ? `<div class="ov-link-line standalone-hint selectable">${esc(T("cpl_standalone_note"))}</div>` : ""}
+          </div>`;
+      }).join("");
+
+      html += totalCpls >= 3
+        ? `<div class="multi-cpl-scroll">${cplCardsHtml}</div>`
+        : cplCardsHtml;
+    }
 
     const isKdmProblematic = k =>
       k.validityState === "expired" ||
@@ -449,7 +522,7 @@
       k.cplMatchState === "missing_keys" ||
       k.pemMatchState === "mismatch";
 
-    const hasBranchContext = (data.cinemaCoverages && data.cinemaCoverages.length > 0) || activeBranchId !== "ALL" || state.kdmUnmatchedFilterOnly;
+    const hasBranchContext = (data.cinemaCoverages && data.cinemaCoverages.length > 0) || activeBranchId !== "ALL" || state.kdmUnmatchedFilterOnly || !!state.selectedCplFilterId;
 
     if (data.kdms && data.kdms.length === 1 && !hasBranchContext) {
       const k = data.kdms[0];
@@ -473,6 +546,7 @@
             <div><div class="kv-lbl">${esc(T("lbl_target_srv"))}</div><div class="kv-val selectable">${esc(k.mediablock.manufacturer)} · ${esc(k.mediablock.modelLabel)} (${esc(k.mediablock.serialDisplay)})</div></div>
             <div><div class="kv-lbl">${esc(T("lbl_start_end"))}</div><div class="kv-val selectable">${esc(k.windowCompactText)}</div></div>
           </div>
+          ${k.matchedCplTitle ? `<div class="kdm-cpl-tag selectable">✓ ${esc(T("kdm_unlocked_cpl_lbl"))} ${esc(k.matchedCplTitle)}</div>` : ""}
           <div class="mono-line selectable">${esc(T("lbl_target_cpl"))}  ${esc(k.targetCplId)} ${k.cplMatchState === "matched" ? " ✓" : (k.cplMatchState === "mismatch" ? " ✗" : "")}</div>
           <div class="mono-line selectable">${esc(T("lbl_target_dnq"))}  ${esc(k.mediablock.deviceDnQualifier)} ${k.pemMatchState === "matched" ? " ✓" : (k.pemMatchState === "mismatch" ? " ✗" : "")}</div>
         </div>`;
@@ -500,6 +574,16 @@
             missingScreensToRender = missingScreensToRender.concat(cov.missingScreens);
           }
         });
+      }
+
+      if (state.selectedCplFilterId) {
+        visibleKdms = visibleKdms.filter(k => String(k.targetCplId || "").toLowerCase() === String(state.selectedCplFilterId).toLowerCase());
+        missingScreensToRender = [];
+        const selCplObj = (data.cpls || []).find(c => c.cplId === state.selectedCplFilterId);
+        if (selCplObj) {
+          scopeBadgeHtml += ` <span class="pill pill-cpl" title="${esc(selCplObj.contentTitle)}">${esc(selCplObj.contentTitle.slice(0, 26))}${selCplObj.contentTitle.length > 26 ? "…" : ""}</span>`;
+          scopeBadgeHtml += ` <button class="btn-mini" data-reset-cpl-filter="1">${esc(T("cpl_show_all_kdms", data.kdms.length))}</button>`;
+        }
       }
 
       // Sort: failed/expired/mismatched KDMs FIRST, then by Cinema Name -> Salon Number!
@@ -577,12 +661,14 @@
         const hallPrefix = dispScreenLabel
           ? `<span class="pill ${hallPillCls}" style="margin-right:6px;">${esc(dispScreenLabel)}</span>`
           : "";
+        const showCplTitleOnRow = totalCpls > 1 && k.matchedCplTitle;
         return `
           <div class="kdm-row-card ${rowCls}">
             <div class="kdm-row-top">
               <span class="kv-val selectable">${String(idx + 1).padStart(2, "0")}&nbsp;&nbsp;${hallPrefix}${esc(k.mediablock.manufacturer)} · ${esc(k.mediablock.modelLabel)} (${esc(k.mediablock.serialDisplay)})</span>
               <span class="pill ${tagCls}">${esc(tagTxt)}</span>
             </div>
+            ${showCplTitleOnRow ? `<div class="kdm-cpl-tag selectable">✓ ${esc(T("kdm_unlocked_cpl_lbl"))} ${esc(k.matchedCplTitle)}</div>` : ""}
             <div class="kdm-row-bot">
               <span class="selectable">${esc(k.windowCompactText)}</span>
               <span class="selectable">dnQ: ${esc(k.mediablock.deviceDnQualifier)}</span>
@@ -652,6 +738,23 @@
       btn.addEventListener("click", e => {
         e.stopPropagation();
         send("copy_text", { text: btn.dataset.copyMissingRaw });
+      });
+    });
+
+    rightEl.querySelectorAll("[data-select-cpl]").forEach(card => {
+      card.addEventListener("click", e => {
+        if (window.getSelection && String(window.getSelection()).length > 0) return;
+        const cid = card.dataset.selectCpl || "";
+        state.selectedCplFilterId = state.selectedCplFilterId === cid ? "" : cid;
+        renderSimple(state.simpleData);
+      });
+    });
+
+    rightEl.querySelectorAll("[data-reset-cpl-filter]").forEach(btn => {
+      btn.addEventListener("click", e => {
+        e.stopPropagation();
+        state.selectedCplFilterId = "";
+        renderSimple(state.simpleData);
       });
     });
 

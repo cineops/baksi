@@ -4,13 +4,62 @@ using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Security.Cryptography.X509Certificates;
+using System.Security.Cryptography.Xml;
+using System.Text.RegularExpressions;
 using System.Xml;
 
 namespace CineOPS.Baksi.Core
 {
     public class SimpleAnalyzer
     {
+        private class ZipPackageRef
+        {
+            public string PackageId;
+            public string ZipPath;
+            public string InnerPrefix;
+            public string DisplayName;
+        }
+
+        private class VirtualPkgEntry
+        {
+            public string RelativePath;
+            public string FileName;
+            public string DiskPath;
+            public long SizeBytes;
+            public Func<byte[]> ReadBytes;
+        }
+
+        private class QuickAmAssetInfo
+        {
+            public string Id;
+            public bool FlaggedPackingList;
+            public List<KeyValuePair<string, long>> Chunks = new List<KeyValuePair<string, long>>();
+        }
+
+        private class QuickPklAssetInfo
+        {
+            public string Id;
+            public long Size;
+            public string HashBase64;
+            public string OriginalFileName;
+            public string SourcePklFile;
+        }
+
+        private static readonly HashSet<string> IgnoredScanDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "$RECYCLE.BIN",
+            "System Volume Information",
+            ".Spotlight-V100",
+            ".Trashes",
+            ".fseventsd",
+            "FOUND.000",
+            "__MACOSX"
+        };
+
         private readonly List<string> _loadedPaths = new List<string>();
+        private readonly List<string> _loadedPackageDirs = new List<string>();
+        private readonly List<ZipPackageRef> _loadedZipPackages = new List<ZipPackageRef>();
         private ScreenPemVault _vault;
 
         public void SetVault(ScreenPemVault vault)
@@ -18,7 +67,7 @@ namespace CineOPS.Baksi.Core
             _vault = vault;
         }
 
-        public SimpleAnalysisResponse AddPaths(IEnumerable<string> rawPaths, string lang = "tr")
+        public SimpleAnalysisResponse AddPaths(IEnumerable<string> rawPaths, string lang = "tr", bool forceDcpPackageMode = false)
         {
             if (rawPaths != null)
             {
@@ -30,14 +79,59 @@ namespace CineOPS.Baksi.Core
                     {
                         string full = Path.GetFullPath(p);
                         string ext = Path.GetExtension(full).ToLowerInvariant();
+                        string fnUp = Path.GetFileName(full).ToUpperInvariant();
+
                         if (ext == ".zip")
                         {
-                            ExtractXmlFromZipToTemp(full);
-                            certInputs.Add(full);
+                            if (!TryInspectDcpZipArchive(full, certInputs))
+                            {
+                                ExtractXmlFromZipToTemp(full);
+                                certInputs.Add(full);
+                            }
                         }
                         else if (MediablockParser.IsCertFileExtension(ext))
                         {
                             certInputs.Add(full);
+                        }
+                        else if (fnUp == "ASSETMAP" || fnUp == "ASSETMAP.XML" || fnUp == "VOLINDEX" || fnUp == "VOLINDEX.XML" || ext == ".mxf")
+                        {
+                            string parentDir = Path.GetDirectoryName(full);
+                            if (!string.IsNullOrEmpty(parentDir) && Directory.Exists(parentDir) && !IsGenericUserFolder(parentDir))
+                                AddUniquePackageDir(parentDir);
+                            else
+                                AddUniqueFile(full);
+                        }
+                        else if (ext == ".xml")
+                        {
+                            string rootTag = PeekXmlRootLocalName(full);
+                            string parentDir = Path.GetDirectoryName(full);
+                            if (rootTag == "DCinemaSecurityMessage")
+                            {
+                                AddUniqueFile(full);
+                            }
+                            else if (rootTag == "PackingList" || rootTag == "AssetMap" || rootTag == "VolumeIndex" || fnUp.StartsWith("PKL", StringComparison.Ordinal))
+                            {
+                                if (!string.IsNullOrEmpty(parentDir) && Directory.Exists(parentDir) && !IsGenericUserFolder(parentDir))
+                                    AddUniquePackageDir(parentDir);
+                                else
+                                    AddUniqueFile(full);
+                            }
+                            else if (rootTag == "CompositionPlaylist" || fnUp.StartsWith("CPL", StringComparison.Ordinal))
+                            {
+                                if (!string.IsNullOrEmpty(parentDir) && Directory.Exists(parentDir) &&
+                                    !IsGenericUserFolder(parentDir) && DirectoryHasSiblingDcpCompanion(parentDir, full))
+                                {
+                                    AddUniquePackageDir(parentDir);
+                                }
+                                else
+                                {
+                                    AddUniqueFile(full);
+                                }
+                            }
+                            else
+                            {
+                                AddUniqueFile(full);
+                            }
                         }
                         else
                         {
@@ -46,20 +140,7 @@ namespace CineOPS.Baksi.Core
                     }
                     else if (Directory.Exists(p))
                     {
-                        certInputs.Add(p);
-                        try
-                        {
-                            foreach (string f in Directory.GetFiles(p, "*.*", SearchOption.AllDirectories))
-                            {
-                                string ext = Path.GetExtension(f).ToLowerInvariant();
-                                string nameUp = Path.GetFileName(f).ToUpperInvariant();
-                                if (ext == ".zip")
-                                    ExtractXmlFromZipToTemp(f);
-                                else if (ext == ".xml" && !nameUp.StartsWith("PKL") && !nameUp.StartsWith("ASSETMAP") && !nameUp.StartsWith("VOLINDEX") && IsCplOrKdmXmlFile(f))
-                                    AddUniqueFile(Path.GetFullPath(f));
-                            }
-                        }
-                        catch { }
+                        IngestDirectoryInput(Path.GetFullPath(p), certInputs, forceDcpPackageMode);
                     }
                 }
 
@@ -82,6 +163,337 @@ namespace CineOPS.Baksi.Core
                 }
             }
             return BuildResponse(lang);
+        }
+
+        private void IngestDirectoryInput(string rawDir, List<string> certInputs, bool forceDcp)
+        {
+            string normDir = NormalizeDirPath(UnwrapSingleDcpChildFolder(rawDir));
+            int kdmOrZipOrCertAdded = 0;
+
+            // Collect any KDMs, certificates, or ZIPs inside this directory tree
+            try
+            {
+                foreach (string f in Directory.GetFiles(normDir, "*.*", SearchOption.AllDirectories))
+                {
+                    string ext = Path.GetExtension(f).ToLowerInvariant();
+                    if (ext == ".zip")
+                    {
+                        if (!TryInspectDcpZipArchive(f, certInputs))
+                        {
+                            ExtractXmlFromZipToTemp(f);
+                            certInputs.Add(f);
+                        }
+                        kdmOrZipOrCertAdded++;
+                    }
+                    else if (MediablockParser.IsCertFileExtension(ext))
+                    {
+                        certInputs.Add(f);
+                        kdmOrZipOrCertAdded++;
+                    }
+                    else if (ext == ".xml" && string.Equals(PeekXmlRootLocalName(f), "DCinemaSecurityMessage", StringComparison.Ordinal))
+                    {
+                        AddUniqueFile(Path.GetFullPath(f));
+                        kdmOrZipOrCertAdded++;
+                    }
+                }
+            }
+            catch { }
+
+            if (DirectoryHasDcpIndicators(normDir, SearchOption.TopDirectoryOnly))
+            {
+                AddUniquePackageDir(normDir);
+                return;
+            }
+
+            List<string> childDcps = FindChildDcpDirectories(normDir, 2);
+            if (childDcps.Count > 0)
+            {
+                foreach (string cd in childDcps)
+                    AddUniquePackageDir(cd);
+                return;
+            }
+
+            if (forceDcp || kdmOrZipOrCertAdded == 0)
+            {
+                AddUniquePackageDir(normDir);
+            }
+        }
+
+        private static string NormalizeDirPath(string dir)
+        {
+            if (string.IsNullOrWhiteSpace(dir)) return "";
+            string full = Path.GetFullPath(dir);
+            string root = Path.GetPathRoot(full);
+            if (!string.IsNullOrEmpty(root) && string.Equals(full, root, StringComparison.OrdinalIgnoreCase))
+                return full;
+            return full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+
+        private static string UnwrapSingleDcpChildFolder(string dir)
+        {
+            if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) return dir;
+            if (DirectoryHasDcpIndicators(dir, SearchOption.TopDirectoryOnly)) return dir;
+            try
+            {
+                string[] topFiles = Directory.GetFiles(dir, "*.*", SearchOption.TopDirectoryOnly);
+                if (topFiles.Length == 0)
+                {
+                    string[] subDirs = Directory.GetDirectories(dir)
+                        .Where(d =>
+                        {
+                            string nm = Path.GetFileName(d);
+                            return !IgnoredScanDirs.Contains(nm) && !nm.StartsWith(".", StringComparison.Ordinal);
+                        })
+                        .ToArray();
+                    if (subDirs.Length == 1 && DirectoryHasDcpIndicators(subDirs[0], SearchOption.TopDirectoryOnly))
+                        return subDirs[0];
+                }
+            }
+            catch { }
+            return dir;
+        }
+
+        private static List<string> FindChildDcpDirectories(string rootDir, int maxDepth)
+        {
+            List<string> hits = new List<string>();
+            if (maxDepth <= 0 || string.IsNullOrWhiteSpace(rootDir) || !Directory.Exists(rootDir))
+                return hits;
+            try
+            {
+                foreach (string sub in Directory.GetDirectories(rootDir))
+                {
+                    string nm = Path.GetFileName(sub);
+                    if (IgnoredScanDirs.Contains(nm) || nm.StartsWith(".", StringComparison.Ordinal))
+                        continue;
+                    string unwrapped = NormalizeDirPath(UnwrapSingleDcpChildFolder(sub));
+                    if (DirectoryHasDcpIndicators(unwrapped, SearchOption.TopDirectoryOnly))
+                    {
+                        if (!hits.Any(x => string.Equals(x, unwrapped, StringComparison.OrdinalIgnoreCase)))
+                            hits.Add(unwrapped);
+                    }
+                    else if (maxDepth > 1)
+                    {
+                        foreach (string deepHit in FindChildDcpDirectories(sub, maxDepth - 1))
+                        {
+                            if (!hits.Any(x => string.Equals(x, deepHit, StringComparison.OrdinalIgnoreCase)))
+                                hits.Add(deepHit);
+                        }
+                    }
+                }
+            }
+            catch { }
+            return hits;
+        }
+
+        private static bool DirectoryHasDcpIndicators(string dir, SearchOption opt)
+        {
+            if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) return false;
+            try
+            {
+                foreach (string f in Directory.GetFiles(dir, "*.*", opt))
+                {
+                    string fnUp = Path.GetFileName(f).ToUpperInvariant();
+                    string ext = Path.GetExtension(f).ToLowerInvariant();
+                    if (fnUp == "ASSETMAP" || fnUp == "ASSETMAP.XML" || fnUp == "VOLINDEX" || fnUp == "VOLINDEX.XML")
+                        return true;
+                    if (ext == ".mxf")
+                        return true;
+                    if (fnUp.StartsWith("PKL", StringComparison.Ordinal) || fnUp.StartsWith("CPL", StringComparison.Ordinal))
+                    {
+                        if (ext == ".xml" || string.IsNullOrEmpty(ext))
+                            return true;
+                    }
+                    if (ext == ".xml")
+                    {
+                        string rootTag = PeekXmlRootLocalName(f);
+                        if (rootTag == "CompositionPlaylist" || rootTag == "PackingList" || rootTag == "AssetMap" || rootTag == "VolumeIndex")
+                            return true;
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static bool DirectoryHasSiblingDcpCompanion(string dir, string selectedFile)
+        {
+            try
+            {
+                foreach (string f in Directory.GetFiles(dir, "*.*", SearchOption.TopDirectoryOnly))
+                {
+                    if (string.Equals(f, selectedFile, StringComparison.OrdinalIgnoreCase)) continue;
+                    string fnUp = Path.GetFileName(f).ToUpperInvariant();
+                    string ext = Path.GetExtension(f).ToLowerInvariant();
+                    if (fnUp == "ASSETMAP" || fnUp == "ASSETMAP.XML" || fnUp == "VOLINDEX" || fnUp == "VOLINDEX.XML" || ext == ".mxf")
+                        return true;
+                    if (ext == ".xml")
+                    {
+                        string rt = PeekXmlRootLocalName(f);
+                        if (rt == "PackingList" || rt == "AssetMap" || rt == "VolumeIndex")
+                            return true;
+                    }
+                }
+            }
+            catch { }
+            return false;
+        }
+
+        private static bool IsGenericUserFolder(string dir)
+        {
+            if (string.IsNullOrWhiteSpace(dir)) return true;
+            string full = NormalizeDirPath(dir);
+            string zipTemp = NormalizeDirPath(GetZipTempDir());
+            if (full.StartsWith(zipTemp, StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            string[] specialPaths = new[]
+            {
+                Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
+                Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),
+                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) ?? "", "Downloads"),
+                Path.GetTempPath()
+            };
+            foreach (string sp in specialPaths)
+            {
+                if (!string.IsNullOrWhiteSpace(sp) && string.Equals(full, NormalizeDirPath(sp), StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
+        private void AddUniquePackageDir(string rawDir)
+        {
+            string norm = NormalizeDirPath(rawDir);
+            if (string.IsNullOrEmpty(norm)) return;
+            if (!_loadedPackageDirs.Any(x => string.Equals(x, norm, StringComparison.OrdinalIgnoreCase)))
+                _loadedPackageDirs.Add(norm);
+
+            // Remove any non-KDM/non-PEM individual files inside this DCP folder so CPLs are never double-counted
+            string prefix = norm + Path.DirectorySeparatorChar;
+            string altPrefix = norm + Path.AltDirectorySeparatorChar;
+            _loadedPaths.RemoveAll(p =>
+            {
+                if (!p.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+                    !p.StartsWith(altPrefix, StringComparison.OrdinalIgnoreCase))
+                    return false;
+                string ext = Path.GetExtension(p).ToLowerInvariant();
+                if (MediablockParser.IsCertFileExtension(ext)) return false;
+                if (ext == ".xml" && string.Equals(PeekXmlRootLocalName(p), "DCinemaSecurityMessage", StringComparison.Ordinal))
+                    return false;
+                return true;
+            });
+        }
+
+        private bool IsInsideLoadedPackageDir(string filePath)
+        {
+            if (string.IsNullOrWhiteSpace(filePath) || _loadedPackageDirs.Count == 0) return false;
+            string full = Path.GetFullPath(filePath);
+            foreach (string pkgDir in _loadedPackageDirs)
+            {
+                if (full.StartsWith(pkgDir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
+                    full.StartsWith(pkgDir + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+
+        private bool TryInspectDcpZipArchive(string zipPath, List<string> certInputs)
+        {
+            try
+            {
+                string fullZip = Path.GetFullPath(zipPath);
+                HashSet<string> dcpPrefixes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                bool anyDcpIndicator = false;
+
+                using (FileStream fs = new FileStream(fullZip, FileMode.Open, FileAccess.Read, FileShare.Read))
+                using (ZipArchive archive = new ZipArchive(fs, ZipArchiveMode.Read))
+                {
+                    foreach (ZipArchiveEntry entry in archive.Entries)
+                    {
+                        if (string.IsNullOrEmpty(entry.Name)) continue;
+                        string normFull = entry.FullName.Replace('\\', '/').TrimStart('/');
+                        if (normFull.Contains("__MACOSX/") || entry.Name.StartsWith("._", StringComparison.Ordinal))
+                            continue;
+
+                        string nameUp = entry.Name.ToUpperInvariant();
+                        string ext = Path.GetExtension(entry.Name).ToLowerInvariant();
+                        int slash = normFull.LastIndexOf('/');
+                        string prefix = slash >= 0 ? normFull.Substring(0, slash + 1) : "";
+
+                        if (nameUp == "ASSETMAP" || nameUp == "ASSETMAP.XML" ||
+                            nameUp == "VOLINDEX" || nameUp == "VOLINDEX.XML" ||
+                            ext == ".mxf")
+                        {
+                            anyDcpIndicator = true;
+                            dcpPrefixes.Add(prefix);
+                        }
+                        else if (ext == ".xml" && entry.Length > 0 && entry.Length <= 15 * 1024 * 1024)
+                        {
+                            byte[] xmlBytes;
+                            using (Stream es = entry.Open())
+                            using (MemoryStream ms = new MemoryStream())
+                            {
+                                es.CopyTo(ms);
+                                xmlBytes = ms.ToArray();
+                            }
+                            string rt = PeekXmlBytesRootLocalName(xmlBytes);
+                            if (rt == "PackingList" || rt == "AssetMap" || rt == "VolumeIndex")
+                            {
+                                anyDcpIndicator = true;
+                                dcpPrefixes.Add(prefix);
+                            }
+                            else if (rt == "DCinemaSecurityMessage")
+                            {
+                                string outKdm = WriteTempExtractedBytes(entry.Name, xmlBytes);
+                                if (!string.IsNullOrEmpty(outKdm))
+                                    AddUniqueFile(outKdm);
+                            }
+                        }
+                        else if (MediablockParser.IsCertFileExtension(ext) && certInputs != null && !certInputs.Contains(fullZip))
+                        {
+                            certInputs.Add(fullZip);
+                        }
+                    }
+                }
+
+                if (!anyDcpIndicator)
+                    return false;
+
+                // Keep only top-most distinct DCP root prefixes inside the ZIP (so child asset subfolders don't split a single DCP)
+                List<string> orderedPrefixes = dcpPrefixes.OrderBy(x => x.Length).ToList();
+                List<string> effectivePrefixes = new List<string>();
+                foreach (string cand in orderedPrefixes)
+                {
+                    if (!effectivePrefixes.Any(parent => cand.StartsWith(parent, StringComparison.OrdinalIgnoreCase) && cand.Length > parent.Length))
+                        effectivePrefixes.Add(cand);
+                }
+                if (effectivePrefixes.Count == 0) effectivePrefixes.Add("");
+
+                foreach (string pref in effectivePrefixes)
+                {
+                    string pkgId = string.IsNullOrEmpty(pref) ? ("zip://" + fullZip) : ("zip://" + fullZip + "#" + pref.TrimEnd('/'));
+                    string folderLabel = string.IsNullOrEmpty(pref)
+                        ? Path.GetFileName(fullZip)
+                        : (Path.GetFileName(fullZip) + " / " + pref.TrimEnd('/'));
+                    if (!_loadedZipPackages.Any(z => string.Equals(z.PackageId, pkgId, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        _loadedZipPackages.Add(new ZipPackageRef
+                        {
+                            PackageId = pkgId,
+                            ZipPath = fullZip,
+                            InnerPrefix = pref,
+                            DisplayName = folderLabel
+                        });
+                    }
+                }
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         private static string GetZipTempDir()
@@ -148,13 +560,36 @@ namespace CineOPS.Baksi.Core
         public SimpleAnalysisResponse RemoveFile(string filePath, string lang = "tr")
         {
             if (!string.IsNullOrEmpty(filePath))
+            {
                 _loadedPaths.RemoveAll(p => string.Equals(p, filePath, StringComparison.OrdinalIgnoreCase));
+                _loadedZipPackages.RemoveAll(z =>
+                    string.Equals(z.PackageId, filePath, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(z.ZipPath, filePath, StringComparison.OrdinalIgnoreCase));
+
+                string norm = "";
+                try
+                {
+                    if (!filePath.StartsWith("zip://", StringComparison.OrdinalIgnoreCase))
+                        norm = NormalizeDirPath(filePath);
+                }
+                catch { }
+
+                if (!string.IsNullOrEmpty(norm))
+                {
+                    _loadedPackageDirs.RemoveAll(d => string.Equals(d, norm, StringComparison.OrdinalIgnoreCase));
+                    _loadedPaths.RemoveAll(p =>
+                        p.StartsWith(norm + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
+                        p.StartsWith(norm + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+                }
+            }
             return BuildResponse(lang);
         }
 
         public SimpleAnalysisResponse Clear(string lang = "tr")
         {
             _loadedPaths.Clear();
+            _loadedPackageDirs.Clear();
+            _loadedZipPackages.Clear();
             try
             {
                 string tempDir = Path.Combine(
@@ -172,12 +607,12 @@ namespace CineOPS.Baksi.Core
             return BuildResponse(lang);
         }
 
-        private static bool IsCplOrKdmXmlFile(string filePath)
+        private static string PeekXmlRootLocalName(string filePath)
         {
             try
             {
                 FileInfo fi = new FileInfo(filePath);
-                if (fi.Length <= 0 || fi.Length > 15 * 1024 * 1024) return false;
+                if (!fi.Exists || fi.Length <= 0 || fi.Length > 25 * 1024 * 1024) return "";
                 XmlReaderSettings s = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
                 using (FileStream fs = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                 using (XmlReader xr = XmlReader.Create(fs, s))
@@ -185,18 +620,19 @@ namespace CineOPS.Baksi.Core
                     while (xr.Read())
                     {
                         if (xr.NodeType == XmlNodeType.Element)
-                            return xr.LocalName == "CompositionPlaylist" || xr.LocalName == "DCinemaSecurityMessage";
+                            return xr.LocalName ?? "";
                     }
                 }
             }
             catch { }
-            return false;
+            return "";
         }
 
-        private static bool IsCplOrKdmXmlBytes(byte[] xmlBytes)
+        private static string PeekXmlBytesRootLocalName(byte[] xmlBytes)
         {
             try
             {
+                if (xmlBytes == null || xmlBytes.Length == 0) return "";
                 XmlReaderSettings s = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
                 using (MemoryStream ms = new MemoryStream(xmlBytes))
                 using (XmlReader xr = XmlReader.Create(ms, s))
@@ -204,16 +640,35 @@ namespace CineOPS.Baksi.Core
                     while (xr.Read())
                     {
                         if (xr.NodeType == XmlNodeType.Element)
-                            return xr.LocalName == "CompositionPlaylist" || xr.LocalName == "DCinemaSecurityMessage";
+                            return xr.LocalName ?? "";
                     }
                 }
             }
             catch { }
-            return false;
+            return "";
+        }
+
+        private static bool IsCplOrKdmXmlFile(string filePath)
+        {
+            string rt = PeekXmlRootLocalName(filePath);
+            return rt == "CompositionPlaylist" || rt == "DCinemaSecurityMessage";
+        }
+
+        private static bool IsCplOrKdmXmlBytes(byte[] xmlBytes)
+        {
+            string rt = PeekXmlBytesRootLocalName(xmlBytes);
+            return rt == "CompositionPlaylist" || rt == "DCinemaSecurityMessage";
         }
 
         private void AddUniqueFile(string fullPath)
         {
+            if (IsInsideLoadedPackageDir(fullPath))
+            {
+                string ext = Path.GetExtension(fullPath).ToLowerInvariant();
+                bool isKdmOrCert = MediablockParser.IsCertFileExtension(ext) ||
+                    (ext == ".xml" && string.Equals(PeekXmlRootLocalName(fullPath), "DCinemaSecurityMessage", StringComparison.Ordinal));
+                if (!isKdmOrCert) return;
+            }
             if (!_loadedPaths.Any(x => string.Equals(x, fullPath, StringComparison.OrdinalIgnoreCase)))
                 _loadedPaths.Add(fullPath);
         }
@@ -693,17 +1148,1110 @@ namespace CineOPS.Baksi.Core
             return map;
         }
 
+        private static XmlDocument LoadXmlBytesStrict(byte[] xmlBytes)
+        {
+            XmlReaderSettings settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
+            XmlDocument doc = new XmlDocument { PreserveWhitespace = true };
+            using (MemoryStream ms = new MemoryStream(xmlBytes))
+            using (XmlReader xr = XmlReader.Create(ms, settings))
+                doc.Load(xr);
+            return doc;
+        }
+
+        private static bool IsValidUuidString(string cleanUuid)
+        {
+            return !string.IsNullOrWhiteSpace(cleanUuid) &&
+                   Regex.IsMatch(cleanUuid.Trim(), @"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$");
+        }
+
+        private static bool IsValidShaDigestBase64(string rawHash)
+        {
+            if (string.IsNullOrWhiteSpace(rawHash)) return false;
+            try
+            {
+                byte[] decoded = Convert.FromBase64String(rawHash.Trim());
+                return decoded.Length == 20 || decoded.Length == 32;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void CheckXmlDigitalSignature(XmlDocument doc, out bool hasSignature, out bool signatureValid)
+        {
+            hasSignature = false;
+            signatureValid = true;
+            if (doc == null) return;
+            XmlNodeList sigList = doc.GetElementsByTagName("Signature", SignedXml.XmlDsigNamespaceUrl);
+            if (sigList == null || sigList.Count == 0) return;
+
+            hasSignature = true;
+            try
+            {
+                SignedXml sxml = new SignedXml(doc);
+                sxml.LoadXml((XmlElement)sigList[0]);
+
+                X509Certificate2 signingCert = null;
+                foreach (KeyInfoClause clause in sxml.KeyInfo)
+                {
+                    KeyInfoX509Data x509Data = clause as KeyInfoX509Data;
+                    if (x509Data != null && x509Data.Certificates.Count > 0)
+                    {
+                        signingCert = x509Data.Certificates[0] as X509Certificate2;
+                        if (signingCert != null) break;
+                    }
+                }
+                signatureValid = signingCert != null ? sxml.CheckSignature(signingCert, true) : sxml.CheckSignature();
+            }
+            catch
+            {
+                signatureValid = false;
+            }
+        }
+
+        private static string NormalizeRelVirtualPath(string rawPath)
+        {
+            string rel = Uri.UnescapeDataString((rawPath ?? "").Trim());
+            if (rel.StartsWith("file:///", StringComparison.OrdinalIgnoreCase))
+                rel = rel.Substring(8);
+            else if (rel.StartsWith("file://", StringComparison.OrdinalIgnoreCase))
+                rel = rel.Substring(7).TrimStart('/');
+            rel = rel.Replace('\\', '/').TrimStart('/');
+            while (rel.StartsWith("./", StringComparison.Ordinal))
+                rel = rel.Substring(2);
+            return rel;
+        }
+
+        private static List<VirtualPkgEntry> CollectDiskPackageEntries(string pkgDir, out long totalDirBytes)
+        {
+            totalDirBytes = 0;
+            List<VirtualPkgEntry> entries = new List<VirtualPkgEntry>();
+            if (string.IsNullOrWhiteSpace(pkgDir) || !Directory.Exists(pkgDir))
+                return entries;
+
+            string normRoot = NormalizeDirPath(pkgDir);
+            string rootPrefix = normRoot + Path.DirectorySeparatorChar;
+            try
+            {
+                foreach (string f in Directory.GetFiles(normRoot, "*.*", SearchOption.AllDirectories))
+                {
+                    string fn = Path.GetFileName(f);
+                    if (string.IsNullOrEmpty(fn) || fn.StartsWith("._", StringComparison.Ordinal))
+                        continue;
+
+                    string rel = f.StartsWith(rootPrefix, StringComparison.OrdinalIgnoreCase)
+                        ? f.Substring(rootPrefix.Length)
+                        : Path.GetFileName(f);
+                    rel = rel.Replace('\\', '/').TrimStart('/');
+
+                    string firstSeg = rel.Contains("/") ? rel.Substring(0, rel.IndexOf('/')) : "";
+                    if (!string.IsNullOrEmpty(firstSeg) && IgnoredScanDirs.Contains(firstSeg))
+                        continue;
+
+                    long len = 0;
+                    try { len = new FileInfo(f).Length; } catch { }
+                    totalDirBytes += len;
+
+                    string capturedPath = f;
+                    entries.Add(new VirtualPkgEntry
+                    {
+                        RelativePath = rel,
+                        FileName = fn,
+                        DiskPath = capturedPath,
+                        SizeBytes = len,
+                        ReadBytes = () =>
+                        {
+                            FileInfo fi = new FileInfo(capturedPath);
+                            if (!fi.Exists || fi.Length <= 0 || fi.Length > 25 * 1024 * 1024)
+                                return Array.Empty<byte>();
+                            return File.ReadAllBytes(capturedPath);
+                        }
+                    });
+                }
+            }
+            catch { }
+            return entries;
+        }
+
+        private static List<VirtualPkgEntry> CollectZipPackageEntries(ZipPackageRef zRef, out long totalZipBytes)
+        {
+            totalZipBytes = 0;
+            List<VirtualPkgEntry> entries = new List<VirtualPkgEntry>();
+            if (zRef == null || string.IsNullOrWhiteSpace(zRef.ZipPath) || !File.Exists(zRef.ZipPath))
+                return entries;
+
+            try
+            {
+                using (FileStream fs = new FileStream(zRef.ZipPath, FileMode.Open, FileAccess.Read, FileShare.Read))
+                using (ZipArchive archive = new ZipArchive(fs, ZipArchiveMode.Read))
+                {
+                    foreach (ZipArchiveEntry entry in archive.Entries)
+                    {
+                        if (string.IsNullOrEmpty(entry.Name)) continue;
+                        string normFull = entry.FullName.Replace('\\', '/').TrimStart('/');
+                        if (normFull.Contains("__MACOSX/") || entry.Name.StartsWith("._", StringComparison.Ordinal))
+                            continue;
+                        if (!string.IsNullOrEmpty(zRef.InnerPrefix) &&
+                            !normFull.StartsWith(zRef.InnerPrefix, StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        string rel = !string.IsNullOrEmpty(zRef.InnerPrefix)
+                            ? normFull.Substring(zRef.InnerPrefix.Length).TrimStart('/')
+                            : normFull;
+                        if (string.IsNullOrEmpty(rel)) continue;
+
+                        long len = entry.Length;
+                        totalZipBytes += len;
+
+                        byte[] cachedXmlBytes = null;
+                        string ext = Path.GetExtension(entry.Name).ToLowerInvariant();
+                        string fnUp = entry.Name.ToUpperInvariant();
+                        bool mayBeXml = ext == ".xml" || ext == ".pkl" || ext == ".cpl" || string.IsNullOrEmpty(ext) ||
+                                        fnUp == "ASSETMAP" || fnUp == "VOLINDEX";
+                        if (mayBeXml && len > 0 && len <= 20 * 1024 * 1024)
+                        {
+                            using (Stream es = entry.Open())
+                            using (MemoryStream ms = new MemoryStream())
+                            {
+                                es.CopyTo(ms);
+                                cachedXmlBytes = ms.ToArray();
+                            }
+                        }
+
+                        byte[] capturedBytes = cachedXmlBytes;
+                        entries.Add(new VirtualPkgEntry
+                        {
+                            RelativePath = rel,
+                            FileName = entry.Name,
+                            DiskPath = null,
+                            SizeBytes = len,
+                            ReadBytes = () => capturedBytes ?? Array.Empty<byte>()
+                        });
+                    }
+                }
+            }
+            catch { }
+            return entries;
+        }
+
+        private static DcpPackageQuickCheckItem ValidateDcpPackageQuick(
+            string packageId,
+            string packagePath,
+            string folderName,
+            bool isZipArchive,
+            List<VirtualPkgEntry> pkgEntries,
+            Dictionary<string, string> combinedDiskAssetMap,
+            string lang,
+            out List<CplAnalysisItem> parsedPackageCpls)
+        {
+            parsedPackageCpls = new List<CplAnalysisItem>();
+            string badgeOk = Loc.Pick(lang, "✓ Geçerli", "✓ Valid", "✓ Gültig", "✓ Válido");
+            string badgeWarn = Loc.Pick(lang, "⚠ Uyarı", "⚠ Warning", "⚠ Hinweis", "⚠ Aviso");
+            string badgeMiss = Loc.Pick(lang, "✗ Eksik", "✗ Missing", "✗ Fehlt", "✗ Ausente");
+            string badgeErr = Loc.Pick(lang, "✗ Geçersiz", "✗ Invalid", "✗ Ungültig", "✗ Inválido");
+
+            DcpPackageQuickCheckItem pkg = new DcpPackageQuickCheckItem
+            {
+                PackageId = packageId,
+                PackagePath = packagePath,
+                FolderName = folderName,
+                IsZipArchive = isZipArchive,
+                Standard = "-",
+                PackageType = "OV"
+            };
+
+            Dictionary<string, VirtualPkgEntry> entryByRel = new Dictionary<string, VirtualPkgEntry>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, VirtualPkgEntry> entryByNameOnly = new Dictionary<string, VirtualPkgEntry>(StringComparer.OrdinalIgnoreCase);
+            foreach (var e in pkgEntries)
+            {
+                if (!entryByRel.ContainsKey(e.RelativePath))
+                    entryByRel[e.RelativePath] = e;
+                if (!entryByNameOnly.ContainsKey(e.FileName))
+                    entryByNameOnly[e.FileName] = e;
+            }
+
+            Func<string, string, VirtualPkgEntry> resolveChunkEntry = (string amRelDir, string rawChunkPath) =>
+            {
+                string norm = NormalizeRelVirtualPath(rawChunkPath);
+                if (string.IsNullOrEmpty(norm)) return null;
+                string candidate = string.IsNullOrEmpty(amRelDir) ? norm : (amRelDir.TrimEnd('/') + "/" + norm);
+                VirtualPkgEntry hit;
+                if (entryByRel.TryGetValue(candidate, out hit)) return hit;
+                if (entryByRel.TryGetValue(norm, out hit)) return hit;
+                string leaf = Path.GetFileName(norm);
+                if (!string.IsNullOrEmpty(leaf) && entryByNameOnly.TryGetValue(leaf, out hit)) return hit;
+                return null;
+            };
+
+            // ==================== 1) ASSETMAP ====================
+            VirtualPkgEntry amEntry = pkgEntries
+                .OrderBy(e => e.RelativePath.Count(c => c == '/'))
+                .FirstOrDefault(e =>
+                {
+                    string u = e.FileName.ToUpperInvariant();
+                    return u == "ASSETMAP.XML" || u == "ASSETMAP";
+                });
+
+            string amStandard = null;
+            int amVolumeCount = 1;
+            string amRelDir = "";
+            Dictionary<string, QuickAmAssetInfo> amAssets = new Dictionary<string, QuickAmAssetInfo>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, string> localDiskAssetMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, long> amResolvedBytesById = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+
+            if (amEntry == null)
+            {
+                pkg.AssetMap.Present = false;
+                pkg.AssetMap.Valid = false;
+                pkg.AssetMap.State = "error";
+                pkg.AssetMap.FileName = "-";
+                pkg.AssetMap.BadgeText = badgeMiss;
+                pkg.AssetMap.SummaryText = Loc.Pick(lang, "ASSETMAP dosyası yok", "ASSETMAP file missing", "ASSETMAP-Datei fehlt", "Falta archivo ASSETMAP");
+                pkg.Errors.Add(Loc.Pick(lang,
+                    "ASSETMAP dosyası bulunamadı (ASSETMAP.xml / ASSETMAP) — sinema sunucuları bu paketi tanıyamaz ve yükleyemez.",
+                    "ASSETMAP file missing (ASSETMAP.xml / ASSETMAP) — cinema servers cannot recognize or ingest this package.",
+                    "ASSETMAP-Datei fehlt (ASSETMAP.xml / ASSETMAP) — Kinoserver können dieses Paket nicht einspielen.",
+                    "Falta el archivo ASSETMAP (ASSETMAP.xml / ASSETMAP) — los servidores no pueden ingerir este paquete."));
+            }
+            else
+            {
+                pkg.AssetMap.Present = true;
+                pkg.AssetMap.FileName = amEntry.FileName;
+                int slashIdx = amEntry.RelativePath.LastIndexOf('/');
+                amRelDir = slashIdx >= 0 ? amEntry.RelativePath.Substring(0, slashIdx) : "";
+
+                if (amEntry.SizeBytes <= 0)
+                {
+                    pkg.AssetMap.Valid = false;
+                    pkg.AssetMap.State = "error";
+                    pkg.AssetMap.BadgeText = badgeErr;
+                    pkg.AssetMap.SummaryText = Loc.Pick(lang, "0 bayt (boş dosya)", "0 bytes (empty file)", "0 Bytes (leer)", "0 bytes (vacío)");
+                    pkg.Errors.Add(Loc.Pick(lang, "ASSETMAP dosyası boş (0 bayt)!", "ASSETMAP file is empty (0 bytes)!", "ASSETMAP-Datei ist leer (0 Bytes)!", "¡El archivo ASSETMAP está vacío (0 bytes)!"));
+                }
+                else
+                {
+                    try
+                    {
+                        XmlDocument amDoc = LoadXmlBytesStrict(amEntry.ReadBytes());
+                        if (amDoc.DocumentElement == null || !string.Equals(amDoc.DocumentElement.LocalName, "AssetMap", StringComparison.Ordinal))
+                        {
+                            pkg.AssetMap.Valid = false;
+                            pkg.AssetMap.State = "error";
+                            pkg.AssetMap.BadgeText = badgeErr;
+                            pkg.AssetMap.SummaryText = Loc.Pick(lang, "Geçersiz XML kök etiketi", "Invalid XML root tag", "Ungültiges XML-Wurzelelement", "Etiqueta raíz XML inválida");
+                            pkg.Errors.Add(Loc.Pick(lang, "ASSETMAP kök etiketi geçersiz (<AssetMap> bekleniyordu).", "Invalid ASSETMAP root element (<AssetMap> expected).", "Ungültiges ASSETMAP-Wurzelelement (<AssetMap> erwartet).", "Elemento raíz de ASSETMAP inválido (se esperaba <AssetMap>)."));
+                        }
+                        else
+                        {
+                            string amNs = amDoc.DocumentElement.NamespaceURI ?? "";
+                            amStandard = amNs.Contains("smpte-ra") ? "SMPTE" : ((amNs.Contains("digicine") || amNs.Contains("PROTO-ASDCP")) ? "Interop" : "");
+                            if (string.IsNullOrEmpty(amStandard))
+                            {
+                                pkg.AssetMap.Valid = false;
+                                pkg.AssetMap.State = "error";
+                                pkg.AssetMap.BadgeText = badgeErr;
+                                pkg.AssetMap.SummaryText = Loc.Pick(lang, "Geçersiz XML namespace", "Invalid XML namespace", "Ungültiger XML-Namespace", "Espacio de nombres XML inválido");
+                                pkg.Errors.Add(Loc.Pick(lang, "ASSETMAP XML isim alanı (xmlns) standart dışı veya eksik.", "ASSETMAP XML namespace (xmlns) is non-standard or missing.", "ASSETMAP-XML-Namespace (xmlns) fehlt oder ist ungültig.", "El espacio de nombres XML (xmlns) de ASSETMAP falta o no es válido."));
+                            }
+                            else
+                            {
+                                pkg.Standard = amStandard;
+                                string amId = "";
+                                foreach (XmlNode ch in amDoc.DocumentElement.ChildNodes)
+                                {
+                                    if (ch.LocalName == "Id") amId = MediablockParser.CleanUuid(ch.InnerText);
+                                    else if (ch.LocalName == "VolumeCount") int.TryParse((ch.InnerText ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out amVolumeCount);
+                                }
+
+                                bool amStructOk = true;
+                                if (!IsValidUuidString(amId))
+                                {
+                                    amStructOk = false;
+                                    pkg.Errors.Add(Loc.Pick(lang, "ASSETMAP <Id> alanı geçerli bir UUID formatında değil.", "ASSETMAP <Id> is not a valid UUID.", "ASSETMAP <Id> ist keine gültige UUID.", "El campo <Id> de ASSETMAP no es un UUID válido."));
+                                }
+
+                                List<string> missingChunkFiles = new List<string>();
+                                List<string> sizeMismatchChunks = new List<string>();
+
+                                foreach (XmlNode node in amDoc.GetElementsByTagName("*"))
+                                {
+                                    if (node.LocalName != "Asset") continue;
+                                    QuickAmAssetInfo info = new QuickAmAssetInfo();
+                                    foreach (XmlNode ch in node.ChildNodes)
+                                    {
+                                        if (ch.LocalName == "Id")
+                                            info.Id = MediablockParser.CleanUuid(ch.InnerText);
+                                        else if (ch.LocalName == "PackingList")
+                                            info.FlaggedPackingList = string.Equals((ch.InnerText ?? "").Trim(), "true", StringComparison.OrdinalIgnoreCase) || (ch.InnerText ?? "").Trim() == "1";
+                                        else if (ch.LocalName == "ChunkList")
+                                        {
+                                            foreach (XmlNode ck in ch.ChildNodes)
+                                            {
+                                                if (ck.LocalName != "Chunk") continue;
+                                                string cPath = null;
+                                                long cLen = -1;
+                                                foreach (XmlNode pn in ck.ChildNodes)
+                                                {
+                                                    if (pn.LocalName == "Path" && !string.IsNullOrWhiteSpace(pn.InnerText))
+                                                        cPath = pn.InnerText.Trim();
+                                                    else if (pn.LocalName == "Length" && long.TryParse((pn.InnerText ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out long parsedLen))
+                                                        cLen = parsedLen;
+                                                }
+                                                if (!string.IsNullOrEmpty(cPath))
+                                                    info.Chunks.Add(new KeyValuePair<string, long>(cPath, cLen));
+                                            }
+                                        }
+                                    }
+
+                                    if (!IsValidUuidString(info.Id) || info.Chunks.Count == 0)
+                                    {
+                                        amStructOk = false;
+                                        pkg.Errors.Add(Loc.Pick(lang, "ASSETMAP içinde geçersiz UUID veya eksik <Path> içeren varlık kaydı var.", "ASSETMAP contains an <Asset> entry with invalid UUID or missing <Path>.", "ASSETMAP enthält einen <Asset>-Eintrag mit ungültiger UUID oder fehlendem <Path>.", "ASSETMAP contiene un registro <Asset> con UUID inválido o sin <Path>."));
+                                        continue;
+                                    }
+
+                                    amAssets[info.Id] = info;
+                                    long sumDiskBytes = 0;
+                                    bool allChunksExist = true;
+                                    foreach (var ck in info.Chunks)
+                                    {
+                                        VirtualPkgEntry resolved = resolveChunkEntry(amRelDir, ck.Key);
+                                        if (resolved == null || resolved.SizeBytes <= 0)
+                                        {
+                                            allChunksExist = false;
+                                            string dispMissing = Path.GetFileName(NormalizeRelVirtualPath(ck.Key));
+                                            string dispUp = (dispMissing ?? "").ToUpperInvariant();
+                                            // Attribute missing PKL or CPL files directly to the PKL / CPL pillars rather than blaming an intact ASSETMAP!
+                                            bool isMissingPklOrCpl = info.FlaggedPackingList ||
+                                                dispUp.StartsWith("PKL", StringComparison.Ordinal) ||
+                                                dispUp.EndsWith(".PKL", StringComparison.Ordinal) ||
+                                                dispUp.StartsWith("CPL", StringComparison.Ordinal) ||
+                                                dispUp.EndsWith(".CPL", StringComparison.Ordinal);
+                                            if (!isMissingPklOrCpl && !missingChunkFiles.Contains(dispMissing, StringComparer.OrdinalIgnoreCase))
+                                                missingChunkFiles.Add(dispMissing);
+                                        }
+                                        else
+                                        {
+                                            sumDiskBytes += resolved.SizeBytes;
+                                            if (!string.IsNullOrEmpty(resolved.DiskPath) && !localDiskAssetMap.ContainsKey(info.Id))
+                                                localDiskAssetMap[info.Id] = resolved.DiskPath;
+                                            if (ck.Value > 0 && resolved.SizeBytes != ck.Value)
+                                            {
+                                                sizeMismatchChunks.Add(string.Format("{0} ({1} B != {2} B)", resolved.FileName, resolved.SizeBytes, ck.Value));
+                                            }
+                                        }
+                                    }
+                                    if (allChunksExist)
+                                        amResolvedBytesById[info.Id] = sumDiskBytes;
+                                }
+
+                                if (amAssets.Count == 0)
+                                {
+                                    amStructOk = false;
+                                    pkg.Errors.Add(Loc.Pick(lang, "ASSETMAP içinde hiçbir varlık (<Asset>) tanımlı değil!", "ASSETMAP contains zero <Asset> entries!", "ASSETMAP enthält keine <Asset>-Einträge!", "¡ASSETMAP no contiene ningún activo (<Asset>)!"));
+                                }
+                                if (missingChunkFiles.Count > 0)
+                                {
+                                    amStructOk = false;
+                                    pkg.Errors.Add(string.Format(
+                                        Loc.Pick(lang,
+                                            "ASSETMAP içinde tanımlı {0} dosya pakette bulunamadı (veya 0 bayt): {1}",
+                                            "{0} file(s) referenced in ASSETMAP are missing on disk (or 0 bytes): {1}",
+                                            "{0} in ASSETMAP referenzierte Datei(en) fehlen im Paket (oder 0 Bytes): {1}",
+                                            "Faltan {0} archivo(s) definidos en ASSETMAP (o tienen 0 bytes): {1}"),
+                                        missingChunkFiles.Count, string.Join(", ", missingChunkFiles.Take(4))));
+                                }
+                                if (sizeMismatchChunks.Count > 0)
+                                {
+                                    amStructOk = false;
+                                    pkg.Errors.Add(string.Format(
+                                        Loc.Pick(lang,
+                                            "ASSETMAP dosya boyutu uyuşmazlığı: {0}",
+                                            "ASSETMAP chunk size mismatch: {0}",
+                                            "ASSETMAP-Dateigröße stimmt nicht überein: {0}",
+                                            "Tamaño de archivo en ASSETMAP no coincide: {0}"),
+                                        string.Join(", ", sizeMismatchChunks.Take(3))));
+                                }
+
+                                if (!amStructOk)
+                                {
+                                    pkg.AssetMap.Valid = false;
+                                    pkg.AssetMap.State = "error";
+                                    pkg.AssetMap.BadgeText = badgeErr;
+                                    pkg.AssetMap.SummaryText = missingChunkFiles.Count > 0
+                                        ? string.Format(Loc.Pick(lang, "{0} dosya eksik!", "{0} file(s) missing!", "{0} Datei(en) fehlen!", "¡Faltan {0} archivo(s)!"), missingChunkFiles.Count)
+                                        : Loc.Pick(lang, "Yapı / Boyut hatası", "Structure / size error", "Struktur-/Größenfehler", "Error de estructura/tamaño");
+                                }
+                                else
+                                {
+                                    pkg.AssetMap.Valid = true;
+                                    bool extWarn = false;
+                                    if (amStandard == "SMPTE" && string.Equals(amEntry.FileName, "ASSETMAP", StringComparison.Ordinal))
+                                    {
+                                        extWarn = true;
+                                        pkg.Warnings.Add(Loc.Pick(lang,
+                                            "SMPTE paketinde ASSETMAP dosya adının .xml uzantılı (ASSETMAP.xml) olması önerilir.",
+                                            "SMPTE ST 429-9 recommends naming the file ASSETMAP.xml with the .xml extension.",
+                                            "SMPTE ST 429-9 empfiehlt den Dateinamen ASSETMAP.xml mit .xml-Endung.",
+                                            "SMPTE ST 429-9 recomienda el nombre ASSETMAP.xml con extensión .xml."));
+                                    }
+                                    pkg.AssetMap.State = extWarn ? "warn" : "ok";
+                                    pkg.AssetMap.BadgeText = extWarn ? badgeWarn : badgeOk;
+                                    pkg.AssetMap.SummaryText = string.Format(
+                                        Loc.Pick(lang, "{0} · {1} varlık doğrulandı", "{0} · {1} assets verified", "{0} · {1} Medien geprüft", "{0} · {1} activos verificados"),
+                                        amStandard, amAssets.Count);
+                                }
+                            }
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        pkg.AssetMap.Valid = false;
+                        pkg.AssetMap.State = "error";
+                        pkg.AssetMap.BadgeText = badgeErr;
+                        pkg.AssetMap.SummaryText = Loc.Pick(lang, "Bozuk XML yapısı", "Malformed XML", "Beschädigte XML", "XML dañado");
+                        pkg.Errors.Add(Loc.Pick(lang, "ASSETMAP XML dosyası bozuk / okunamadı: ", "Malformed ASSETMAP XML: ", "Beschädigte ASSETMAP-XML: ", "XML de ASSETMAP dañado: ") + ex.Message);
+                    }
+                }
+            }
+
+            // ==================== 2) VOLINDEX ====================
+            VirtualPkgEntry volEntry = pkgEntries
+                .OrderBy(e => e.RelativePath.Count(c => c == '/'))
+                .FirstOrDefault(e =>
+                {
+                    string u = e.FileName.ToUpperInvariant();
+                    return u == "VOLINDEX.XML" || u == "VOLINDEX";
+                });
+
+            if (volEntry == null)
+            {
+                pkg.VolIndex.Present = false;
+                pkg.VolIndex.Valid = false;
+                pkg.VolIndex.State = "error";
+                pkg.VolIndex.FileName = "-";
+                pkg.VolIndex.BadgeText = badgeMiss;
+                pkg.VolIndex.SummaryText = Loc.Pick(lang, "VOLINDEX dosyası yok", "VOLINDEX file missing", "VOLINDEX-Datei fehlt", "Falta archivo VOLINDEX");
+                pkg.Errors.Add(Loc.Pick(lang,
+                    "VOLINDEX dosyası bulunamadı (VOLINDEX.xml / VOLINDEX) — standart DCP paketlerinde bölüm indeksi zorunludur.",
+                    "VOLINDEX file missing (VOLINDEX.xml / VOLINDEX) — volume index is mandatory in standard DCP packages.",
+                    "VOLINDEX-Datei fehlt (VOLINDEX.xml / VOLINDEX) — Bandindex ist in Standard-DCP-Paketen Pflicht.",
+                    "Falta el archivo VOLINDEX (VOLINDEX.xml / VOLINDEX) — el índice de volumen es obligatorio en paquetes DCP."));
+            }
+            else
+            {
+                pkg.VolIndex.Present = true;
+                pkg.VolIndex.FileName = volEntry.FileName;
+                if (volEntry.SizeBytes <= 0)
+                {
+                    pkg.VolIndex.Valid = false;
+                    pkg.VolIndex.State = "error";
+                    pkg.VolIndex.BadgeText = badgeErr;
+                    pkg.VolIndex.SummaryText = Loc.Pick(lang, "0 bayt (boş dosya)", "0 bytes (empty file)", "0 Bytes (leer)", "0 bytes (vacío)");
+                    pkg.Errors.Add(Loc.Pick(lang, "VOLINDEX dosyası boş (0 bayt)!", "VOLINDEX file is empty (0 bytes)!", "VOLINDEX-Datei ist leer (0 Bytes)!", "¡El archivo VOLINDEX está vacío (0 bytes)!"));
+                }
+                else
+                {
+                    try
+                    {
+                        XmlDocument volDoc = LoadXmlBytesStrict(volEntry.ReadBytes());
+                        int volIdxNum;
+                        string volErr;
+                        DeepDcpValidator.ValidateVolIndexXmlDoc(volDoc, amStandard, out volIdxNum, out volErr);
+                        if (volErr != null)
+                        {
+                            pkg.VolIndex.Valid = false;
+                            pkg.VolIndex.State = "error";
+                            pkg.VolIndex.BadgeText = badgeErr;
+                            pkg.VolIndex.SummaryText = Loc.Pick(lang, "Geçersiz VOLINDEX yapısı", "Invalid VOLINDEX structure", "Ungültige VOLINDEX-Struktur", "Estructura VOLINDEX inválida");
+                            pkg.Errors.Add(Loc.Pick(lang, "VOLINDEX geçersiz: ", "Invalid VOLINDEX: ", "VOLINDEX ungültig: ", "VOLINDEX inválido: ") + volErr);
+                        }
+                        else if (amVolumeCount > 0 && volIdxNum > amVolumeCount)
+                        {
+                            pkg.VolIndex.Valid = false;
+                            pkg.VolIndex.State = "error";
+                            pkg.VolIndex.BadgeText = badgeErr;
+                            pkg.VolIndex.SummaryText = string.Format("{0} > {1}", volIdxNum, amVolumeCount);
+                            pkg.Errors.Add(string.Format(
+                                Loc.Pick(lang,
+                                    "VOLINDEX bölüm numarası ({0}), ASSETMAP VolumeCount ({1}) değerini aşıyor!",
+                                    "VOLINDEX <Index> ({0}) exceeds ASSETMAP <VolumeCount> ({1})!",
+                                    "VOLINDEX <Index> ({0}) überschreitet ASSETMAP <VolumeCount> ({1})!",
+                                    "¡El índice VOLINDEX ({0}) supera VolumeCount ({1}) de ASSETMAP!"),
+                                volIdxNum, amVolumeCount));
+                        }
+                        else
+                        {
+                            if (pkg.Standard == "-")
+                            {
+                                string vns = volDoc.DocumentElement.NamespaceURI ?? "";
+                                pkg.Standard = vns.Contains("smpte-ra") ? "SMPTE" : "Interop";
+                            }
+                            bool volExtWarn = amStandard == "SMPTE" && string.Equals(volEntry.FileName, "VOLINDEX", StringComparison.Ordinal);
+                            if (volExtWarn)
+                            {
+                                pkg.Warnings.Add(Loc.Pick(lang,
+                                    "SMPTE paketinde VOLINDEX dosya adının .xml uzantılı (VOLINDEX.xml) olması önerilir.",
+                                    "SMPTE ST 429-9 recommends naming the file VOLINDEX.xml with the .xml extension.",
+                                    "SMPTE ST 429-9 empfiehlt den Dateinamen VOLINDEX.xml mit .xml-Endung.",
+                                    "SMPTE ST 429-9 recomienda el nombre VOLINDEX.xml con extensión .xml."));
+                            }
+                            pkg.VolIndex.Valid = true;
+                            pkg.VolIndex.State = volExtWarn ? "warn" : "ok";
+                            pkg.VolIndex.BadgeText = volExtWarn ? badgeWarn : badgeOk;
+                            pkg.VolIndex.SummaryText = string.Format(
+                                Loc.Pick(lang, "Bölüm {0} / {1} geçerli", "Volume {0} / {1} valid", "Band {0} / {1} gültig", "Volumen {0} / {1} válido"),
+                                volIdxNum, Math.Max(1, amVolumeCount));
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        pkg.VolIndex.Valid = false;
+                        pkg.VolIndex.State = "error";
+                        pkg.VolIndex.BadgeText = badgeErr;
+                        pkg.VolIndex.SummaryText = Loc.Pick(lang, "Bozuk XML yapısı", "Malformed XML", "Beschädigte XML", "XML dañado");
+                        pkg.Errors.Add(Loc.Pick(lang, "VOLINDEX XML dosyası bozuk / okunamadı: ", "Malformed VOLINDEX XML: ", "Beschädigte VOLINDEX-XML: ", "XML de VOLINDEX dañado: ") + ex.Message);
+                    }
+                }
+            }
+
+            // ==================== SCAN REMAINING XML METADATA FOR PKL & CPL ====================
+            HashSet<string> amFlaggedPklRelPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> amReferencedNonBinaryRelPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in amAssets)
+            {
+                foreach (var ck in kv.Value.Chunks)
+                {
+                    VirtualPkgEntry re = resolveChunkEntry(amRelDir, ck.Key);
+                    if (re != null)
+                    {
+                        if (kv.Value.FlaggedPackingList)
+                            amFlaggedPklRelPaths.Add(re.RelativePath);
+                        string eLow = Path.GetExtension(re.FileName).ToLowerInvariant();
+                        if (eLow != ".mxf" && eLow != ".ttf" && eLow != ".otf" && eLow != ".png" && eLow != ".jpg" && re.SizeBytes > 0 && re.SizeBytes <= 20 * 1024 * 1024)
+                            amReferencedNonBinaryRelPaths.Add(re.RelativePath);
+                    }
+                }
+            }
+
+            List<Tuple<VirtualPkgEntry, XmlDocument>> pklDocs = new List<Tuple<VirtualPkgEntry, XmlDocument>>();
+            List<Tuple<VirtualPkgEntry, string>> brokenPklFiles = new List<Tuple<VirtualPkgEntry, string>>();
+            List<Tuple<VirtualPkgEntry, XmlDocument>> cplDocs = new List<Tuple<VirtualPkgEntry, XmlDocument>>();
+            List<Tuple<VirtualPkgEntry, string>> brokenCplFiles = new List<Tuple<VirtualPkgEntry, string>>();
+
+            foreach (var entry in pkgEntries)
+            {
+                if (amEntry != null && string.Equals(entry.RelativePath, amEntry.RelativePath, StringComparison.OrdinalIgnoreCase)) continue;
+                if (volEntry != null && string.Equals(entry.RelativePath, volEntry.RelativePath, StringComparison.OrdinalIgnoreCase)) continue;
+
+                string ext = Path.GetExtension(entry.FileName).ToLowerInvariant();
+                string fnUp = entry.FileName.ToUpperInvariant();
+                bool isFlaggedPkl = amFlaggedPklRelPaths.Contains(entry.RelativePath);
+                bool looksPklName = fnUp.StartsWith("PKL", StringComparison.Ordinal) || ext == ".pkl" || isFlaggedPkl;
+                bool looksCplName = fnUp.StartsWith("CPL", StringComparison.Ordinal) || ext == ".cpl";
+                bool inspectAsXml = ext == ".xml" || looksPklName || looksCplName || amReferencedNonBinaryRelPaths.Contains(entry.RelativePath);
+
+                if (!inspectAsXml) continue;
+
+                if (entry.SizeBytes <= 0)
+                {
+                    if (looksPklName) brokenPklFiles.Add(Tuple.Create(entry, "0 bytes (empty file)"));
+                    else if (looksCplName) brokenCplFiles.Add(Tuple.Create(entry, "0 bytes (empty file)"));
+                    continue;
+                }
+                if (entry.SizeBytes > 25 * 1024 * 1024) continue;
+
+                try
+                {
+                    byte[] raw = entry.ReadBytes();
+                    if (raw == null || raw.Length == 0)
+                    {
+                        if (looksPklName) brokenPklFiles.Add(Tuple.Create(entry, "Unreadable XML content"));
+                        else if (looksCplName) brokenCplFiles.Add(Tuple.Create(entry, "Unreadable XML content"));
+                        continue;
+                    }
+                    XmlDocument xdoc = LoadXmlBytesStrict(raw);
+                    string rootLocal = xdoc.DocumentElement != null ? (xdoc.DocumentElement.LocalName ?? "") : "";
+                    if (rootLocal == "PackingList")
+                        pklDocs.Add(Tuple.Create(entry, xdoc));
+                    else if (rootLocal == "CompositionPlaylist")
+                        cplDocs.Add(Tuple.Create(entry, xdoc));
+                    else if (isFlaggedPkl)
+                        brokenPklFiles.Add(Tuple.Create(entry, "Expected <PackingList>, found <" + rootLocal + ">"));
+                }
+                catch (Exception ex)
+                {
+                    if (looksPklName) brokenPklFiles.Add(Tuple.Create(entry, ex.Message));
+                    else if (looksCplName) brokenCplFiles.Add(Tuple.Create(entry, ex.Message));
+                }
+            }
+
+            // ==================== 3) PKL (PACKING LIST) ====================
+            Dictionary<string, QuickPklAssetInfo> pklAssetsById = new Dictionary<string, QuickPklAssetInfo>(StringComparer.OrdinalIgnoreCase);
+
+            if (pklDocs.Count == 0 && brokenPklFiles.Count == 0)
+            {
+                pkg.Pkl.Present = false;
+                pkg.Pkl.Valid = false;
+                pkg.Pkl.State = "error";
+                pkg.Pkl.FileName = "-";
+                pkg.Pkl.BadgeText = badgeMiss;
+                pkg.Pkl.SummaryText = Loc.Pick(lang, "PKL dosyası yok!", "PKL file missing!", "PKL-Datei fehlt!", "¡Falta archivo PKL!");
+                pkg.Errors.Add(Loc.Pick(lang,
+                    "PKL (Packing List) dosyası bulunamadı! PKL olmayan bir DCP paketi hiçbir sinema sunucusuna yüklenemez (ingest edilemez) ve oynatılamaz.",
+                    "PKL (Packing List) file is missing! A DCP package without a PKL cannot be ingested or played on any cinema server.",
+                    "PKL-Datei (Packing List) fehlt! Ein DCP ohne PKL kann auf keinem Kinoserver eingespielt oder abgespielt werden.",
+                    "¡Falta el archivo PKL (Packing List)! Un DCP sin PKL no puede ingerirse ni reproducirse en ningún servidor de cine."));
+            }
+            else
+            {
+                pkg.Pkl.Present = true;
+                pkg.Pkl.FileName = pklDocs.Count > 0
+                    ? (pklDocs.Count == 1 ? pklDocs[0].Item1.FileName : string.Format("{0} (+{1})", pklDocs[0].Item1.FileName, pklDocs.Count - 1))
+                    : brokenPklFiles[0].Item1.FileName;
+
+                bool pklOk = brokenPklFiles.Count == 0;
+                bool anyPklSigned = false;
+                foreach (var bp in brokenPklFiles)
+                {
+                    pkg.Errors.Add(string.Format(
+                        Loc.Pick(lang, "PKL XML dosyası bozuk ({0}): {1}", "Malformed PKL XML ({0}): {1}", "Beschädigte PKL-XML ({0}): {1}", "XML de PKL dañado ({0}): {1}"),
+                        bp.Item1.FileName, bp.Item2));
+                }
+
+                List<string> pklMissingDiskFiles = new List<string>();
+                List<string> pklSizeMismatches = new List<string>();
+                List<string> pklMissingInAm = new List<string>();
+                int badHashCount = 0;
+
+                foreach (var pTuple in pklDocs)
+                {
+                    VirtualPkgEntry pEntry = pTuple.Item1;
+                    XmlDocument pDoc = pTuple.Item2;
+                    string pNs = pDoc.DocumentElement.NamespaceURI ?? "";
+                    string pStd = pNs.Contains("smpte-ra") ? "SMPTE" : ((pNs.Contains("digicine") || pNs.Contains("PROTO-ASDCP")) ? "Interop" : "");
+                    if (string.IsNullOrEmpty(pStd))
+                    {
+                        pklOk = false;
+                        pkg.Errors.Add(string.Format(Loc.Pick(lang, "PKL ({0}) XML isim alanı (xmlns) geçersiz.", "PKL ({0}) has an invalid XML namespace.", "PKL ({0}) hat einen ungültigen XML-Namespace.", "PKL ({0}) tiene un espacio de nombres XML inválido."), pEntry.FileName));
+                    }
+                    else
+                    {
+                        if (pkg.Standard == "-") pkg.Standard = pStd;
+                        if (!string.IsNullOrEmpty(amStandard) && !string.Equals(amStandard, pStd, StringComparison.OrdinalIgnoreCase))
+                        {
+                            pklOk = false;
+                            pkg.Errors.Add(string.Format(
+                                Loc.Pick(lang, "PKL ({0}) standardı ({1}) ile ASSETMAP standardı ({2}) uyuşmuyor!", "PKL ({0}) standard ({1}) mismatches ASSETMAP standard ({2})!", "PKL ({0}) Standard ({1}) weicht von ASSETMAP ({2}) ab!", "¡El estándar de PKL ({0}: {1}) no coincide con ASSETMAP ({2})!"),
+                                pEntry.FileName, pStd, amStandard));
+                        }
+                    }
+
+                    string pklId = "";
+                    foreach (XmlNode ch in pDoc.DocumentElement.ChildNodes)
+                    {
+                        if (ch.LocalName == "Id" && string.IsNullOrEmpty(pklId))
+                            pklId = MediablockParser.CleanUuid(ch.InnerText);
+                    }
+                    if (!IsValidUuidString(pklId))
+                    {
+                        pklOk = false;
+                        pkg.Errors.Add(string.Format(Loc.Pick(lang, "PKL ({0}) geçerli bir <Id> UUID değerine sahip değil.", "PKL ({0}) is missing a valid <Id> UUID.", "PKL ({0}) hat keine gültige <Id>-UUID.", "PKL ({0}) no tiene un UUID <Id> válido."), pEntry.FileName));
+                    }
+                    else if (pkg.AssetMap.Present && amAssets.Count > 0 && !amAssets.ContainsKey(pklId))
+                    {
+                        pklOk = false;
+                        pkg.Errors.Add(string.Format(
+                            Loc.Pick(lang, "PKL dosyası ({0}) ASSETMAP varlık haritasında kayıtlı değil!", "PKL file ({0}) is not registered in ASSETMAP!", "PKL-Datei ({0}) ist nicht in der ASSETMAP registriert!", "¡El archivo PKL ({0}) no está registrado en ASSETMAP!"),
+                            pEntry.FileName));
+                    }
+
+                    bool hasSig, sigValid;
+                    CheckXmlDigitalSignature(pDoc, out hasSig, out sigValid);
+                    if (hasSig)
+                    {
+                        anyPklSigned = true;
+                        if (!sigValid)
+                        {
+                            pklOk = false;
+                            pkg.Errors.Add(string.Format(
+                                Loc.Pick(lang, "PKL ({0}) dijital X.509 imzası bozuk veya dosya değiştirilmiş!", "PKL ({0}) X.509 digital signature is invalid / tampered!", "Digitale X.509-Signatur der PKL ({0}) ist ungültig!", "¡La firma digital X.509 de PKL ({0}) no es válida!"),
+                                pEntry.FileName));
+                        }
+                    }
+
+                    int thisPklAssetCount = 0;
+                    foreach (XmlNode n in pDoc.GetElementsByTagName("*"))
+                    {
+                        if (n.LocalName != "Asset") continue;
+                        thisPklAssetCount++;
+                        QuickPklAssetInfo pai = new QuickPklAssetInfo { SourcePklFile = pEntry.FileName };
+                        bool hasSize = false;
+                        foreach (XmlNode ch in n.ChildNodes)
+                        {
+                            if (ch.LocalName == "Id") pai.Id = MediablockParser.CleanUuid(ch.InnerText);
+                            else if (ch.LocalName == "Hash") pai.HashBase64 = (ch.InnerText ?? "").Trim();
+                            else if (ch.LocalName == "Size") hasSize = long.TryParse((ch.InnerText ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out pai.Size);
+                            else if (ch.LocalName == "OriginalFileName") pai.OriginalFileName = (ch.InnerText ?? "").Trim();
+                        }
+
+                        if (!IsValidUuidString(pai.Id) || !hasSize || pai.Size <= 0)
+                        {
+                            pklOk = false;
+                            pkg.Errors.Add(string.Format(Loc.Pick(lang, "PKL ({0}) içinde eksik UUID veya geçersiz <Size> içeren varlık kaydı var.", "PKL ({0}) contains an <Asset> with invalid UUID or <Size>.", "PKL ({0}) enthält ein <Asset> mit ungültiger UUID oder <Size>.", "PKL ({0}) contiene un <Asset> con UUID o <Size> inválido."), pEntry.FileName));
+                            continue;
+                        }
+                        if (!IsValidShaDigestBase64(pai.HashBase64))
+                        {
+                            pklOk = false;
+                            badHashCount++;
+                        }
+
+                        pklAssetsById[pai.Id] = pai;
+
+                        if (amAssets.Count > 0)
+                        {
+                            QuickAmAssetInfo amHit;
+                            if (!amAssets.TryGetValue(pai.Id, out amHit))
+                            {
+                                string lbl = !string.IsNullOrEmpty(pai.OriginalFileName) ? pai.OriginalFileName : pai.Id;
+                                pklMissingInAm.Add(lbl);
+                            }
+                            else
+                            {
+                                long actualBytes;
+                                if (!amResolvedBytesById.TryGetValue(pai.Id, out actualBytes))
+                                {
+                                    string lbl = !string.IsNullOrEmpty(pai.OriginalFileName)
+                                        ? pai.OriginalFileName
+                                        : Path.GetFileName(NormalizeRelVirtualPath(amHit.Chunks[0].Key));
+                                    string lblUp = (lbl ?? "").ToUpperInvariant();
+                                    // If the only missing file is the CPL itself (and 0 CPLs exist), let the CPL pillar own the missing-CPL error cleanly
+                                    bool isMissingCplXml = cplDocs.Count == 0 && brokenCplFiles.Count == 0 &&
+                                        (lblUp.StartsWith("CPL", StringComparison.Ordinal) || lblUp.EndsWith(".CPL", StringComparison.Ordinal));
+                                    if (!isMissingCplXml && !pklMissingDiskFiles.Contains(lbl, StringComparer.OrdinalIgnoreCase))
+                                        pklMissingDiskFiles.Add(lbl);
+                                }
+                                else if (actualBytes != pai.Size)
+                                {
+                                    string lbl = !string.IsNullOrEmpty(pai.OriginalFileName)
+                                        ? pai.OriginalFileName
+                                        : Path.GetFileName(NormalizeRelVirtualPath(amHit.Chunks[0].Key));
+                                    pklSizeMismatches.Add(string.Format("{0} ({1} B != PKL {2} B)", lbl, actualBytes, pai.Size));
+                                }
+                            }
+                        }
+                    }
+
+                    if (thisPklAssetCount == 0)
+                    {
+                        pklOk = false;
+                        pkg.Errors.Add(string.Format(Loc.Pick(lang, "PKL ({0}) içinde hiçbir varlık (<Asset>) kaydı bulunmuyor!", "PKL ({0}) contains zero <Asset> entries!", "PKL ({0}) enthält keine <Asset>-Einträge!", "¡PKL ({0}) no contiene ningún activo (<Asset>)!"), pEntry.FileName));
+                    }
+                }
+
+                if (badHashCount > 0)
+                {
+                    pklOk = false;
+                    pkg.Errors.Add(string.Format(
+                        Loc.Pick(lang, "PKL içinde {0} varlığın SHA-1 <Hash> özeti eksik veya geçersiz Base64 biçiminde!", "{0} asset(s) in PKL have missing or malformed Base64 SHA-1 <Hash> values!", "{0} Eintrag/Einträge in der PKL haben ungültige Base64-SHA-1-Prüfsummen!", "¡{0} activo(s) en PKL tienen valores <Hash> SHA-1 Base64 faltantes o dañados!"),
+                        badHashCount));
+                }
+                if (pklMissingInAm.Count > 0)
+                {
+                    pklOk = false;
+                    pkg.Errors.Add(string.Format(
+                        Loc.Pick(lang, "PKL içinde yer alan {0} varlık ASSETMAP içinde tanımlı değil: {1}", "{0} asset(s) listed in PKL are missing from ASSETMAP: {1}", "{0} in der PKL gelistete Medien fehlen in der ASSETMAP: {1}", "{0} activo(s) del PKL no figuran en ASSETMAP: {1}"),
+                        pklMissingInAm.Count, string.Join(", ", pklMissingInAm.Take(3))));
+                }
+                if (pklMissingDiskFiles.Count > 0)
+                {
+                    pklOk = false;
+                    pkg.Errors.Add(string.Format(
+                        Loc.Pick(lang, "PKL içinde listelenen {0} varlık dosyası klasörde eksik: {1}", "{0} asset file(s) listed in PKL are missing on disk: {1}", "{0} in der PKL gelistete Datei(en) fehlen im Ordner: {1}", "Faltan en disco {0} archivo(s) listados en PKL: {1}"),
+                        pklMissingDiskFiles.Count, string.Join(", ", pklMissingDiskFiles.Take(4))));
+                }
+                if (pklSizeMismatches.Count > 0)
+                {
+                    pklOk = false;
+                    pkg.Errors.Add(string.Format(
+                        Loc.Pick(lang, "PKL dosya boyutu uyuşmazlığı (yarım kopyalanmış / bozuk dosya): {0}", "File size mismatch against PKL (incomplete copy / corrupted file): {0}", "Dateigröße weicht von PKL ab (unvollständige Kopie / defekt): {0}", "Tamaño en disco no coincide con PKL (copia incompleta / dañado): {0}"),
+                        string.Join(", ", pklSizeMismatches.Take(3))));
+                }
+
+                pkg.Pkl.Valid = pklOk;
+                pkg.Pkl.State = pklOk ? "ok" : "error";
+                pkg.Pkl.BadgeText = pklOk ? badgeOk : badgeErr;
+                pkg.Pkl.SummaryText = pklOk
+                    ? string.Format(
+                        Loc.Pick(lang, "{0} varlık · Boyutlar tam{1}", "{0} assets · Sizes matched{1}", "{0} Medien · Größen OK{1}", "{0} activos · Tamaños OK{1}"),
+                        pklAssetsById.Count,
+                        anyPklSigned ? Loc.Pick(lang, " · İmzalı", " · Signed", " · Signiert", " · Firmado") : "")
+                    : Loc.Pick(lang, "PKL bütünlük / yapı hatası!", "PKL structure / size error!", "PKL-Struktur-/Größenfehler!", "¡Error de estructura/tamaño PKL!");
+            }
+
+            // ==================== 4) CPL (COMPOSITION PLAYLIST) ====================
+            if (cplDocs.Count == 0 && brokenCplFiles.Count == 0)
+            {
+                pkg.Cpl.Present = false;
+                pkg.Cpl.Valid = false;
+                pkg.Cpl.State = "error";
+                pkg.Cpl.FileName = "-";
+                pkg.Cpl.BadgeText = badgeMiss;
+                pkg.Cpl.SummaryText = Loc.Pick(lang, "CPL kurgu dosyası yok!", "CPL file missing!", "CPL-Datei fehlt!", "¡Falta archivo CPL!");
+                pkg.Errors.Add(Loc.Pick(lang,
+                    "CPL (Composition Playlist) dosyası bulunamadı! Oynatılabilir kurgu dosyası olmayan bir DCP çalıştırılamaz.",
+                    "CPL (Composition Playlist) file is missing! A DCP cannot be played without a valid CompositionPlaylist.",
+                    "CPL-Datei (Composition Playlist) fehlt! Ein DCP ist ohne CPL nicht abspielbar.",
+                    "¡Falta el archivo CPL (Composition Playlist)! Un DCP no puede reproducirse sin un CPL."));
+            }
+            else
+            {
+                pkg.Cpl.Present = true;
+                pkg.Cpl.FileName = cplDocs.Count > 0
+                    ? (cplDocs.Count == 1 ? cplDocs[0].Item1.FileName : string.Format("{0} (+{1})", cplDocs[0].Item1.FileName, cplDocs.Count - 1))
+                    : brokenCplFiles[0].Item1.FileName;
+
+                bool cplOk = brokenCplFiles.Count == 0;
+                foreach (var bc in brokenCplFiles)
+                {
+                    pkg.Errors.Add(string.Format(
+                        Loc.Pick(lang, "CPL XML dosyası bozuk ({0}): {1}", "Malformed CPL XML ({0}): {1}", "Beschädigte CPL-XML ({0}): {1}", "XML de CPL dañado ({0}): {1}"),
+                        bc.Item1.FileName, bc.Item2));
+                }
+
+                Dictionary<string, string> lookupMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                if (combinedDiskAssetMap != null)
+                    foreach (var kv in combinedDiskAssetMap) lookupMap[kv.Key] = kv.Value;
+                foreach (var kv in localDiskAssetMap) lookupMap[kv.Key] = kv.Value;
+
+                Dictionary<string, string> ownIdMapForPkgType = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var kv in amAssets)
+                    ownIdMapForPkgType[kv.Key] = localDiskAssetMap.TryGetValue(kv.Key, out string dp) ? dp : kv.Key;
+
+                bool anyVfDetected = false;
+                foreach (var cTuple in cplDocs)
+                {
+                    VirtualPkgEntry cEntry = cTuple.Item1;
+                    XmlDocument cDoc = cTuple.Item2;
+
+                    string cNs = cDoc.DocumentElement.NamespaceURI ?? "";
+                    string cStd = cNs.Contains("smpte-ra") ? "SMPTE" : ((cNs.Contains("digicine") || cNs.Contains("PROTO-ASDCP")) ? "Interop" : "");
+                    if (string.IsNullOrEmpty(cStd))
+                    {
+                        cplOk = false;
+                        pkg.Errors.Add(string.Format(Loc.Pick(lang, "CPL ({0}) XML isim alanı (xmlns) geçersiz.", "CPL ({0}) has an invalid XML namespace.", "CPL ({0}) hat einen ungültigen XML-Namespace.", "CPL ({0}) tiene un espacio de nombres XML inválido."), cEntry.FileName));
+                    }
+                    else
+                    {
+                        if (pkg.Standard == "-") pkg.Standard = cStd;
+                        if (!string.IsNullOrEmpty(amStandard) && !string.Equals(amStandard, cStd, StringComparison.OrdinalIgnoreCase))
+                        {
+                            cplOk = false;
+                            pkg.Errors.Add(string.Format(
+                                Loc.Pick(lang, "CPL ({0}) standardı ({1}) ile ASSETMAP standardı ({2}) uyuşmuyor!", "CPL ({0}) standard ({1}) mismatches ASSETMAP standard ({2})!", "CPL ({0}) Standard ({1}) weicht von ASSETMAP ({2}) ab!", "¡El estándar de CPL ({0}: {1}) no coincide con ASSETMAP ({2})!"),
+                                cEntry.FileName, cStd, amStandard));
+                        }
+                    }
+
+                    bool hasSig, sigValid;
+                    CheckXmlDigitalSignature(cDoc, out hasSig, out sigValid);
+                    if (hasSig && !sigValid)
+                    {
+                        cplOk = false;
+                        pkg.Errors.Add(string.Format(
+                            Loc.Pick(lang, "CPL ({0}) dijital X.509 imzası bozuk veya dosya değiştirilmiş!", "CPL ({0}) X.509 digital signature is invalid / tampered!", "Digitale X.509-Signatur der CPL ({0}) ist ungültig!", "¡La firma digital X.509 de CPL ({0}) no es válida!"),
+                            cEntry.FileName));
+                    }
+
+                    string pseudoPath = !string.IsNullOrEmpty(cEntry.DiskPath)
+                        ? cEntry.DiskPath
+                        : Path.Combine(packagePath.StartsWith("zip://", StringComparison.OrdinalIgnoreCase) ? GetZipTempDir() : packagePath, cEntry.FileName);
+
+                    CplAnalysisItem parsedCpl = TryParseCplXml(
+                        cDoc,
+                        pseudoPath,
+                        lookupMap.Count > 0 ? lookupMap : null,
+                        lang,
+                        ownIdMapForPkgType.Count > 0 ? ownIdMapForPkgType : null);
+
+                    if (parsedCpl == null)
+                    {
+                        cplOk = false;
+                        pkg.Errors.Add(string.Format(Loc.Pick(lang, "CPL ({0}) ayrıştırılamadı.", "Failed to parse CPL ({0}).", "CPL ({0}) konnte nicht gelesen werden.", "No se pudo analizar CPL ({0})."), cEntry.FileName));
+                        continue;
+                    }
+
+                    parsedCpl.FileName = cEntry.FileName;
+                    parsedCpl.SourcePackagePath = packagePath;
+                    parsedCpl.IsStandaloneCplFile = false;
+                    if (parsedCpl.PackageType == "VF") anyVfDetected = true;
+
+                    if (!IsValidUuidString(parsedCpl.CplId))
+                    {
+                        cplOk = false;
+                        pkg.Errors.Add(string.Format(Loc.Pick(lang, "CPL ({0}) geçerli bir <Id> UUID değerine sahip değil.", "CPL ({0}) has an invalid <Id> UUID.", "CPL ({0}) hat keine gültige <Id>-UUID.", "CPL ({0}) no tiene un UUID <Id> válido."), cEntry.FileName));
+                    }
+                    if (parsedCpl.ReelCount <= 0 || parsedCpl.TotalFrames <= 0)
+                    {
+                        cplOk = false;
+                        pkg.Errors.Add(string.Format(Loc.Pick(lang, "CPL ({0}) içinde oynatılabilir görüntü makarası (<Reel>) bulunmuyor!", "CPL ({0}) has zero playable picture reels!", "CPL ({0}) enthält keine abspielbaren Bild-Reels!", "¡CPL ({0}) no contiene bobinas de imagen reproducibles!"), cEntry.FileName));
+                    }
+
+                    // Check reel picture/sound duration sync inside CPL
+                    int rIdx = 0;
+                    foreach (XmlNode rNode in cDoc.GetElementsByTagName("*"))
+                    {
+                        if (rNode.LocalName != "Reel") continue;
+                        rIdx++;
+                        long? picD = null, sndD = null, subD = null;
+                        foreach (XmlNode rc in rNode.ChildNodes)
+                        {
+                            if (rc.LocalName != "AssetList") continue;
+                            foreach (XmlNode ast in rc.ChildNodes)
+                            {
+                                if (DeepDcpValidator.IsInlineNonFileCplAsset(ast)) continue;
+                                long dVal = 0, iDur = 0, ePt = 0;
+                                bool hasD = false;
+                                string rAid = "";
+                                foreach (XmlNode pr in ast.ChildNodes)
+                                {
+                                    if (pr.LocalName == "Id") rAid = MediablockParser.CleanUuid(pr.InnerText);
+                                    else if (pr.LocalName == "Duration") hasD = long.TryParse((pr.InnerText ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out dVal);
+                                    else if (pr.LocalName == "IntrinsicDuration") long.TryParse((pr.InnerText ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out iDur);
+                                    else if (pr.LocalName == "EntryPoint") long.TryParse((pr.InnerText ?? "").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out ePt);
+                                }
+                                if (!hasD && iDur > 0) dVal = Math.Max(0L, iDur - ePt);
+                                if (ast.LocalName.Contains("Picture")) picD = dVal;
+                                else if (ast.LocalName == "MainSound") sndD = dVal;
+                                else if (ast.LocalName == "MainSubtitle" || ast.LocalName.Contains("ClosedCaption")) subD = dVal;
+
+                                // If this reel asset exists in local ASSETMAP, it MUST also exist in local PKL!
+                                if (!string.IsNullOrEmpty(rAid) && amAssets.ContainsKey(rAid) && pklAssetsById.Count > 0 && !pklAssetsById.ContainsKey(rAid))
+                                {
+                                    cplOk = false;
+                                    pkg.Errors.Add(string.Format(
+                                        Loc.Pick(lang,
+                                            "CPL ({0}) Makara {1} varlığı ({2}) ASSETMAP içinde var ancak PKL paketleme listesinde kayıtlı değil!",
+                                            "CPL ({0}) Reel {1} asset ({2}) is in ASSETMAP but missing from PKL!",
+                                            "CPL ({0}) Reel {1} Medium ({2}) ist in ASSETMAP, fehlt aber in der PKL!",
+                                            "¡El activo ({2}) de la Bobina {1} en CPL ({0}) está en ASSETMAP pero falta en PKL!"),
+                                        cEntry.FileName, rIdx, ast.LocalName));
+                                }
+                            }
+                        }
+                        if (picD.HasValue && sndD.HasValue && picD.Value != sndD.Value)
+                        {
+                            cplOk = false;
+                            pkg.Errors.Add(string.Format(
+                                Loc.Pick(lang, "CPL ({0}) Makara {1} görüntü ({2} kare) ve ses ({3} kare) süreleri eşit değil!", "CPL ({0}) Reel {1} picture ({2}) and sound ({3}) frame durations mismatch!", "CPL ({0}) Reel {1} Bild- ({2}) und Tondauer ({3}) stimmen nicht überein!", "¡Duración desigual de imagen ({2}) y sonido ({3}) en Bobina {1} de CPL ({0})!"),
+                                cEntry.FileName, rIdx, picD.Value, sndD.Value));
+                        }
+                        if (picD.HasValue && subD.HasValue && subD.Value > picD.Value)
+                        {
+                            cplOk = false;
+                            pkg.Errors.Add(string.Format(
+                                Loc.Pick(lang, "CPL ({0}) Makara {1} altyazı süresi ({2}) görüntü süresini ({3}) aşıyor!", "CPL ({0}) Reel {1} subtitle duration ({2}) exceeds picture duration ({3})!", "CPL ({0}) Reel {1} Untertiteldauer ({2}) überschreitet Bilddauer ({3})!", "¡La duración del subtítulo ({2}) supera la imagen ({3}) en Bobina {1} de CPL ({0})!"),
+                                cEntry.FileName, rIdx, subD.Value, picD.Value));
+                        }
+                    }
+
+                    // CPL itself must be registered in ASSETMAP and PKL
+                    if (amAssets.Count > 0 && IsValidUuidString(parsedCpl.CplId) && !amAssets.ContainsKey(parsedCpl.CplId))
+                    {
+                        cplOk = false;
+                        pkg.Errors.Add(string.Format(
+                            Loc.Pick(lang, "CPL dosyası ({0}) ASSETMAP varlık haritasında kayıtlı değil!", "CPL file ({0}) is not registered in ASSETMAP!", "CPL-Datei ({0}) ist nicht in der ASSETMAP registriert!", "¡El archivo CPL ({0}) no está registrado en ASSETMAP!"),
+                            cEntry.FileName));
+                    }
+                    if (pklAssetsById.Count > 0 && IsValidUuidString(parsedCpl.CplId))
+                    {
+                        QuickPklAssetInfo cplPklEntry;
+                        if (!pklAssetsById.TryGetValue(parsedCpl.CplId, out cplPklEntry))
+                        {
+                            cplOk = false;
+                            pkg.Errors.Add(string.Format(
+                                Loc.Pick(lang, "CPL dosyası ({0}) PKL paketleme listesinde kayıtlı değil!", "CPL file ({0}) is not listed in PKL!", "CPL-Datei ({0}) fehlt in der PKL-Paketliste!", "¡El archivo CPL ({0}) no figura en el PKL!"),
+                                cEntry.FileName));
+                        }
+                        else if (cplPklEntry.Size > 0 && cEntry.SizeBytes != cplPklEntry.Size)
+                        {
+                            cplOk = false;
+                            pkg.Errors.Add(string.Format(
+                                Loc.Pick(lang, "CPL ({0}) dosya boyutu ({1} B) PKL kaydıyla ({2} B) uyuşmuyor!", "CPL ({0}) file size ({1} B) mismatches PKL record ({2} B)!", "CPL ({0}) Dateigröße ({1} B) weicht von PKL ({2} B) ab!", "¡El tamaño de CPL ({0}: {1} B) no coincide con PKL ({2} B)!"),
+                                cEntry.FileName, cEntry.SizeBytes, cplPklEntry.Size));
+                        }
+                    }
+
+                    parsedPackageCpls.Add(parsedCpl);
+                }
+
+                if (anyVfDetected) pkg.PackageType = "VF";
+                pkg.Cpl.Valid = cplOk && parsedPackageCpls.Count > 0;
+                pkg.Cpl.State = pkg.Cpl.Valid ? "ok" : "error";
+                pkg.Cpl.BadgeText = pkg.Cpl.Valid ? badgeOk : badgeErr;
+                pkg.Cpl.SummaryText = pkg.Cpl.Valid
+                    ? string.Format(
+                        Loc.Pick(lang, "{0} CPL · {1} · Kayıtlı", "{0} CPL · {1} · Registered", "{0} CPL · {1} · Registriert", "{0} CPL · {1} · Registrado"),
+                        parsedPackageCpls.Count, pkg.PackageType)
+                    : Loc.Pick(lang, "CPL geçersiz / kayıt dışı!", "CPL invalid / unregistered!", "CPL ungültig / nicht registriert!", "¡CPL inválido / no registrado!");
+            }
+
+            pkg.ErrorCount = pkg.Errors.Count;
+            pkg.WarningCount = pkg.Warnings.Count;
+            pkg.HasWarnings = pkg.WarningCount > 0;
+            pkg.Valid = pkg.ErrorCount == 0 &&
+                        pkg.AssetMap.Present && pkg.AssetMap.Valid &&
+                        pkg.VolIndex.Present && pkg.VolIndex.Valid &&
+                        pkg.Pkl.Present && pkg.Pkl.Valid &&
+                        pkg.Cpl.Present && pkg.Cpl.Valid;
+
+            if (pkg.Valid)
+            {
+                pkg.StatusBadgeText = pkg.HasWarnings
+                    ? Loc.Pick(lang, "⚠ Geçerli DCP (Uyarı Var)", "⚠ Valid DCP (With Warnings)", "⚠ Gültiges DCP (Hinweise)", "⚠ DCP Válido (Con Avisos)")
+                    : Loc.Pick(lang, "✓ Geçerli DCP Yapısı", "✓ Valid DCP Structure", "✓ Gültige DCP-Struktur", "✓ Estructura DCP Válida");
+            }
+            else
+            {
+                List<string> badPillars = new List<string>();
+                if (!pkg.AssetMap.Present || !pkg.AssetMap.Valid) badPillars.Add("ASSETMAP");
+                if (!pkg.VolIndex.Present || !pkg.VolIndex.Valid) badPillars.Add("VOLINDEX");
+                if (!pkg.Pkl.Present || !pkg.Pkl.Valid) badPillars.Add("PKL");
+                if (!pkg.Cpl.Present || !pkg.Cpl.Valid) badPillars.Add("CPL");
+                pkg.StatusBadgeText = string.Format(
+                    Loc.Pick(lang, "✗ Hatalı DCP ({0})", "✗ Invalid DCP ({0})", "✗ Fehlerhaftes DCP ({0})", "✗ DCP Inválido ({0})"),
+                    string.Join(", ", badPillars));
+            }
+
+            return pkg;
+        }
+
         private SimpleAnalysisResponse BuildResponse(string lang)
         {
             SimpleAnalysisResponse res = new SimpleAnalysisResponse();
             long totalBytes = 0;
 
             string statusOkTxt = Loc.Pick(lang, "Okundu", "Parsed", "Gelesen", "Leído");
+            string statusValidPkgTxt = Loc.Pick(lang, "Geçerli", "Valid", "Gültig", "Válido");
+            string statusErrTxt = Loc.Pick(lang, "Hatalı", "Invalid", "Fehlerhaft", "Inválido");
             string statusSkipTxt = Loc.Pick(lang, "Atlandı", "Skipped", "Übersprungen", "Omitido");
 
-            // Pre-scan ASSETMAPs across all loaded directories so dropping both an OV and a VF folder resolves OV MXF specs for VF CPLs
+            // Pre-scan ASSETMAPs across all loaded DCP package directories & standalone CPL directories so OV MXF headers resolve for VF CPLs
             Dictionary<string, string> combinedAssetMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             HashSet<string> scannedDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string pkgDir in _loadedPackageDirs)
+            {
+                if (!string.IsNullOrEmpty(pkgDir) && Directory.Exists(pkgDir) && scannedDirs.Add(pkgDir))
+                {
+                    foreach (var kv in ScanAdjacentAssetMap(pkgDir))
+                    {
+                        if (!combinedAssetMap.ContainsKey(kv.Key))
+                            combinedAssetMap[kv.Key] = kv.Value;
+                    }
+                }
+            }
             foreach (string p in _loadedPaths)
             {
                 if (!File.Exists(p)) continue;
@@ -718,6 +2266,65 @@ namespace CineOPS.Baksi.Core
                 }
             }
 
+            // 1) Validate all loaded DCP Package Folders (4-pillar ASSETMAP + VOLINDEX + PKL + CPL check)
+            foreach (string pkgDir in _loadedPackageDirs)
+            {
+                if (!Directory.Exists(pkgDir)) continue;
+                long dirBytes;
+                List<VirtualPkgEntry> entries = CollectDiskPackageEntries(pkgDir, out dirBytes);
+                totalBytes += dirBytes;
+                string folderName = Path.GetFileName(pkgDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+                if (string.IsNullOrEmpty(folderName)) folderName = pkgDir;
+
+                List<CplAnalysisItem> pkgCpls;
+                DcpPackageQuickCheckItem pkgItem = ValidateDcpPackageQuick(
+                    pkgDir, pkgDir, folderName, false, entries, combinedAssetMap, lang, out pkgCpls);
+                res.Packages.Add(pkgItem);
+                res.Cpls.AddRange(pkgCpls);
+
+                res.Files.Add(new LoadedFileItem
+                {
+                    Id = pkgDir,
+                    FilePath = pkgDir,
+                    FileName = folderName,
+                    Kind = "DCP",
+                    SizeBytes = dirBytes,
+                    SizeHuman = MediablockParser.FormatBytes(dirBytes),
+                    MetaSummary = BuildPackageFileRowSummary(pkgItem, lang),
+                    StatusText = pkgItem.Valid ? statusValidPkgTxt : statusErrTxt,
+                    Valid = pkgItem.Valid
+                });
+            }
+
+            // 2) Validate all loaded Zipped DCP Packages
+            foreach (var zPkg in _loadedZipPackages)
+            {
+                if (!File.Exists(zPkg.ZipPath)) continue;
+                long zipBytes;
+                List<VirtualPkgEntry> entries = CollectZipPackageEntries(zPkg, out zipBytes);
+                totalBytes += zipBytes;
+
+                List<CplAnalysisItem> pkgCpls;
+                DcpPackageQuickCheckItem pkgItem = ValidateDcpPackageQuick(
+                    zPkg.PackageId, zPkg.PackageId, zPkg.DisplayName, true, entries, combinedAssetMap, lang, out pkgCpls);
+                res.Packages.Add(pkgItem);
+                res.Cpls.AddRange(pkgCpls);
+
+                res.Files.Add(new LoadedFileItem
+                {
+                    Id = zPkg.PackageId,
+                    FilePath = zPkg.PackageId,
+                    FileName = zPkg.DisplayName,
+                    Kind = "DCP",
+                    SizeBytes = zipBytes,
+                    SizeHuman = MediablockParser.FormatBytes(zipBytes),
+                    MetaSummary = BuildPackageFileRowSummary(pkgItem, lang),
+                    StatusText = pkgItem.Valid ? statusValidPkgTxt : statusErrTxt,
+                    Valid = pkgItem.Valid
+                });
+            }
+
+            // 3) Parse standalone individual files (KDMs, PEMs, standalone emailed CPL XMLs, or standalone PKL/ASSETMAP/VOLINDEX dropped from Desktop/Downloads)
             foreach (string path in _loadedPaths)
             {
                 if (!File.Exists(path)) continue;
@@ -725,19 +2332,21 @@ namespace CineOPS.Baksi.Core
                 totalBytes += fi.Length;
 
                 string ext = fi.Extension.ToLowerInvariant();
+                string fnUp = fi.Name.ToUpperInvariant();
                 bool parsed = false;
 
-                if (ext == ".xml")
+                if (ext == ".xml" || fnUp == "ASSETMAP" || fnUp == "VOLINDEX")
                 {
                     try
                     {
-                        XmlDocument doc = new XmlDocument();
-                        doc.Load(path);
+                        XmlDocument doc = LoadXmlBytesStrict(File.ReadAllBytes(path));
+                        string rootLocal = doc.DocumentElement != null ? (doc.DocumentElement.LocalName ?? "") : "";
                         Dictionary<string, string> ownDirMap = ScanAdjacentAssetMap(Path.GetDirectoryName(path));
                         Dictionary<string, string> lookupMap = combinedAssetMap.Count > 0 ? combinedAssetMap : ownDirMap;
                         CplAnalysisItem cpl = TryParseCplXml(doc, path, lookupMap, lang, ownDirMap);
                         if (cpl != null)
                         {
+                            cpl.IsStandaloneCplFile = true;
                             res.Cpls.Add(cpl);
                             string encWord = cpl.Encrypted
                                 ? Loc.Pick(lang, "Şifreli", "Encrypted", "Verschlüsselt", "Cifrado")
@@ -781,6 +2390,27 @@ namespace CineOPS.Baksi.Core
                                         tgtWord,
                                         kdm.Mediablock.ModelLabel,
                                         kdm.Mediablock.SerialDisplay),
+                                    StatusText = statusOkTxt,
+                                    Valid = true
+                                });
+                                parsed = true;
+                            }
+                            else if (rootLocal == "PackingList" || rootLocal == "AssetMap" || rootLocal == "VolumeIndex")
+                            {
+                                string singleKind = rootLocal == "PackingList" ? "PKL" : (rootLocal == "AssetMap" ? "AMAP" : "VOL");
+                                res.Files.Add(new LoadedFileItem
+                                {
+                                    Id = path,
+                                    FilePath = path,
+                                    FileName = fi.Name,
+                                    Kind = singleKind,
+                                    SizeBytes = fi.Length,
+                                    SizeHuman = MediablockParser.FormatBytes(fi.Length),
+                                    MetaSummary = MediablockParser.FormatBytes(fi.Length) + " · " + Loc.Pick(lang,
+                                        "Tekil DCP üstverisi (Tam kontrol için DCP klasörünü ekleyin)",
+                                        "Standalone DCP XML (Add full DCP folder for package check)",
+                                        "Einzelne DCP-XML (Für Paketprüfung gesamten DCP-Ordner laden)",
+                                        "XML DCP individual (Añada la carpeta DCP completa para validar)"),
                                     StatusText = statusOkTxt,
                                     Valid = true
                                 });
@@ -885,14 +2515,15 @@ namespace CineOPS.Baksi.Core
             {
                 res.TotalSummaryText = "0 " + fileUnit;
                 res.BottomStatusText = Loc.Pick(lang,
-                    "Analiz için CPL (.xml), KDM (.xml) veya .PEM dosyası ekleyin",
-                    "Add CPL (.xml), KDM (.xml), or .PEM files to analyze",
-                    "CPL (.xml), KDM (.xml) oder .PEM-Dateien zur Analyse hinzufügen",
-                    "Añada archivos CPL (.xml), KDM (.xml) o .PEM para analizar");
+                    "Analiz için DCP klasörü (OV/VF), CPL (.xml), KDM (.xml) veya .PEM dosyası ekleyin",
+                    "Add DCP folders (OV/VF), CPL (.xml), KDM (.xml), or .PEM files to analyze",
+                    "DCP-Ordner (OV/VF), CPL (.xml), KDM (.xml) oder .PEM-Dateien zur Analyse hinzufügen",
+                    "Añada carpetas DCP (OV/VF), CPL (.xml), KDM (.xml) o .PEM para analizar");
             }
             else
             {
                 List<string> counts = new List<string>();
+                if (res.Packages.Count > 0) counts.Add(res.Packages.Count + " DCP");
                 if (res.Cpls.Count > 0) counts.Add(res.Cpls.Count + " CPL");
                 if (res.Kdms.Count > 0) counts.Add(res.Kdms.Count + " KDM");
                 if (res.Pems.Count > 0) counts.Add(res.Pems.Count + " PEM");
@@ -902,7 +2533,7 @@ namespace CineOPS.Baksi.Core
                     counts.Count > 0 ? string.Join(", ", counts) : MediablockParser.FormatBytes(totalBytes));
 
                 string inspectedStr = string.Format(
-                    Loc.Pick(lang, "{0} dosya incelendi", "{0} file(s) inspected", "{0} Datei(en) geprüft", "{0} archivo(s) analizados"),
+                    Loc.Pick(lang, "{0} öğe incelendi", "{0} item(s) inspected", "{0} Element(e) geprüft", "{0} elemento(s) analizados"),
                     res.Files.Count);
 
                 res.BottomStatusText = res.Compatibility.Visible
@@ -911,6 +2542,90 @@ namespace CineOPS.Baksi.Core
             }
 
             return res;
+        }
+
+        private static string BuildPackageFileRowSummary(DcpPackageQuickCheckItem pkg, string lang)
+        {
+            if (pkg.Valid)
+            {
+                string stdLbl = pkg.Standard != "-" ? (pkg.Standard + " " + pkg.PackageType) : pkg.PackageType;
+                return stdLbl + " · ASSETMAP ✓ · VOLINDEX ✓ · PKL ✓ · CPL ✓";
+            }
+            List<string> failed = new List<string>();
+            if (!pkg.AssetMap.Present) failed.Add("ASSETMAP " + Loc.Pick(lang, "eksik", "missing", "fehlt", "falta"));
+            else if (!pkg.AssetMap.Valid) failed.Add("ASSETMAP " + Loc.Pick(lang, "hatalı", "invalid", "ungültig", "inválido"));
+            if (!pkg.VolIndex.Present) failed.Add("VOLINDEX " + Loc.Pick(lang, "eksik", "missing", "fehlt", "falta"));
+            else if (!pkg.VolIndex.Valid) failed.Add("VOLINDEX " + Loc.Pick(lang, "hatalı", "invalid", "ungültig", "inválido"));
+            if (!pkg.Pkl.Present) failed.Add("PKL " + Loc.Pick(lang, "eksik", "missing", "fehlt", "falta"));
+            else if (!pkg.Pkl.Valid) failed.Add("PKL " + Loc.Pick(lang, "hatalı", "invalid", "ungültig", "inválido"));
+            if (!pkg.Cpl.Present) failed.Add("CPL " + Loc.Pick(lang, "eksik", "missing", "fehlt", "falta"));
+            else if (!pkg.Cpl.Valid) failed.Add("CPL " + Loc.Pick(lang, "hatalı", "invalid", "ungültig", "inválido"));
+
+            return "✗ " + string.Join(" · ", failed);
+        }
+
+        private static void EvaluateDcpPackagesSummary(SimpleAnalysisResponse res, string lang, out string fatalPkgHeadline)
+        {
+            fatalPkgHeadline = "";
+            if (res.Packages == null || res.Packages.Count == 0)
+                return;
+
+            var invalidPkgs = res.Packages.Where(p => !p.Valid).ToList();
+            var warnPkgs = res.Packages.Where(p => p.Valid && p.HasWarnings).ToList();
+
+            if (invalidPkgs.Count > 0)
+            {
+                res.Compatibility.DcpPkgState = "error";
+                var firstBad = invalidPkgs[0];
+                List<string> badNames = new List<string>();
+                if (!firstBad.AssetMap.Present || !firstBad.AssetMap.Valid) badNames.Add("ASSETMAP");
+                if (!firstBad.VolIndex.Present || !firstBad.VolIndex.Valid) badNames.Add("VOLINDEX");
+                if (!firstBad.Pkl.Present || !firstBad.Pkl.Valid) badNames.Add("PKL");
+                if (!firstBad.Cpl.Present || !firstBad.Cpl.Valid) badNames.Add("CPL");
+                string badJoined = string.Join(", ", badNames);
+
+                res.Compatibility.DcpPkgPillText = invalidPkgs.Count == 1
+                    ? string.Format(
+                        Loc.Pick(lang, "✗  DCP PAKET :  {0} eksik/hatalı!", "✗  DCP PACKAGE :  {0} missing/invalid!", "✗  DCP-PAKET :  {0} fehlt/fehlerhaft!", "✗  PAQUETE DCP :  ¡{0} falta/inválido!"),
+                        badJoined)
+                    : string.Format(
+                        Loc.Pick(lang, "✗  DCP PAKET :  {0} / {1} paket hatalı!", "✗  DCP PACKAGE :  {0} / {1} package(s) invalid!", "✗  DCP-PAKET :  {0} / {1} Paket(e) fehlerhaft!", "✗  PAQUETE DCP :  ¡{0} / {1} paquete(s) inválidos!"),
+                        invalidPkgs.Count, res.Packages.Count);
+
+                fatalPkgHeadline = string.Format(
+                    Loc.Pick(lang,
+                        "Kritik DCP Paket Hatası: \"{0}\" içinde {1} eksik veya geçersiz — bu DCP sunucuya yüklenemez ve oynatılamaz!",
+                        "Critical DCP Package Error: {1} missing or invalid in \"{0}\" — this DCP cannot be ingested or played!",
+                        "Kritischer DCP-Paketfehler: {1} fehlt oder ist ungültig in „{0}“ — dieses DCP ist nicht abspielbar!",
+                        "¡Error crítico de paquete DCP: {1} falta o no es válido en «{0}» — este DCP no puede ingerirse ni reproducirse!"),
+                    firstBad.FolderName, badJoined);
+            }
+            else if (warnPkgs.Count > 0)
+            {
+                res.Compatibility.DcpPkgState = "warn";
+                res.Compatibility.DcpPkgPillText = Loc.Pick(lang,
+                    "⚠  DCP PAKET :  ASSETMAP · VOLINDEX · PKL · CPL geçerli (uyarı var)",
+                    "⚠  DCP PACKAGE :  ASSETMAP · VOLINDEX · PKL · CPL valid (warnings)",
+                    "⚠  DCP-PAKET :  ASSETMAP · VOLINDEX · PKL · CPL gültig (Hinweise)",
+                    "⚠  PAQUETE DCP :  ASSETMAP · VOLINDEX · PKL · CPL válidos (con avisos)");
+            }
+            else
+            {
+                res.Compatibility.DcpPkgState = "ok";
+                res.Compatibility.DcpPkgPillText = res.Packages.Count == 1
+                    ? Loc.Pick(lang,
+                        "✓  DCP PAKET :  ASSETMAP · VOLINDEX · PKL · CPL doğrulandı",
+                        "✓  DCP PACKAGE :  ASSETMAP · VOLINDEX · PKL · CPL verified",
+                        "✓  DCP-PAKET :  ASSETMAP · VOLINDEX · PKL · CPL bestätigt",
+                        "✓  PAQUETE DCP :  ASSETMAP · VOLINDEX · PKL · CPL verificados")
+                    : string.Format(
+                        Loc.Pick(lang,
+                            "✓  DCP PAKET ({0}) :  ASSETMAP · VOLINDEX · PKL · CPL doğrulandı",
+                            "✓  DCP PACKAGES ({0}) :  ASSETMAP · VOLINDEX · PKL · CPL verified",
+                            "✓  DCP-PAKETE ({0}) :  ASSETMAP · VOLINDEX · PKL · CPL bestätigt",
+                            "✓  PAQUETES DCP ({0}) :  ASSETMAP · VOLINDEX · PKL · CPL verificados"),
+                        res.Packages.Count);
+            }
         }
 
         private static void EvaluateOvVfLinks(SimpleAnalysisResponse res, string lang)
@@ -1055,6 +2770,10 @@ namespace CineOPS.Baksi.Core
             string activeCinemaId,
             string lang)
         {
+            string fatalPkgHeadline;
+            EvaluateDcpPackagesSummary(res, lang, out fatalPkgHeadline);
+            bool dcpPkgFailed = res.Compatibility.DcpPkgState == "error";
+
             EvaluateOvVfLinks(res, lang);
 
             bool hasCpl = res.Cpls.Count > 0;
@@ -1088,6 +2807,7 @@ namespace CineOPS.Baksi.Core
                     if (cplById.TryGetValue(kdm.TargetCplId, out targetCpl))
                     {
                         kdm.MatchedCplPackageType = targetCpl.PackageType ?? "OV";
+                        kdm.MatchedCplTitle = targetCpl.ContentTitle ?? "";
                         if (hasVfCpl && kdm.MatchedCplPackageType == "OV")
                             kdmTargetingOvWhileVfPresent++;
 
@@ -1099,6 +2819,7 @@ namespace CineOPS.Baksi.Core
                                 Loc.Pick(lang, "{0} CPL UUID ve tüm anahtarlar eşleşti", "{0} CPL UUID & all keys matched", "{0}-CPL-UUID & alle Schlüssel stimmen", "UUID de CPL {0} y claves coinciden"),
                                 kdm.MatchedCplPackageType);
                             cplMatchedCount++;
+                            targetCpl.MatchedKdmCount++;
                             if (!string.IsNullOrEmpty(targetCpl.CplId))
                                 unlockedCplIds.Add(targetCpl.CplId);
                         }
@@ -1187,12 +2908,20 @@ namespace CineOPS.Baksi.Core
 
             if (!hasKdm || (!hasCpl && !hasAnyPemSource))
             {
+                if (dcpPkgFailed)
+                {
+                    res.Compatibility.Visible = true;
+                    res.Compatibility.Level = "error";
+                    res.Compatibility.Headline = fatalPkgHeadline;
+                    return;
+                }
+
                 if (hasOvVfContext)
                 {
                     res.Compatibility.Visible = true;
                     if (res.Compatibility.OvVfState == "ok")
                     {
-                        res.Compatibility.Level = "ok";
+                        res.Compatibility.Level = res.Compatibility.DcpPkgState == "warn" ? "warn" : "ok";
                         res.Compatibility.Headline = Loc.Pick(lang,
                             "OV ↔ VF Uyumluluk Kontrolü: Yüklenen VF ek paketi seçilen Ana OV paketiyle tam uyumlu",
                             "OV ↔ VF Compatibility: Loaded VF supplemental package matches the selected Base OV",
@@ -1220,6 +2949,30 @@ namespace CineOPS.Baksi.Core
                     return;
                 }
 
+                if (res.Packages.Count > 0)
+                {
+                    res.Compatibility.Visible = true;
+                    if (res.Compatibility.DcpPkgState == "warn")
+                    {
+                        res.Compatibility.Level = "warn";
+                        res.Compatibility.Headline = Loc.Pick(lang,
+                            "DCP Paket Yapısı Kontrolü: ASSETMAP, VOLINDEX, PKL ve CPL doğrulandı (uyarı mevcut)",
+                            "DCP Package Check: ASSETMAP, VOLINDEX, PKL, and CPL verified (with advisory warning)",
+                            "DCP-Paketprüfung: ASSETMAP, VOLINDEX, PKL und CPL geprüft (mit Hinweis)",
+                            "Control de Paquete DCP: ASSETMAP, VOLINDEX, PKL y CPL verificados (con aviso)");
+                    }
+                    else
+                    {
+                        res.Compatibility.Level = "ok";
+                        res.Compatibility.Headline = Loc.Pick(lang,
+                            "DCP Paket Yapısı Geçerli: ASSETMAP, VOLINDEX, PKL ve CPL eksiksiz doğrulandı",
+                            "Valid DCP Package Structure: ASSETMAP, VOLINDEX, PKL, and CPL verified",
+                            "Gültige DCP-Paketstruktur: ASSETMAP, VOLINDEX, PKL und CPL vollständig bestätigt",
+                            "Estructura DCP Válida: ASSETMAP, VOLINDEX, PKL y CPL verificados correctamente");
+                    }
+                    return;
+                }
+
                 res.Compatibility.Visible = false;
                 return;
             }
@@ -1241,9 +2994,27 @@ namespace CineOPS.Baksi.Core
             bool kdmOnlyUnlocksOv = encryptedVfCpls.Count > 0 &&
                                     uncoveredVfCpls.Count == encryptedVfCpls.Count &&
                                     kdmTargetingOvWhileVfPresent > 0;
-            bool partialVfUncovered = encryptedVfCpls.Count > 0 &&
-                                      uncoveredVfCpls.Count > 0 &&
-                                      !kdmOnlyUnlocksOv;
+            // In Multi-CPL / Multi-VF packages (e.g. 5.1 VF + 7.1 Atmos VF), unlocking the booked VF version(s) without KDMs for unbooked versions is completely normal!
+            bool partialVfUncovered = false;
+
+            if (res.Cpls.Count > 1 && unlockedCplIds.Count > 0)
+            {
+                var activeUnlockedCpls = res.Cpls.Where(c => c.MatchedKdmCount > 0).ToList();
+                var untouchedEncryptedCpls = res.Cpls.Where(c => c.Encrypted && c.MatchedKdmCount == 0).ToList();
+                if (activeUnlockedCpls.Count > 0)
+                {
+                    string unlockedSummary = string.Join(", ", activeUnlockedCpls.Select(c => string.Format("{0} ({1} KDM)", c.ContentTitle, c.MatchedKdmCount)));
+                    res.Compatibility.Details.Add(string.Format(
+                        Loc.Pick(lang, "KDM eşleşen kurgu: {0}", "Unlocked CPL cut(s): {0}", "Freigeschaltete CPL(s): {0}", "CPL(s) con KDM: {0}"),
+                        unlockedSummary));
+                    if (untouchedEncryptedCpls.Count > 0 && !kdmOnlyUnlocksOv)
+                    {
+                        res.Compatibility.Details.Add(string.Format(
+                            Loc.Pick(lang, "Paketteki diğer kurgu (KDM yüklü değil): {0}", "Other CPL in package (no KDM loaded): {0}", "Weitere CPL im Paket (kein KDM geladen): {0}", "Otro CPL en el paquete (sin KDM): {0}"),
+                            string.Join(", ", untouchedEncryptedCpls.Select(c => c.ContentTitle))));
+                    }
+                }
+            }
 
             if (hasCpl)
             {
@@ -1509,6 +3280,14 @@ namespace CineOPS.Baksi.Core
                             targetCov.TotalScreens);
                     }
                 }
+            }
+
+            // CRITICAL: An unplayable / structurally broken DCP package (e.g. missing PKL/ASSETMAP/VOLINDEX/CPL) must ALWAYS surface as an ERROR even when KDMs match!
+            if (dcpPkgFailed)
+            {
+                res.Compatibility.Visible = true;
+                res.Compatibility.Level = "error";
+                res.Compatibility.Headline = fatalPkgHeadline;
             }
         }
 

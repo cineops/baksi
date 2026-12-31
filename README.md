@@ -121,7 +121,8 @@ winget install 9NS2619HRM2T --source msstore
 
 ## Key Features
 
-### 0. Multi-Cinema Chain Management, `MERKÜT (.ZIP)` Ecosystem Import & `⇄ Move Device` (`New in v1.4.0`)
+### 0. Multi-Cinema Chain Management, 4-Pillar DCP Quick Check & `MERKÜT (.ZIP)` Import (`New in v1.4.0`)
+- **4-Pillar DCP Structure & Multi-CPL Quick Check (`ASSETMAP` · `VOLINDEX` · `PKL` · `CPL`):** Instantly audits the existence, XML schema/UUIDs, `SMPTE ST 430-2` X.509 digital signatures, cross-registration, and disk byte-sizes of all 4 core DCP pillars in `<15 ms` (folder & `.ZIP` DCPs), plus displays per-CPL matched KDM counters (`✓ X KDM`) with click-to-filter Multi-CPL support and Full HD (`1920×1080` high-DPI) Taskbar-safe window bounds.
 - **Multi-Branch Cinema Tabs (`My Cinemas & Screens .PEM`):** Organize multi-location cinema chains under dedicated branch tabs with city & KDM e-mail metadata, auto-create branches by dropping a master folder tree (`Cinemas/BranchA/*.pem`), and back up or share your entire chain in one `.cineops.json` file.
 - **1-Click `CINEOPS · MERKÜT (.ZIP)` Import:** Drop `.ZIP` readiness bundles scanned on-site by **CineOPS MERKÜT** directly into BAKSI—automatically importing the cinema name, KDM e-mail, auditorium numbers, `.PEM` certificates, and auditorium format badges (`Atmos · 3D · Seats · Projector`).
 - **Branch-Filtered KDM Coverage & Failure Pinpointing:** Click any branch in *Cinema & Screen KDM Coverage* (or choose a target branch) to filter *KDM Details* exclusively to that cinema, floating expired, mismatched, or missing-KDM screens to the top in red and copying a ready-to-send `Missing KDM` request in 1 click.

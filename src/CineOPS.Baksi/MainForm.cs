@@ -44,8 +44,51 @@ namespace CineOPS.Baksi
         [DllImport("user32.dll")]
         private static extern IntPtr SendMessage(IntPtr hWnd, int msg, int wParam, int lParam);
 
+        [DllImport("user32.dll")]
+        private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+
         private const int WM_NCLBUTTONDOWN = 0xA1;
         private const int HTCAPTION = 0x02;
+        private const int WM_GETMINMAXINFO = 0x0024;
+        private const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct POINT
+        {
+            public int X;
+            public int Y;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MINMAXINFO
+        {
+            public POINT ptReserved;
+            public POINT ptMaxSize;
+            public POINT ptMaxPosition;
+            public POINT ptMinTrackSize;
+            public POINT ptMaxTrackSize;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT
+        {
+            public int Left;
+            public int Top;
+            public int Right;
+            public int Bottom;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
+        private struct MONITORINFO
+        {
+            public int cbSize;
+            public RECT rcMonitor;
+            public RECT rcWork;
+            public uint dwFlags;
+        }
 
         public MainForm(string[] initialArgs)
         {
@@ -54,10 +97,11 @@ namespace CineOPS.Baksi
 
             Text = "CINEOPS · BAKSI v" + APP_VERSION + " — DCP Analyzer";
             FormBorderStyle = FormBorderStyle.None;
-            StartPosition = FormStartPosition.CenterScreen;
-            Size = new Size(1320, 900);
-            MinimumSize = new Size(1120, 760);
+            StartPosition = FormStartPosition.Manual;
+            Size = new Size(1320, 860);
+            MinimumSize = new Size(1024, 640);
             BackColor = Color.FromArgb(245, 247, 251);
+            FitWindowToWorkingArea(centerWindow: true);
 
             bool iconLoaded = false;
             try
@@ -88,10 +132,93 @@ namespace CineOPS.Baksi
             Controls.Add(_webView);
 
             Load += MainForm_Load;
+            Shown += (s, ev) =>
+            {
+                FitWindowToWorkingArea(centerWindow: true);
+                UpdateAdaptiveWebViewZoom();
+            };
+            Resize += (s, ev) => UpdateAdaptiveWebViewZoom();
+            DpiChanged += (s, ev) =>
+            {
+                FitWindowToWorkingArea(centerWindow: false);
+                UpdateAdaptiveWebViewZoom();
+            };
+        }
+
+        private void FitWindowToWorkingArea(bool centerWindow)
+        {
+            try
+            {
+                Screen scr = IsHandleCreated ? Screen.FromHandle(Handle) : Screen.PrimaryScreen;
+                if (scr == null) return;
+                Rectangle wa = scr.WorkingArea;
+                if (wa.Width <= 0 || wa.Height <= 0) return;
+
+                int margin = wa.Height <= 900 ? 12 : 24;
+                int maxW = Math.Max(800, wa.Width - margin);
+                int maxH = Math.Max(560, wa.Height - margin);
+
+                if (MinimumSize.Width > maxW || MinimumSize.Height > maxH)
+                {
+                    MinimumSize = new Size(Math.Min(MinimumSize.Width, maxW), Math.Min(MinimumSize.Height, maxH));
+                }
+
+                if (WindowState == FormWindowState.Normal)
+                {
+                    int targetW = Math.Min(Width, maxW);
+                    int targetH = Math.Min(Height, maxH);
+                    int targetX = centerWindow
+                        ? wa.Left + Math.Max(0, (wa.Width - targetW) / 2)
+                        : Math.Max(wa.Left, Math.Min(Left, wa.Right - targetW));
+                    int targetY = centerWindow
+                        ? wa.Top + Math.Max(0, (wa.Height - targetH) / 2)
+                        : Math.Max(wa.Top, Math.Min(Top, wa.Bottom - targetH));
+
+                    Bounds = new Rectangle(targetX, targetY, targetW, targetH);
+                }
+            }
+            catch { }
+        }
+
+        private void UpdateAdaptiveWebViewZoom()
+        {
+            try
+            {
+                if (_webView == null || _webView.CoreWebView2 == null || WindowState == FormWindowState.Minimized)
+                    return;
+                double dpiScale = DeviceDpi > 0 ? (DeviceDpi / 96.0) : 1.0;
+                double cssHeight = ClientSize.Height / dpiScale;
+                double desiredZoom = cssHeight < 680 ? 0.88 : (cssHeight < 755 ? 0.94 : 1.0);
+                if (Math.Abs(_webView.ZoomFactor - desiredZoom) > 0.01)
+                    _webView.ZoomFactor = desiredZoom;
+            }
+            catch { }
         }
 
         protected override void WndProc(ref Message m)
         {
+            if (m.Msg == WM_GETMINMAXINFO)
+            {
+                IntPtr monitor = MonitorFromWindow(Handle, MONITOR_DEFAULTTONEAREST);
+                if (monitor != IntPtr.Zero)
+                {
+                    MONITORINFO mi = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
+                    if (GetMonitorInfo(monitor, ref mi))
+                    {
+                        MINMAXINFO mmi = Marshal.PtrToStructure<MINMAXINFO>(m.LParam);
+                        mmi.ptMaxPosition.X = Math.Abs(mi.rcWork.Left - mi.rcMonitor.Left);
+                        mmi.ptMaxPosition.Y = Math.Abs(mi.rcWork.Top - mi.rcMonitor.Top);
+                        mmi.ptMaxSize.X = Math.Abs(mi.rcWork.Right - mi.rcWork.Left);
+                        mmi.ptMaxSize.Y = Math.Abs(mi.rcWork.Bottom - mi.rcWork.Top);
+                        mmi.ptMinTrackSize.X = MinimumSize.Width;
+                        mmi.ptMinTrackSize.Y = MinimumSize.Height;
+                        Marshal.StructureToPtr(mmi, m.LParam, true);
+                        m.Result = IntPtr.Zero;
+                        return;
+                    }
+                }
+            }
+
             const int WM_NCHITTEST = 0x84;
             const int HTLEFT = 10, HTRIGHT = 11, HTTOP = 12, HTTOPLEFT = 13, HTTOPRIGHT = 14, HTBOTTOM = 15, HTBOTTOMLEFT = 16, HTBOTTOMRIGHT = 17;
 
@@ -115,6 +242,7 @@ namespace CineOPS.Baksi
 
         private async void MainForm_Load(object sender, EventArgs e)
         {
+            FitWindowToWorkingArea(centerWindow: true);
             try
             {
                 string uiDir = EnsureUiDirectory();
@@ -160,6 +288,7 @@ namespace CineOPS.Baksi
                     CoreWebView2HostResourceAccessKind.Allow);
 
                 _webView.CoreWebView2.Navigate("https://baksi.local/index.html");
+                UpdateAdaptiveWebViewZoom();
             }
             catch (Exception ex)
             {
@@ -368,7 +497,7 @@ namespace CineOPS.Baksi
                                     "Basis-OV-Ordner (Original Version) für Schnellprüfung auswählen",
                                     "Seleccionar carpeta DCP OV base (Original Version) para Inspección rápida");
                                 if (fd.ShowDialog(this) == DialogResult.OK)
-                                    PostToUi("simple_result", _simpleAnalyzer.AddPaths(new[] { fd.SelectedPath }, _uiLang));
+                                    PostToUi("simple_result", _simpleAnalyzer.AddPaths(new[] { fd.SelectedPath }, _uiLang, true));
                             }
                             break;
 
@@ -381,15 +510,16 @@ namespace CineOPS.Baksi
                                     "VF-Ordner (Untertitel / Synchronfassung) für Schnellprüfung auswählen",
                                     "Seleccionar carpeta DCP VF (Subtítulos / Doblaje) para Inspección rápida");
                                 if (fd.ShowDialog(this) == DialogResult.OK)
-                                    PostToUi("simple_result", _simpleAnalyzer.AddPaths(new[] { fd.SelectedPath }, _uiLang));
+                                    PostToUi("simple_result", _simpleAnalyzer.AddPaths(new[] { fd.SelectedPath }, _uiLang, true));
                             }
                             break;
 
                         case "simple_add_paths":
                             if (root.TryGetProperty("paths", out JsonElement pArr) && pArr.ValueKind == JsonValueKind.Array)
                             {
+                                bool forceDcp = root.TryGetProperty("forceDcp", out JsonElement fdEl) && fdEl.ValueKind == JsonValueKind.True;
                                 var list = JsonSerializer.Deserialize<string[]>(pArr.GetRawText(), _jsonOpts);
-                                PostToUi("simple_result", _simpleAnalyzer.AddPaths(list, _uiLang));
+                                PostToUi("simple_result", _simpleAnalyzer.AddPaths(list, _uiLang, forceDcp));
                             }
                             break;
 
